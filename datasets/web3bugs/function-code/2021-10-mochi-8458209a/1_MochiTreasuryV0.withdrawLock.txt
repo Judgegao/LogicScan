@@ -1,0 +1,5 @@
+function withdrawLock() external {
+        veCrv.withdraw();
+    }
+
+function withdraw() external;

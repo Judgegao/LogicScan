@@ -1,0 +1,15 @@
+address private _contract_owner;
+
+uint256 public minimum_amount;
+
+function changeMinimumAmount(uint256 _new_amount) public onlyOwner{
+    require(_new_amount > 0, "invalid amount");
+    uint256 old = minimum_amount;
+    minimum_amount = _new_amount;
+    emit MinimumAmountChanged(old, minimum_amount);
+  }
+
+modifier onlyOwner() {
+        require(_contract_owner == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

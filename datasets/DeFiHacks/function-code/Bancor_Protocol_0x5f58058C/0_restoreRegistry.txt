@@ -1,0 +1,19 @@
+address public owner;
+
+IContractRegistry public registry;
+
+IContractRegistry public prevRegistry;
+
+function restoreRegistry() public ownerOnly {
+        // restore the previous contract-registry
+        registry = prevRegistry;
+    }
+
+modifier ownerOnly {
+        _ownerOnly();
+        _;
+    }
+
+function _ownerOnly() internal view {
+        require(msg.sender == owner, "ERR_ACCESS_DENIED");
+    }

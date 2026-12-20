@@ -1,0 +1,367 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping(bytes32 => uint256) _indexes;
+    }
+
+struct Bytes32Set {
+        Set _inner;
+    }
+
+struct AddressSet {
+        Set _inner;
+    }
+
+EnumerableSet.AddressSet private _usableTokens;
+
+bytes32 internal constant _ESTIMATED_GAS_USAGE_KEY = "EstimatedGasUsage";
+
+EnumerableSet.Bytes32Set internal _supportedProtocols;
+
+mapping(address => mapping(bytes32 => mapping(bytes32 => Record))) private _positions;
+
+mapping(address => RecordMeta[]) internal _userPositions;
+
+EnumerableSet.AddressSet internal _usersWithPositions;
+
+mapping(bytes32 => uint256) public currentUInts256;
+
+struct RecordMeta {
+        bytes32 account;
+        bytes32 protocol;
+    }
+
+struct Record {
+        uint64 threshold;
+        uint64 priorityFee;
+        uint64 maxFee;
+        address actionToken;
+        address depositToken;
+        uint128 singleTopUpAmount; // denominated in action token
+        uint128 totalTopUpAmount; // denominated in action token
+        uint128 depositTokenBalance;
+        bytes extra;
+    }
+
+uint256 internal constant DECIMAL_SCALE = 1e18;
+
+function register(
+        bytes32 account,
+        bytes32 protocol,
+        uint128 depositAmount,
+        Record memory record
+    ) external payable returns (bool) {
+        require(_supportedProtocols.contains(protocol), Error.PROTOCOL_NOT_FOUND);
+        require(record.singleTopUpAmount > 0, Error.INVALID_AMOUNT);
+        require(record.threshold > ScaledMath.ONE, Error.INVALID_AMOUNT);
+        require(record.singleTopUpAmount <= record.totalTopUpAmount, Error.INVALID_AMOUNT);
+        require(
+            _positions[msg.sender][account][protocol].threshold == 0,
+            Error.POSITION_ALREADY_EXISTS
+        );
+        require(_isSwappable(record.depositToken, record.actionToken), Error.SWAP_PATH_NOT_FOUND);
+        require(isUsable(record.depositToken), Error.TOKEN_NOT_USABLE);
+
+        uint256 gasDeposit = (record.totalTopUpAmount.divRoundUp(record.singleTopUpAmount)) *
+            record.maxFee *
+            getEstimatedGasUsage();
+
+        require(msg.value >= gasDeposit, Error.VALUE_TOO_LOW_FOR_GAS);
+
+        uint256 totalLockAmount = _calcExchangeAmount(
+            record.depositToken,
+            record.actionToken,
+            record.totalTopUpAmount
+        );
+        _lockFunds(msg.sender, record.depositToken, totalLockAmount, depositAmount);
+
+        addressProvider.getGasBank().depositFor{value: msg.value}(msg.sender);
+
+        record.depositTokenBalance = uint128(totalLockAmount);
+        _positions[msg.sender][account][protocol] = record;
+        _userPositions[msg.sender].push(RecordMeta(account, protocol));
+        _usersWithPositions.add(msg.sender);
+
+        emit Register(
+            account,
+            protocol,
+            record.threshold,
+            msg.sender,
+            record.depositToken,
+            totalLockAmount,
+            record.actionToken,
+            record.singleTopUpAmount,
+            record.totalTopUpAmount,
+            record.maxFee,
+            record.extra
+        );
+        return true;
+    }
+
+function _isSwappable(address depositToken, address toToken) internal view returns (bool) {
+        ILiquidityPool pool = addressProvider.getPoolForToken(depositToken);
+        address underlying = pool.getUnderlying();
+        if (underlying == toToken) {
+            return true;
+        }
+        address swapperRegistry = addressProvider.getSwapperRegistry();
+        return ISwapperRegistry(swapperRegistry).swapperExists(underlying, toToken);
+    }
+
+function getSwapperRegistry(IAddressProvider provider) internal view returns (address) {
+        return provider.getAddress(AddressProviderKeys._SWAPPER_REGISTRY_KEY);
+    }
+
+function getAddress(bytes32 key) external view returns (address);
+
+function getPoolForToken(address token) external view returns (ILiquidityPool);
+
+function getUnderlying() external view returns (address);
+
+function swapperExists(address fromToken, address toToken) external view returns (bool);
+
+function isUsable(address token) public view override returns (bool) {
+        return _usableTokens.contains(token);
+    }
+
+function contains(AddressSet storage set, address value) internal view returns (bool) {
+        return _contains(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._indexes[value] != 0;
+    }
+
+function getEstimatedGasUsage() public view returns (uint256) {
+        return currentUInts256[_ESTIMATED_GAS_USAGE_KEY];
+    }
+
+function _calcExchangeAmount(
+        address token,
+        address actionToken,
+        uint256 amount
+    ) internal view returns (uint256) {
+        return TopUpActionLibrary.calcExchangeAmount(addressProvider, token, actionToken, amount);
+    }
+
+function calcExchangeAmount(
+        IAddressProvider addressProvider,
+        address token,
+        address actionToken,
+        uint256 amount
+    ) external view returns (uint256) {
+        ILiquidityPool pool = addressProvider.getPoolForToken(token);
+        uint256 rate = pool.exchangeRate();
+        address underlying = pool.getUnderlying();
+        if (underlying == actionToken) {
+            return amount.scaledDivRoundUp(rate);
+        }
+
+        ISwapper swapper = getSwapper(addressProvider, underlying, actionToken);
+        uint256 swapperRate = swapper.getRate(underlying, actionToken);
+        return amount.scaledDivRoundUp(rate.scaledMul(swapperRate));
+    }
+
+function getSwapper(
+        IAddressProvider addressProvider,
+        address underlying,
+        address actionToken
+    ) public view returns (ISwapper) {
+        address swapperRegistry = addressProvider.getSwapperRegistry();
+        address swapper = ISwapperRegistry(swapperRegistry).getSwapper(underlying, actionToken);
+        require(swapper != address(0), Error.SWAP_PATH_NOT_FOUND);
+        return ISwapper(swapper);
+    }
+
+function getSwapper(address fromToken, address toToken) external view returns (address);
+
+function scaledDivRoundUp(uint256 a, uint256 b) internal pure returns (uint256) {
+        return (a * DECIMAL_SCALE + b - 1) / b;
+    }
+
+function scaledMul(uint256 a, uint256 b) internal pure returns (uint256) {
+        return (a * b) / DECIMAL_SCALE;
+    }
+
+function exchangeRate() external view returns (uint256);
+
+function getRate(address fromToken, address toToken) external view returns (uint256);
+
+function _lockFunds(
+        address payer,
+        address token,
+        uint256 lockAmount,
+        uint256 depositAmount
+    ) internal {
+        address stakerVaultAddress = addressProvider.getStakerVault(token);
+        TopUpActionLibrary.lockFunds(stakerVaultAddress, payer, token, lockAmount, depositAmount);
+    }
+
+function lockFunds(
+        address stakerVaultAddress,
+        address payer,
+        address token,
+        uint256 lockAmount,
+        uint256 depositAmount
+    ) external {
+        uint256 amountLeft = lockAmount;
+        IStakerVault stakerVault = IStakerVault(stakerVaultAddress);
+
+        // stake deposit amount
+        if (depositAmount > 0) {
+            depositAmount = depositAmount > amountLeft ? amountLeft : depositAmount;
+            IERC20(token).safeTransferFrom(payer, address(this), depositAmount);
+            IERC20(token).safeApprove(stakerVaultAddress, depositAmount);
+            stakerVault.stake(depositAmount);
+            stakerVault.increaseActionLockedBalance(payer, depositAmount);
+            amountLeft -= depositAmount;
+        }
+
+        // use stake vault allowance if available and required
+        if (amountLeft > 0) {
+            uint256 balance = stakerVault.balanceOf(payer);
+            uint256 allowance = stakerVault.allowance(payer, address(this));
+            uint256 availableFunds = balance < allowance ? balance : allowance;
+            if (availableFunds >= amountLeft) {
+                stakerVault.transferFrom(payer, address(this), amountLeft);
+                amountLeft = 0;
+            }
+        }
+
+        require(amountLeft == 0, Error.INSUFFICIENT_UPDATE_BALANCE);
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function safeApprove(
+        IERC20 token,
+        address spender,
+        uint256 value
+    ) internal {
+        // safeApprove should only be called when setting an initial allowance,
+        // or when resetting it to zero. To increase and decrease it, use
+        // 'safeIncreaseAllowance' and 'safeDecreaseAllowance'
+        require(
+            (value == 0) || (token.allowance(address(this), spender) == 0),
+            "SafeERC20: approve from non-zero to non-zero allowance"
+        );
+        _callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, value));
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function stake(uint256 amount) external returns (bool);
+
+function increaseActionLockedBalance(address account, uint256 amount) external returns (bool);
+
+function balanceOf(address account) external view returns (uint256);
+
+function transferFrom(
+        address src,
+        address dst,
+        uint256 amount
+    ) external returns (bool);
+
+function getStakerVault(address token) external view returns (address);
+
+function contains(Bytes32Set storage set, bytes32 value) internal view returns (bool) {
+        return _contains(set._inner, value);
+    }
+
+function divRoundUp(uint256 a, uint256 b) internal pure returns (uint256) {
+        return (a + b - 1) / b;
+    }
+
+function getGasBank(IAddressProvider provider) internal view returns (IGasBank) {
+        return IGasBank(provider.getAddress(AddressProviderKeys._GAS_BANK_KEY));
+    }
+
+function add(AddressSet storage set, address value) internal returns (bool) {
+        return _add(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _add(Set storage set, bytes32 value) private returns (bool) {
+        if (!_contains(set, value)) {
+            set._values.push(value);
+            // The value is stored at length-1, but we add 1 to all indexes
+            // and use 0 as a sentinel value
+            set._indexes[value] = set._values.length;
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function depositFor(address account) external payable;

@@ -1,0 +1,343 @@
+uint256 public override protocolFeeStored;
+
+mapping(uint256 => Pool) private pools;
+
+uint256 private locked = 1;
+
+struct Tokens {
+        uint128 asset;
+        uint128 collateral;
+    }
+
+struct Claims {
+        uint112 bondPrincipal;
+        uint112 bondInterest;
+        uint112 insurancePrincipal;
+        uint112 insuranceInterest;
+    }
+
+struct Due {
+        uint112 debt;
+        uint112 collateral;
+        uint32 startBlock;
+    }
+
+struct State {
+        Tokens reserves;
+        uint256 feeStored;
+        uint256 totalLiquidity;
+        Claims totalClaims;
+        uint120 totalDebtCreated;
+        uint112 x;
+        uint112 y;
+        uint112 z;
+    }
+
+struct Pool {
+        State state;
+        mapping(address => uint256) liquidities;
+        mapping(address => Claims) claims;
+        mapping(address => Due[]) dues;
+    }
+
+struct LendParam {
+        uint256 maturity;
+        address bondTo;
+        address insuranceTo;
+        uint112 xIncrease;
+        uint112 yDecrease;
+        uint112 zDecrease;
+        bytes data;
+    }
+
+uint256 private constant BASE = 0x10000000000;
+
+function lend(LendParam calldata param) 
+        external 
+        override 
+        lock 
+        returns (
+            uint256 assetIn,
+            Claims memory claimsOut
+        ) 
+    {
+        require(block.timestamp < param.maturity, 'E202');
+        require(param.bondTo != address(0), 'E201');
+        require(param.insuranceTo != address(0), 'E201');
+        require(param.bondTo != address(this), 'E204');
+        require(param.insuranceTo != address(this), 'E204');
+        require(param.xIncrease != 0, 'E205');
+
+        Pool storage pool = pools[param.maturity];
+        require(pool.state.totalLiquidity != 0, 'E206');
+
+        uint256 feeStoredIncrease;
+        uint256 protocolFeeStoredIncrease;
+        (claimsOut, feeStoredIncrease, protocolFeeStoredIncrease) = TimeswapMath.lend(
+            param.maturity,
+            pool.state,
+            param.xIncrease,
+            param.yDecrease,
+            param.zDecrease,
+            fee,
+            protocolFee
+        );
+
+        pool.state.feeStored += feeStoredIncrease;
+        protocolFeeStored += protocolFeeStoredIncrease;
+
+        pool.state.totalClaims.bondPrincipal += claimsOut.bondPrincipal;
+        pool.state.totalClaims.bondInterest += claimsOut.bondInterest;
+        pool.state.totalClaims.insurancePrincipal += claimsOut.insurancePrincipal;
+        pool.state.totalClaims.insuranceInterest += claimsOut.insuranceInterest;
+
+        pool.claims[param.bondTo].bondPrincipal += claimsOut.bondPrincipal;
+        pool.claims[param.bondTo].bondInterest += claimsOut.bondInterest;
+        pool.claims[param.insuranceTo].insurancePrincipal += claimsOut.insurancePrincipal;
+        pool.claims[param.insuranceTo].insuranceInterest += claimsOut.insuranceInterest;
+
+        pool.state.reserves.asset += param.xIncrease;
+
+        pool.state.x += param.xIncrease;
+        pool.state.y -= param.yDecrease;
+        pool.state.z -= param.zDecrease;
+
+        assetIn = param.xIncrease;
+        assetIn += feeStoredIncrease;
+        assetIn += protocolFeeStoredIncrease;
+
+        Callback.lend(asset, assetIn, param.data);
+
+        emit Sync(param.maturity, pool.state.x, pool.state.y, pool.state.z);
+        emit Lend(
+            param.maturity,
+            msg.sender, 
+            param.bondTo, 
+            param.insuranceTo, 
+            assetIn, 
+            claimsOut,
+            feeStoredIncrease,
+            protocolFeeStoredIncrease
+        );
+    }
+
+modifier lock() {
+        require(locked == 1, 'E211');
+        locked = 2;
+        _;
+        locked = 1;
+    }
+
+function lend(
+        uint256 maturity,
+        IPair.State memory state,
+        uint112 xIncrease,
+        uint112 yDecrease,
+        uint112 zDecrease,
+        uint16 fee,
+        uint16 protocolFee
+    )
+        external
+        view
+        returns (
+            IPair.Claims memory claimsOut,
+            uint256 feeStoredIncrease,
+            uint256 protocolFeeStoredIncrease
+        ) 
+    {   
+        lendCheck(state, xIncrease, yDecrease, zDecrease);
+
+        claimsOut.bondPrincipal = xIncrease;
+        claimsOut.bondInterest = getBondInterest(maturity, yDecrease);
+        claimsOut.insurancePrincipal = getInsurancePrincipal(state, xIncrease);
+        claimsOut.insuranceInterest = getInsuranceInterest(maturity, zDecrease);
+
+        (feeStoredIncrease, protocolFeeStoredIncrease) = lendGetFees(
+            maturity,
+            xIncrease,
+            fee,
+            protocolFee
+        );
+    }
+
+function lendCheck(
+        IPair.State memory state,
+        uint112 xIncrease,
+        uint112 yDecrease,
+        uint112 zDecrease
+    ) private pure {
+        uint112 xReserve = state.x + xIncrease;
+        uint112 yReserve = state.y - yDecrease;
+        uint112 zReserve = state.z - zDecrease;
+        state.checkConstantProduct(xReserve, yReserve, zReserve);
+    }
+
+function checkConstantProduct(
+        IPair.State memory state,
+        uint112 xReserve,
+        uint128 yAdjusted,
+        uint128 zAdjusted
+    ) internal pure {
+
+        (uint256 prod0, uint256 prod1) = (uint256(yAdjusted) * zAdjusted).mul512(xReserve);
+        (uint256 _prod0, uint256 _prod1) = ((uint256(state.y) * state.z)).mul512(state.x);
+
+        require(prod1 >= _prod1, 'E301(1)');
+        if (prod1 == _prod1) require(prod0 >= _prod0, 'E301(2)');
+    }
+
+function mul512(uint256 a, uint256 b) internal pure returns (uint256 prod0, uint256 prod1) {
+        // 512-bit multiply [prod1 prod0] = a * b
+        // Compute the product mod 2**256 and mod 2**256 - 1
+        // then use the Chinese Remainder Theorem to reconstruct
+        // the 512 bit result. The result is stored in two 256
+        // variables such that product = prod1 * 2**256 + prod0
+        assembly {
+            let mm := mulmod(a, b, not(0))
+            prod0 := mul(a, b)
+            prod1 := sub(sub(mm, prod0), lt(mm, prod0))
+        }
+    }
+
+function getBondInterest(
+        uint256 maturity,
+        uint112 yDecrease
+    ) private view returns (uint112 bondInterestOut) {
+        uint256 _bondInterestOut = maturity;
+        _bondInterestOut -= block.timestamp;
+        _bondInterestOut *= yDecrease;
+        _bondInterestOut >>= 32;
+        bondInterestOut = _bondInterestOut.toUint112();
+    }
+
+function toUint112(uint256 x) internal pure returns (uint112 y) {
+        require(x <= type(uint112).max);
+        y = uint112(x);
+    }
+
+function getInsurancePrincipal(
+        IPair.State memory state,
+        uint112 xIncrease
+    ) private pure returns (uint112 insurancePrincipalOut) {
+        uint256 _insurancePrincipalOut = state.z;
+        _insurancePrincipalOut *= xIncrease;
+        uint256 denominator = state.x;
+        denominator += xIncrease;
+        _insurancePrincipalOut /= denominator;
+        insurancePrincipalOut = _insurancePrincipalOut.toUint112();
+    }
+
+function getInsuranceInterest(
+        uint256 maturity,
+        uint112 zDecrease
+    ) private view returns (uint112 insuranceInterestOut) {
+        uint256 _insuranceInterestOut = maturity;
+        _insuranceInterestOut -= block.timestamp;
+        _insuranceInterestOut *= zDecrease;
+        _insuranceInterestOut >>= 25;
+        insuranceInterestOut = _insuranceInterestOut.toUint112();
+    }
+
+function lendGetFees(
+        uint256 maturity,
+        uint112 xIncrease,
+        uint16 fee,
+        uint16 protocolFee
+    ) private view returns (
+        uint256 feeStoredIncrease,
+        uint256 protocolFeeStoredIncrease
+        )
+    {
+        uint256 totalFee = fee;
+        totalFee += protocolFee;
+
+        uint256 numerator = maturity;
+        numerator -= block.timestamp;
+        numerator *= totalFee;
+        numerator += BASE;
+
+        uint256 adjusted = xIncrease;
+        adjusted *= numerator;
+        adjusted = adjusted.divUp(BASE);
+        uint256 totalFeeStoredIncrease = adjusted;
+        unchecked { totalFeeStoredIncrease -= xIncrease; }
+
+        feeStoredIncrease = totalFeeStoredIncrease;
+        feeStoredIncrease *= fee;
+        feeStoredIncrease /= totalFee;
+        protocolFeeStoredIncrease = totalFeeStoredIncrease;
+        unchecked { protocolFeeStoredIncrease -= feeStoredIncrease; }
+    }
+
+function divUp(uint256 x, uint256 y) internal pure returns (uint256 z) {
+        z = x / y;
+        if (x % y != 0) z++;
+    }
+
+function lend(
+        IERC20 asset,
+        uint256 assetIn,
+        bytes calldata data
+    ) internal {
+        uint256 assetReserve = asset.safeBalance();
+        ITimeswapLendCallback(msg.sender).timeswapLendCallback(assetIn, data);
+        uint256 _assetReserve = asset.safeBalance();
+        require(_assetReserve >= assetReserve + assetIn, 'E304');
+    }
+
+function safeBalance(
+        IERC20 token
+    ) internal view returns (uint256) {
+        bytes memory data =
+            address(token).functionStaticCall(
+                abi.encodeWithSelector(IERC20.balanceOf.selector, address(this)),
+                "balanceOf Call to IERC20 token not successful"
+            );
+        return abi.decode(data, (uint256));
+    }
+
+function functionStaticCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal view returns (bytes memory) {
+        require(isContract(target), "Address: static call to non-contract");
+
+        (bool success, bytes memory returndata) = target.staticcall(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function timeswapLendCallback(
+        uint256 assetIn,
+        bytes calldata data
+    ) external;

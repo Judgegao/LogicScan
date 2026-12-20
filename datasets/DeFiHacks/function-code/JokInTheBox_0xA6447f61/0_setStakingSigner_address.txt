@@ -1,0 +1,20 @@
+address private _owner;
+
+address public stakingSigner = 0x8aaBaf348B299E759D091F17100a95A0F9caD89C;
+
+function setStakingSigner(address _stakingSigner) external onlyOwner {
+        stakingSigner = _stakingSigner;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

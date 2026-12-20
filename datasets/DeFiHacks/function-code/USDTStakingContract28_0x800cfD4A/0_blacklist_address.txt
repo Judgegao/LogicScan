@@ -1,0 +1,15 @@
+address payable private _owner;
+
+mapping(address => bool) private _blacklisted;
+
+function blacklist(address user) external onlyOwner {
+        require(!_blacklisted[user], "User is already blacklisted.");
+        _blacklisted[user] = true;
+
+        emit Blacklisted(user);
+    }
+
+modifier onlyOwner {
+        require(msg.sender == _owner, "Not the contract owner.");
+        _;
+    }

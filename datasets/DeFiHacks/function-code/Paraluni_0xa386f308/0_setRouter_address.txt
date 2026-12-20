@@ -1,0 +1,14 @@
+address public admin;
+
+IParaRouter02 public paraRouter;
+
+function setRouter(address _router) public onlyOwner {
+        require(_router != address(0), "Should not set _router to 0x0");
+        require(_router != address(paraRouter), "Need a different treasury address");
+        paraRouter = IParaRouter02(_router);
+    }
+
+modifier onlyOwner() {
+        require(admin == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

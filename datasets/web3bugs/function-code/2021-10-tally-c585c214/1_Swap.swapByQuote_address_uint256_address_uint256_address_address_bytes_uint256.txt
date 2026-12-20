@@ -1,0 +1,278 @@
+bool private _paused;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+uint256 public swapFee;
+
+uint256 public constant SWAP_FEE_DIVISOR = 100_000;
+
+function swapByQuote(
+        address zrxSellTokenAddress,
+        uint256 amountToSell,
+        address zrxBuyTokenAddress,
+        uint256 minimumAmountReceived,
+        address zrxAllowanceTarget,
+        address payable zrxTo,
+        bytes calldata zrxData,
+        uint256 deadline
+    ) external payable whenNotPaused nonReentrant {
+        require(
+            block.timestamp <= deadline,
+            "Swap::swapByQuote: Deadline exceeded"
+        );
+        require(
+            !signifiesETHOrZero(zrxSellTokenAddress) || msg.value > 0,
+            "Swap::swapByQuote: Unwrapped ETH must be swapped via msg.value"
+        );
+
+        // if zrxAllowanceTarget is 0, this is an ETH sale
+        if (zrxAllowanceTarget != address(0)) {
+            // transfer tokens to this contract
+            IERC20(zrxSellTokenAddress).safeTransferFrom(msg.sender, address(this), amountToSell);
+            // approve token transfer to 0x contracts
+            // TODO (handle approval special cases like USDT, KNC, etc)
+            IERC20(zrxSellTokenAddress).safeIncreaseAllowance(zrxAllowanceTarget, amountToSell);
+        }
+
+        // execute 0x quote
+        (uint256 boughtERC20Amount, uint256 boughtETHAmount) = fillZrxQuote(
+            IERC20(zrxBuyTokenAddress),
+            zrxTo,
+            zrxData,
+            msg.value
+        );
+
+        require(
+            (
+                !signifiesETHOrZero(zrxBuyTokenAddress) &&
+                boughtERC20Amount >= minimumAmountReceived
+            ) ||
+            (
+                signifiesETHOrZero(zrxBuyTokenAddress) &&
+                boughtETHAmount >= minimumAmountReceived
+            ),
+            "Swap::swapByQuote: Minimum swap proceeds requirement not met"
+        );
+        if (boughtERC20Amount > 0) {
+            // take the swap fee from the ERC20 proceeds and return the rest
+            uint256 toTransfer = SWAP_FEE_DIVISOR.sub(swapFee).mul(boughtERC20Amount).div(SWAP_FEE_DIVISOR);
+            IERC20(zrxBuyTokenAddress).safeTransfer(msg.sender, toTransfer);
+            // return any refunded ETH
+            payable(msg.sender).transfer(boughtETHAmount);
+
+            emit SwappedTokens(
+                zrxSellTokenAddress,
+                zrxBuyTokenAddress,
+                amountToSell,
+                boughtERC20Amount,
+                boughtERC20Amount.sub(toTransfer)
+            );
+        } else {
+
+            // take the swap fee from the ETH proceeds and return the rest. Note
+            // that if any 0x protocol fee is refunded in ETH, it also suffers
+            // the swap fee tax
+            uint256 toTransfer = SWAP_FEE_DIVISOR.sub(swapFee).mul(boughtETHAmount).div(SWAP_FEE_DIVISOR);
+            payable(msg.sender).transfer(toTransfer);
+            emit SwappedTokens(
+                zrxSellTokenAddress,
+                zrxBuyTokenAddress,
+                amountToSell,
+                boughtETHAmount,
+                boughtETHAmount.sub(toTransfer)
+            );
+        }
+        if (zrxAllowanceTarget != address(0)) {
+            // remove any dangling token allowance
+            IERC20(zrxSellTokenAddress).safeApprove(zrxAllowanceTarget, 0);
+        }
+    }
+
+modifier whenNotPaused() {
+        require(!paused(), "Pausable: paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function signifiesETHOrZero(address tokenAddress) internal pure returns (bool) {
+        return (
+            tokenAddress == address(0) ||
+            tokenAddress == address(0x00eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)
+        );
+    }
+
+function fillZrxQuote(
+        IERC20 zrxBuyTokenAddress,
+        address payable zrxTo,
+        bytes calldata zrxData,
+        uint256 ethAmount
+    ) internal returns (uint256, uint256) {
+        uint256 originalERC20Balance = 0;
+        if(!signifiesETHOrZero(address(zrxBuyTokenAddress))) {
+            originalERC20Balance = zrxBuyTokenAddress.balanceOf(address(this));
+        }
+        uint256 originalETHBalance = address(this).balance;
+
+        (bool success,) = zrxTo.call{value: ethAmount}(zrxData);
+        require(success, "Swap::fillZrxQuote: Failed to fill quote");
+
+        uint256 ethDelta = address(this).balance.subOrZero(originalETHBalance);
+        uint256 erc20Delta;
+        if(!signifiesETHOrZero(address(zrxBuyTokenAddress))) {
+            erc20Delta = zrxBuyTokenAddress.balanceOf(address(this)).subOrZero(originalERC20Balance);
+            require(erc20Delta > 0, "Swap::fillZrxQuote: Didn't receive bought token");
+        } else {
+            require(ethDelta > 0, "Swap::fillZrxQuote: Didn't receive bought ETH");
+        }
+
+        return (erc20Delta, ethDelta);
+    }
+
+function subOrZero(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a > b ? a - b : 0;
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function safeIncreaseAllowance(
+        IERC20 token,
+        address spender,
+        uint256 value
+    ) internal {
+        uint256 newAllowance = token.allowance(address(this), spender) + value;
+        _callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, newAllowance));
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a - b;
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a * b;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a / b;
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function safeApprove(
+        IERC20 token,
+        address spender,
+        uint256 value
+    ) internal {
+        // safeApprove should only be called when setting an initial allowance,
+        // or when resetting it to zero. To increase and decrease it, use
+        // 'safeIncreaseAllowance' and 'safeDecreaseAllowance'
+        require(
+            (value == 0) || (token.allowance(address(this), spender) == 0),
+            "SafeERC20: approve from non-zero to non-zero allowance"
+        );
+        _callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, value));
+    }

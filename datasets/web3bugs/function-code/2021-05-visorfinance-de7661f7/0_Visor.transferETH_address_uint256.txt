@@ -1,0 +1,31 @@
+address private _nftAddress;
+
+function transferETH(address to, uint256 amount) external payable override onlyOwner {
+      // perform transfer
+      TransferHelper.safeTransferETH(to, amount);
+    }
+
+modifier onlyOwner() {
+        require(owner() == msg.sender, "OwnableERC721: caller is not the owner");
+        _;
+    }
+
+function owner()
+        public
+        view
+        override(IUniversalVault, OwnableERC721)
+        returns (address ownerAddress)
+    {
+        return OwnableERC721.owner();
+    }
+
+function owner() public view virtual returns (address ownerAddress) {
+        return IERC721(_nftAddress).ownerOf(uint256(address(this)));
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function safeTransferETH(address to, uint256 value) internal {
+        (bool success, ) = to.call{value: value}(new bytes(0));
+        require(success, 'TransferHelper::safeTransferETH: ETH transfer failed');
+    }

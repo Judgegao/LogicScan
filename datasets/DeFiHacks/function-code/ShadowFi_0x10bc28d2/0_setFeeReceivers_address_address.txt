@@ -1,0 +1,38 @@
+enum Permission {
+    ChangeFees,
+    Buyback,
+    AdjustContractVariables,
+    Authorize,
+    Unauthorize,
+    LockPermissions,
+    ExcludeInclude
+}
+
+struct PermissionLock {
+        bool isLocked;
+        uint64 expiryTime;
+    }
+
+mapping(address => mapping(uint256 => bool)) private authorizations;
+
+mapping(uint256 => string) permissionIndexToName;
+
+mapping(uint256 => PermissionLock) lockedPermissions;
+
+address public autoLiquidityReceiver;
+
+address public marketingFeeReceiver;
+
+function setFeeReceivers(address _autoLiquidityReceiver, address _marketingFeeReceiver) external authorizedFor(Permission.AdjustContractVariables) {
+        autoLiquidityReceiver = _autoLiquidityReceiver;
+        marketingFeeReceiver = _marketingFeeReceiver;
+    }
+
+modifier authorizedFor(Permission permission) {
+        require(!lockedPermissions[uint256(permission)].isLocked, "Permission is locked.");
+        require(isAuthorizedFor(msg.sender, permission), string(abi.encodePacked("Not authorized. You need the permission ", permissionIndexToName[uint256(permission)]))); _;
+    }
+
+function isAuthorizedFor(address adr, Permission permission) public view returns (bool) {
+        return authorizations[adr][uint256(permission)];
+    }

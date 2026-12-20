@@ -1,0 +1,16 @@
+mapping(address => bool) public isManager;
+
+uint256 public reduceThreshold;
+
+function setReduceThreshold(uint _reduceThreshold) public onlyManager {
+        reduceThreshold = _reduceThreshold;
+    }
+
+modifier onlyManager() {
+        require(isManager[_msgSender()], "Not manager");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

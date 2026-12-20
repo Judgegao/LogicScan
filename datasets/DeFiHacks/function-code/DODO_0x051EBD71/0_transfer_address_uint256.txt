@@ -1,0 +1,21 @@
+mapping(address => uint256) internal _SHARES_;
+
+function transfer(address to, uint256 amount) public returns (bool) {
+        require(amount <= _SHARES_[msg.sender], "BALANCE_NOT_ENOUGH");
+
+        _SHARES_[msg.sender] = _SHARES_[msg.sender].sub(amount);
+        _SHARES_[to] = _SHARES_[to].add(amount);
+        emit Transfer(msg.sender, to, amount);
+        return true;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        require(b <= a, "SUB_ERROR");
+        return a - b;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "ADD_ERROR");
+        return c;
+    }

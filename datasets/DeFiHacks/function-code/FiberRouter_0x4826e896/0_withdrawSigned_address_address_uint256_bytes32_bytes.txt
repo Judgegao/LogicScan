@@ -1,0 +1,29 @@
+address public pool;
+
+function withdrawSigned(
+        address token,
+        address payee,
+        uint256 amount,
+        bytes32 salt,
+        bytes memory multiSignature
+    ) external {
+        FundManager(pool).withdrawSigned(
+            token,
+            payee,
+            amount,
+            salt,
+            multiSignature
+        );
+        IERC20(token).transfer(payee, amount);
+        emit Withdraw(token, payee, amount, salt, multiSignature);
+    }
+
+function withdrawSigned(
+        address token,
+        address payee,
+        uint256 amount,
+        bytes32 salt,
+        bytes memory signature
+    ) external onlyRouter returns (uint256);
+
+function transfer(address to, uint256 amount) external returns (bool);

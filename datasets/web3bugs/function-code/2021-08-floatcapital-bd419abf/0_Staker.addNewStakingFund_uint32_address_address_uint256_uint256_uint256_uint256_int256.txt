@@ -1,0 +1,118 @@
+address public longShort;
+
+mapping(uint32 => uint256) public marketLaunchIncentive_period;
+
+mapping(uint32 => uint256) public marketLaunchIncentive_multipliers;
+
+mapping(uint32 => uint256) public marketUnstakeFee_e18;
+
+mapping(uint32 => uint256) public balanceIncentiveCurve_exponent;
+
+mapping(uint32 => int256) public balanceIncentiveCurve_equilibriumOffset;
+
+mapping(uint32 => mapping(bool => address)) public syntheticTokens;
+
+mapping(address => uint32) public marketIndexOfToken;
+
+mapping(uint32 => mapping(uint256 => AccumulativeIssuancePerStakedSynthSnapshot))
+    public accumulativeFloatPerSyntheticTokenSnapshots;
+
+struct AccumulativeIssuancePerStakedSynthSnapshot {
+    uint256 timestamp;
+    uint256 accumulativeFloatPerSyntheticToken_long;
+    uint256 accumulativeFloatPerSyntheticToken_short;
+  }
+
+mapping(uint32 => uint256) public batched_stakerNextTokenShiftIndex;
+
+function addNewStakingFund(
+    uint32 marketIndex,
+    address longToken,
+    address shortToken,
+    uint256 kInitialMultiplier,
+    uint256 kPeriod,
+    uint256 unstakeFee_e18,
+    uint256 _balanceIncentiveCurve_exponent,
+    int256 _balanceIncentiveCurve_equilibriumOffset
+  ) external override onlyLongShort {
+    marketIndexOfToken[longToken] = marketIndex;
+    marketIndexOfToken[shortToken] = marketIndex;
+
+    accumulativeFloatPerSyntheticTokenSnapshots[marketIndex][0].timestamp = block.timestamp;
+    accumulativeFloatPerSyntheticTokenSnapshots[marketIndex][0].accumulativeFloatPerSyntheticToken_long = 0;
+    accumulativeFloatPerSyntheticTokenSnapshots[marketIndex][0].accumulativeFloatPerSyntheticToken_short = 0;
+
+    syntheticTokens[marketIndex][true] = longToken;
+    syntheticTokens[marketIndex][false] = shortToken;
+
+    _changeBalanceIncentiveExponent(marketIndex, _balanceIncentiveCurve_exponent);
+    _changeBalanceIncentiveEquilibriumOffset(marketIndex, _balanceIncentiveCurve_equilibriumOffset);
+    _changeMarketLaunchIncentiveParameters(marketIndex, kPeriod, kInitialMultiplier);
+
+    _changeUnstakeFee(marketIndex, unstakeFee_e18);
+
+    // Set this value to one initially - 0 is a null value and thus potentially bug prone.
+    batched_stakerNextTokenShiftIndex[marketIndex] = 1;
+
+    emit MarketAddedToStaker(
+      marketIndex,
+      unstakeFee_e18,
+      kPeriod,
+      kInitialMultiplier,
+      _balanceIncentiveCurve_exponent,
+      _balanceIncentiveCurve_equilibriumOffset
+    );
+
+    emit AccumulativeIssuancePerStakedSynthSnapshotCreated(marketIndex, 0, 0, 0);
+  }
+
+modifier onlyLongShort() {
+    onlyLongShortModifierLogic();
+    _;
+  }
+
+function onlyLongShortModifierLogic() internal virtual {
+    require(msg.sender == address(longShort), "not long short");
+  }
+
+function _changeBalanceIncentiveExponent(uint32 marketIndex, uint256 _balanceIncentiveCurve_exponent)
+    internal
+    virtual
+  {
+    require(
+      // The exponent has to be less than 5 in these versions of the contracts.
+      _balanceIncentiveCurve_exponent > 0 && _balanceIncentiveCurve_exponent < 6,
+      "balanceIncentiveCurve_exponent out of bounds"
+    );
+
+    balanceIncentiveCurve_exponent[marketIndex] = _balanceIncentiveCurve_exponent;
+  }
+
+function _changeBalanceIncentiveEquilibriumOffset(uint32 marketIndex, int256 _balanceIncentiveCurve_equilibriumOffset)
+    internal
+    virtual
+  {
+    // Unreasonable that we would ever shift this more than 90% either way
+    require(
+      _balanceIncentiveCurve_equilibriumOffset > -9e17 && _balanceIncentiveCurve_equilibriumOffset < 9e17,
+      "balanceIncentiveCurve_equilibriumOffset out of bounds"
+    );
+
+    balanceIncentiveCurve_equilibriumOffset[marketIndex] = _balanceIncentiveCurve_equilibriumOffset;
+  }
+
+function _changeMarketLaunchIncentiveParameters(
+    uint32 marketIndex,
+    uint256 period,
+    uint256 initialMultiplier
+  ) internal virtual {
+    require(initialMultiplier >= 1e18, "marketLaunchIncentiveMultiplier must be >= 1e18");
+
+    marketLaunchIncentive_period[marketIndex] = period;
+    marketLaunchIncentive_multipliers[marketIndex] = initialMultiplier;
+  }
+
+function _changeUnstakeFee(uint32 marketIndex, uint256 newMarketUnstakeFee_e18) internal virtual {
+    require(newMarketUnstakeFee_e18 <= 5e16); // Explicitely stating 5% fee as the max fee possible.
+    marketUnstakeFee_e18[marketIndex] = newMarketUnstakeFee_e18;
+  }

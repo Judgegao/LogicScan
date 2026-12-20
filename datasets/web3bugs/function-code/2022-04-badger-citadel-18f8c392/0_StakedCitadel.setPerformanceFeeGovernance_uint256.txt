@@ -1,0 +1,38 @@
+bool private _paused;
+
+uint256 public performanceFeeGovernance;
+
+uint256 public maxPerformanceFee;
+
+address public governance;
+
+address public strategist;
+
+function setPerformanceFeeGovernance(uint256 _performanceFeeGovernance)
+        external
+        whenNotPaused
+    {
+        _onlyGovernanceOrStrategist();
+        require(
+            _performanceFeeGovernance <= maxPerformanceFee,
+            "Excessive governance performance fee"
+        );
+        performanceFeeGovernance = _performanceFeeGovernance;
+        emit SetPerformanceFeeGovernance(_performanceFeeGovernance);
+    }
+
+modifier whenNotPaused() {
+        require(!paused(), "Pausable: paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+function _onlyGovernanceOrStrategist() internal view {
+        require(
+            msg.sender == strategist || msg.sender == governance,
+            "onlyGovernanceOrStrategist"
+        );
+    }

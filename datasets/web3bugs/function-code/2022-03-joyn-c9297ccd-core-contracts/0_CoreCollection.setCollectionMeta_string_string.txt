@@ -1,0 +1,27 @@
+address private _owner;
+
+string private _name;
+
+string private _symbol;
+
+function setCollectionMeta(
+        string memory _collectionName,
+        string memory _collectionSymbol
+    ) external onlyOwner {
+        _name = _collectionName;
+        _symbol = _collectionSymbol;
+        emit NewCollectionMeta(_collectionName, _collectionSymbol);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

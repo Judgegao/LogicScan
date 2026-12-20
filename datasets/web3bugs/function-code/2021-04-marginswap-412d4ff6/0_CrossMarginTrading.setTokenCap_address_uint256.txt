@@ -1,0 +1,17 @@
+mapping(address => uint256) public tokenCaps;
+
+uint256 constant TOKEN_ACTIVATOR = 9;
+
+mapping(address => mapping(uint256 => bool)) public roleCache;
+
+function setTokenCap(address token, uint256 cap) external {
+        require(
+            isTokenActivator(msg.sender),
+            "Caller not authorized to set token cap"
+        );
+        tokenCaps[token] = cap;
+    }
+
+function isTokenActivator(address contr) internal view returns (bool) {
+        return roleCache[contr][TOKEN_ACTIVATOR];
+    }

@@ -1,0 +1,45 @@
+address private _owner;
+
+mapping (address => uint256) private _balances;
+
+IUniswapV2Router02 private uniswapV2Router;
+
+address private uniswapV2Pair;
+
+bool private tradingOpen;
+
+function openTrading() external onlyOwner() {
+        require(!tradingOpen,"trading is already open");
+        uniswapV2Router.addLiquidityETH{value: address(this).balance}(address(this),balanceOf(address(this)),0,0,owner(),block.timestamp);
+        IERC20(uniswapV2Pair).approve(address(uniswapV2Router), type(uint).max);
+        // swapEnabled = true;
+        tradingOpen = true;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function balanceOf(address account) public view override returns (uint256) {
+        return _balances[account];
+    }
+
+function owner() public view returns (address) {
+        return _owner;
+    }
+
+function addLiquidityETH(
+        address token,
+        uint amountTokenDesired,
+        uint amountTokenMin,
+        uint amountETHMin,
+        address to,
+        uint deadline
+    ) external payable returns (uint amountToken, uint amountETH, uint liquidity);
+
+function approve(address spender, uint256 amount) external returns (bool);

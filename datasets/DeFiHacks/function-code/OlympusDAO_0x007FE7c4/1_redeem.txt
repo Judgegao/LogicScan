@@ -1,0 +1,26 @@
+uint256 private locked = 1;
+
+function redeem(ERC20BondToken token_, uint256 amount_) external override nonReentrant {
+        if (uint48(block.timestamp) < token_.expiry())
+            revert Teller_TokenNotMatured(token_.expiry());
+        token_.burn(msg.sender, amount_);
+        token_.underlying().transfer(msg.sender, amount_);
+    }
+
+modifier nonReentrant() {
+        require(locked == 1, "REENTRANCY");
+
+        locked = 2;
+
+        _;
+
+        locked = 1;
+    }
+
+function expiry() external pure returns (uint48 _expiry);
+
+function burn(address from, uint256 amount) external;
+
+function underlying() external pure returns (ERC20 _underlying);
+
+function transfer(address to, uint256 amount) public virtual returns (bool);

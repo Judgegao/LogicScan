@@ -1,0 +1,63 @@
+uint256 public lastUpdateBlock;
+
+uint256 public rewardPerTokenStored;
+
+uint256 public _totalSupply;
+
+StakingUtils.StakingConfiguration public configuration;
+
+mapping(address => uint256) public userRewardPerTokenPaid;
+
+mapping(address => uint256) public rewards;
+
+mapping(address => uint256) public _balances;
+
+struct StakingConfiguration {
+        uint256 rewardRate;
+        uint256 startTime;
+        uint256 minStake;
+        uint256 maxStake;
+        ERC20 stakingToken;
+        ERC20 rewardsToken;
+    }
+
+function claim() external virtual canClaim updateReward(msg.sender) {
+        _claim();
+    }
+
+modifier canClaim() {
+        _canClaim(msg.sender);
+        _;
+    }
+
+function _canClaim(address account) internal view virtual {}
+
+modifier updateReward(address account) override(BaseStaking, MintableSupplyStaking) {
+        rewardPerTokenStored = rewardPerToken();
+        lastUpdateBlock = block.number;
+
+        rewards[account] = earned(account);
+        userRewardPerTokenPaid[account] = rewardPerTokenStored;
+        _;
+    }
+
+function rewardPerToken() internal view override(BaseStaking, MintableSupplyStaking) returns (uint256) {
+        return MintableSupplyStaking.rewardPerToken();
+    }
+
+function earned(address account) public view returns (uint256) {
+        return (((rewardPerToken() - userRewardPerTokenPaid[account]) * _balances[account]) / 1e36) + rewards[account];
+    }
+
+function _claim() internal virtual override(BaseStaking, MintableSupplyStaking) {
+        require(false);
+    }
+
+function rewardPerToken() internal view virtual override returns (uint256) {
+        if (_totalSupply == 0) {
+            return rewardPerTokenStored;
+        }
+        return
+            rewardPerTokenStored +
+            (((block.number - lastUpdateBlock) * configuration.rewardRate * 1e36) / _totalSupply);
+    }

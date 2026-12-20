@@ -1,0 +1,72 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes32 public constant DEFAULT_ADMIN_ROLE = 0x00;
+
+IGovernanceAddressProvider public ga;
+
+IPool public lendingPool;
+
+function rebalance(
+    uint256 vaultId, // vaultId to deleverage
+    address toCollateral,
+    address fromCollateral, // save some gas by just passing in collateral type instead of querying VaultsDataProvider for it
+    uint256 fromCollateralAmount, // amount of collateral to reduce in main vault and borrow from Aave first
+    uint256 parAmount, // amount of PAR to repay and deleverage
+    bytes calldata dexTxData,
+    uint dexIndex 
+  ) external onlyOwner {
+    bytes memory rebalanceParams = abi.encode(vaultId, toCollateral, parAmount, dexTxData, dexIndex);
+    bytes memory params = abi.encode(Operation.REBALANCE, rebalanceParams);
+
+    takeFlashLoan(fromCollateral, fromCollateralAmount, params);
+    checkAndSendMIMO();
+  }
+
+modifier onlyOwner() {
+    require(hasRole(DEFAULT_ADMIN_ROLE, msg.sender), "SV001");
+    _;
+  }
+
+function hasRole(bytes32 role, address account) public view virtual override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function takeFlashLoan(
+    address asset,
+    uint256 amount,
+    bytes memory params
+  ) internal {
+    uint8 referralCode;
+    address[] memory assets = new address[](1);
+    uint256[] memory amounts = new uint256[](1);
+    uint256[] memory modes = new uint256[](1);
+    (assets[0], amounts[0]) = (asset, amount);
+    lendingPool.flashLoan(address(this), assets, amounts, modes, address(this), params, referralCode);
+  }
+
+function flashLoan(
+    address receiverAddress,
+    address[] calldata assets,
+    uint256[] calldata amounts,
+    uint256[] calldata interestRateModes,
+    address onBehalfOf,
+    bytes calldata params,
+    uint16 referralCode
+  ) external;
+
+function checkAndSendMIMO() internal {
+    if (ga.mimo().balanceOf(address(this)) > 0) {
+      require(ga.mimo().transfer(msg.sender, ga.mimo().balanceOf(address(this))));
+    }
+  }
+
+function mimo() external view returns (IMIMO);
+
+function balanceOf(address account) external view returns (uint256);
+
+function transfer(address to, uint256 amount) external returns (bool);

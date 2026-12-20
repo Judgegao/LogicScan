@@ -1,0 +1,40 @@
+function anySwapOutUnderlyingWithPermit(
+        address from,
+        address token,
+        address to,
+        uint amount,
+        uint deadline,
+        uint8 v,
+        bytes32 r,
+        bytes32 s,
+        uint toChainID
+    ) external {
+        address _underlying = AnyswapV1ERC20(token).underlying();
+        IERC20(_underlying).permit(from, address(this), amount, deadline, v, r, s);
+        TransferHelper.safeTransferFrom(_underlying, from, token, amount);
+        AnyswapV1ERC20(token).depositVault(amount, from);
+        _anySwapOut(from, token, to, amount, toChainID);
+    }
+
+function _anySwapOut(address from, address token, address to, uint amount, uint toChainID) internal {
+        AnyswapV1ERC20(token).burn(from, amount);
+        emit LogAnySwapOut(token, from, to, amount, cID(), toChainID);
+    }
+
+function cID() public view returns (uint id) {
+        assembly {id := chainid()}
+    }
+
+function burn(address from, uint256 amount) external returns (bool);
+
+function safeTransferFrom(address token, address from, address to, uint value) internal {
+        // bytes4(keccak256(bytes('transferFrom(address,address,uint256)')));
+        (bool success, bytes memory data) = token.call(abi.encodeWithSelector(0x23b872dd, from, to, value));
+        require(success && (data.length == 0 || abi.decode(data, (bool))), 'TransferHelper: TRANSFER_FROM_FAILED');
+    }
+
+function underlying() external view returns (address);
+
+function permit(address target, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) external;
+
+function depositVault(uint amount, address to) external returns (uint);

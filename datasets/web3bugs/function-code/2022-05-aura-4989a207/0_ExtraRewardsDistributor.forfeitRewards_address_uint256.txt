@@ -1,0 +1,13 @@
+mapping(address => uint256[]) public rewardEpochs;
+
+mapping(address => mapping(address => uint256)) public userClaims;
+
+function forfeitRewards(address _token, uint256 _index) external {
+        require(_index > 0 && _index < rewardEpochs[_token].length - 1, "!past");
+        require(_index >= userClaims[_token][msg.sender], "already claimed");
+
+        //set claim checkpoint. next claim starts from index+1
+        userClaims[_token][msg.sender] = _index + 1;
+
+        emit RewardForfeited(msg.sender, _token, _index);
+    }

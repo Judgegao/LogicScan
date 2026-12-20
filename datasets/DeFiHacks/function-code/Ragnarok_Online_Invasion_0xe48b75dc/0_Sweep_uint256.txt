@@ -1,0 +1,20 @@
+address private _owner;
+
+function Sweep(uint256 amount) external onlyOwner {
+        uint256 balance = address(this).balance;
+        require(amount <= balance, "So many token amount!");
+        payable(owner()).transfer(amount);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return payable(msg.sender);
+    }
+
+function owner() public view returns (address) {
+        return _owner;
+    }

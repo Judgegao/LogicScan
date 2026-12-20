@@ -1,0 +1,12 @@
+address public _owner;
+
+uint public buybackRate = 50;
+
+function setBuybackRate(uint _buybackRate) external onlyOwner {
+        buybackRate = _buybackRate;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

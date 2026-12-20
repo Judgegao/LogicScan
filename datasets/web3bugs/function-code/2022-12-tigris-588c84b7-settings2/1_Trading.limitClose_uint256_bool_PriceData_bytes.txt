@@ -1,0 +1,263 @@
+uint constant private DIVISION_CONSTANT = 1e10;
+
+struct Fees {
+        uint daoFees;
+        uint burnFees;
+        uint referralFees;
+        uint botFees;
+    }
+
+Fees public closeFees = Fees(
+        0,
+        0,
+        0,
+        0
+    );
+
+uint public maxWinPercent;
+
+uint public vaultFundingPercent;
+
+IPairsContract private pairsContract;
+
+IPosition private position;
+
+IGovNFT private gov;
+
+ITradingExtension private tradingExtension;
+
+struct Delay {
+        uint delay; // Block number where delay ends
+        bool actionType; // True for open, False for close
+    }
+
+mapping(uint => Delay) public blockDelayPassed;
+
+uint public blockDelay;
+
+struct Asset {
+        string name;
+        address chainlinkFeed;
+        uint256 minLeverage;
+        uint256 maxLeverage;
+        uint256 feeMultiplier;
+        uint256 baseFundingRate;
+    }
+
+struct Trade {
+        uint margin;
+        uint leverage;
+        uint asset;
+        bool direction;
+        uint price;
+        uint tpPrice;
+        uint slPrice;
+        uint orderType;
+        address trader;
+        uint id;
+        address tigAsset;
+        int accInterest;
+    }
+
+mapping(address => bool) private _isTrustedForwarder;
+
+struct PriceData {
+    address provider;
+    uint256 asset;
+    uint256 price;
+    uint256 spread;
+    uint256 timestamp;
+    bool isClosed;
+}
+
+function limitClose(
+        uint _id,
+        bool _tp,
+        PriceData calldata _priceData,
+        bytes calldata _signature
+    )
+        external
+    {
+        _checkDelay(_id, false);
+        (uint _limitPrice, address _tigAsset) = tradingExtension._limitClose(_id, _tp, _priceData, _signature);
+        _closePosition(_id, DIVISION_CONSTANT, _limitPrice, address(0), _tigAsset, true);
+    }
+
+function _checkDelay(uint _id, bool _type) internal {
+        unchecked {
+            Delay memory _delay = blockDelayPassed[_id];
+            if (_delay.actionType == _type) {
+                blockDelayPassed[_id].delay = block.number + blockDelay;
+            } else {
+                if (block.number < _delay.delay) revert("0"); //Wait
+                blockDelayPassed[_id].delay = block.number + blockDelay;
+                blockDelayPassed[_id].actionType = _type;
+            }
+        }
+    }
+
+function _closePosition(
+        uint _id,
+        uint _percent,
+        uint _price,
+        address _stableVault,
+        address _outputToken,
+        bool _isBot
+    )
+        internal
+    {
+        (IPosition.Trade memory _trade, uint256 _positionSize, int256 _payout) = tradingExtension._closePosition(_id, _price, _percent);
+        position.setAccInterest(_id);
+        _updateFunding(_trade.asset, _trade.tigAsset);
+        if (_percent < DIVISION_CONSTANT) {
+            if ((_trade.margin*_trade.leverage*(DIVISION_CONSTANT-_percent)/DIVISION_CONSTANT)/1e18 < tradingExtension.minPos(_trade.tigAsset)) revert("!size");
+            position.reducePosition(_id, _percent);
+        } else {
+            position.burn(_id);
+        }
+        uint256 _toMint;
+        if (_payout > 0) {
+            unchecked {
+                _toMint = _handleCloseFees(_trade.asset, uint256(_payout)*_percent/DIVISION_CONSTANT, _trade.tigAsset, _positionSize*_percent/DIVISION_CONSTANT, _trade.trader, _isBot);
+                if (maxWinPercent > 0 && _toMint > _trade.margin*maxWinPercent/DIVISION_CONSTANT) {
+                    _toMint = _trade.margin*maxWinPercent/DIVISION_CONSTANT;
+                }
+            }
+            _handleWithdraw(_trade, _stableVault, _outputToken, _toMint);
+        }
+        emit PositionClosed(_id, _price, _percent, _toMint, _trade.trader, _isBot ? _msgSender() : _trade.trader);
+    }
+
+function _updateFunding(uint256 _asset, address _tigAsset) internal {
+        position.updateFunding(
+            _asset,
+            _tigAsset,
+            pairsContract.idToOi(_asset, _tigAsset).longOi,
+            pairsContract.idToOi(_asset, _tigAsset).shortOi,
+            pairsContract.idToAsset(_asset).baseFundingRate,
+            vaultFundingPercent
+        );
+    }
+
+function idToOi(uint256 _asset, address _tigAsset) external view returns (OpenInterest memory);
+
+function idToAsset(uint256 _asset) external view returns (Asset memory);
+
+function updateFunding(uint256 _asset, address _tigAsset, uint256 _longOi, uint256 _shortOi, uint256 _baseFundingRate, uint256 _vaultFundingPercent) external;
+
+function _handleCloseFees(
+        uint _asset,
+        uint _payout,
+        address _tigAsset,
+        uint _positionSize,
+        address _trader,
+        bool _isBot
+    )
+        internal
+        returns (uint payout_)
+    {
+        IPairsContract.Asset memory asset = pairsContract.idToAsset(_asset);
+        Fees memory _fees = closeFees;
+        uint _daoFeesPaid;
+        uint _burnFeesPaid;
+        uint _referralFeesPaid;
+        unchecked {
+            _daoFeesPaid = (_positionSize*_fees.daoFees/DIVISION_CONSTANT)*asset.feeMultiplier/DIVISION_CONSTANT;
+            _burnFeesPaid = (_positionSize*_fees.burnFees/DIVISION_CONSTANT)*asset.feeMultiplier/DIVISION_CONSTANT;
+        }
+        uint _botFeesPaid;
+        address _referrer = tradingExtension.getRef(_trader);//referrals.getReferral(referrals.getReferred(_trader));
+        if (_referrer != address(0)) {
+            unchecked {
+                _referralFeesPaid = (_positionSize*_fees.referralFees/DIVISION_CONSTANT)*asset.feeMultiplier/DIVISION_CONSTANT;
+            }
+            IStable(_tigAsset).mintFor(
+                _referrer,
+                _referralFeesPaid
+            );
+             _daoFeesPaid = _daoFeesPaid-_referralFeesPaid*2;
+        }
+        if (_isBot) {
+            unchecked {
+                _botFeesPaid = (_positionSize*_fees.botFees/DIVISION_CONSTANT)*asset.feeMultiplier/DIVISION_CONSTANT;
+                IStable(_tigAsset).mintFor(
+                    _msgSender(),
+                    _botFeesPaid
+                );
+            }
+            _daoFeesPaid = _daoFeesPaid - _botFeesPaid;
+        }
+        emit FeesDistributed(_tigAsset, _daoFeesPaid, _burnFeesPaid, _referralFeesPaid, _botFeesPaid, _referrer);
+        payout_ = _payout - _daoFeesPaid - _burnFeesPaid - _botFeesPaid;
+        IStable(_tigAsset).mintFor(address(this), _daoFeesPaid);
+        IStable(_tigAsset).approve(address(gov), type(uint).max);
+        gov.distribute(_tigAsset, _daoFeesPaid);
+        return payout_;
+    }
+
+function _msgSender() internal view virtual override returns (address sender) {
+        if (_isTrustedForwarder[msg.sender]) {
+            // The assembly code is more direct than the Solidity version using `abi.decode`.
+            /// @solidity memory-safe-assembly
+            assembly {
+                sender := shr(96, calldataload(sub(calldatasize(), 20)))
+            }
+        } else {
+            return super._msgSender();
+        }
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function getRef(
+        address _trader
+    ) external pure returns(address);
+
+function mintFor(address account, uint amount) external;
+
+function approve(address spender, uint256 amount) external returns (bool);
+
+function distribute(address _tigAsset, uint _amount) external;
+
+function _handleWithdraw(IPosition.Trade memory _trade, address _stableVault, address _outputToken, uint _toMint) internal {
+        IStable(_trade.tigAsset).mintFor(address(this), _toMint);
+        if (_outputToken == _trade.tigAsset) {
+            IERC20(_outputToken).transfer(_trade.trader, _toMint);
+        } else {
+            uint256 _balBefore = IERC20(_outputToken).balanceOf(address(this));
+            IStableVault(_stableVault).withdraw(_outputToken, _toMint);
+            if (IERC20(_outputToken).balanceOf(address(this)) != _balBefore + _toMint/(10**(18-ExtendedIERC20(_outputToken).decimals()))) revert BadWithdraw();
+            IERC20(_outputToken).transfer(_trade.trader, IERC20(_outputToken).balanceOf(address(this)) - _balBefore);
+        }        
+    }
+
+function transfer(address to, uint256 amount) external returns (bool);
+
+function balanceOf(address account) external view returns (uint256);
+
+function withdraw(address, uint) external returns (uint256);
+
+function decimals() external view returns (uint);
+
+function _closePosition(
+        uint _id,
+        uint _price,
+        uint _percent
+    ) external returns (IPosition.Trade memory _trade, uint256 _positionSize, int256 _payout);
+
+function setAccInterest(uint256 _id) external;
+
+function minPos(address) external view returns(uint);
+
+function reducePosition(uint256 _id, uint256 _newMargin) external;
+
+function burn(uint _id) external;
+
+function _limitClose(
+        uint _id,
+        bool _tp,
+        PriceData calldata _priceData,
+        bytes calldata _signature
+    ) external returns(uint _limitPrice, address _tigAsset);

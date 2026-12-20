@@ -1,0 +1,28 @@
+address private _owner;
+
+ISherlockProtocolManager public override sherlockProtocolManager;
+
+function updateSherlockProtocolManager(ISherlockProtocolManager _protocolManager)
+    external
+    override
+    onlyOwner
+  {
+    if (address(_protocolManager) == address(0)) revert ZeroArgument();
+    if (sherlockProtocolManager == _protocolManager) revert InvalidArgument();
+
+    emit ProtocolManagerUpdated(sherlockProtocolManager, _protocolManager);
+    sherlockProtocolManager = _protocolManager;
+  }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

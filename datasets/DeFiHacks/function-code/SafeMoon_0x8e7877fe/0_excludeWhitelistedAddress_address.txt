@@ -1,0 +1,22 @@
+address private _owner;
+
+mapping(address => uint256) private _accountsTier;
+
+function excludeWhitelistedAddress(address _account) public onlyOwner {
+        require(_account != address(0), "Safemoon: Invalid address");
+        require(_accountsTier[_account] > 0, "Safemoon: Account is not in whitelist");
+        _accountsTier[_account] = 0;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

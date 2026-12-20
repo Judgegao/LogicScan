@@ -1,0 +1,9 @@
+IAddressProvider public a;
+
+function depositETHToVault() external payable {
+    a.core().depositETH{ value: msg.value }();
+  }
+
+function core() external view returns (IVaultsCore);
+
+function depositETH() external payable;

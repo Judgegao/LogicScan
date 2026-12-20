@@ -1,0 +1,69 @@
+IERC20 public usdt;
+
+IERC20 public usdc;
+
+address public from_bank;
+
+address public to_bank;
+
+uint256 public minimum_amount;
+
+PriceInterface public curve;
+
+function doExchange(uint256 amount) public returns(bool){
+    require(amount >= minimum_amount, "invalid amount");
+    require(amount <= ERC20TokenBankInterface(from_bank).balance(), "too much amount");
+
+    ERC20TokenBankInterface(from_bank).issue(address(this), amount);
+
+    uint256 camount = usdc.balanceOf(address(this));
+    usdc.safeApprove(address(curve), camount);
+    curve.exchange_underlying(1, 2, camount, 0);
+
+    uint256 namount = usdt.balanceOf(address(this));
+    usdt.safeTransfer(to_bank, namount);
+
+    return true;
+  }
+
+function safeApprove(IERC20 token, address spender, uint256 value) internal {
+        require((value == 0) || (token.allowance(address(this), spender) == 0),
+            "SafeERC20: approve from non-zero to non-zero allowance"
+        );
+        callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, value));
+    }
+
+function callOptionalReturn(IERC20 token, bytes memory data) private {
+        require(address(token).isContract(), "SafeERC20: call to non-contract");
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = address(token).call(data);
+        require(success, "SafeERC20: low-level call failed");
+
+        if (returndata.length > 0) { // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function isContract(address account) internal view returns (bool) {
+        bytes32 codehash;
+        bytes32 accountHash = 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { codehash := extcodehash(account) }
+        return (codehash != 0x0 && codehash != accountHash);
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function safeTransfer(IERC20 token, address to, uint256 value) internal {
+        callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function balance() public returns(uint);
+
+function issue(address _to, uint _amount) public returns (bool success);
+
+function balanceOf(address account) external view returns (uint256);
+
+function exchange_underlying(int128 i, int128 j, uint256 dx, uint256 min_dy) public;

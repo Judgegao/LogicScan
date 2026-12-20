@@ -1,0 +1,15 @@
+address private _owner;
+
+function renounceOwnership() external virtual onlyOwner {
+        emit OwnershipTransferred(_owner, address(0));
+        _owner = address(0);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,13 @@
+mapping(address => uint256) balances;
+
+function unstake(uint256 amount) external onlyValidAmount(amount) {
+        require(balances[address(this)] >= amount, "Not enough staked balance to unstake");
+
+        balances[msg.sender] += amount;
+        balances[address(this)] -= amount;
+    }
+
+modifier onlyValidAmount(uint256 amount) {
+        require(amount > 0, "Amount must be greater than zero");
+        _;
+    }

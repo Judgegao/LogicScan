@@ -1,0 +1,46 @@
+address private _owner;
+
+bool private _paused;
+
+function unpause() public onlyOwner {
+        _unpause();
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        if (owner() != _msgSender()) {
+            revert OwnableUnauthorizedAccount(_msgSender());
+        }
+    }
+
+function _unpause() internal virtual whenPaused {
+        _paused = false;
+        emit Unpaused(_msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+modifier whenPaused() {
+        _requirePaused();
+        _;
+    }
+
+function _requirePaused() internal view virtual {
+        if (!paused()) {
+            revert ExpectedPause();
+        }
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }

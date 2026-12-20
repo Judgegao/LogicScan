@@ -1,0 +1,96 @@
+bool private initialized;
+
+bool private initializing;
+
+address private _owner;
+
+function initialize() external initializer {
+        OwnableUpgradeSafe.__Ownable_init();
+
+        //        hopePriceToSell = 1000000; // >= 1 USDC
+        //
+        //        hopeWethPair = address(0xdd600F769a6BFe5Dac39f5DA23C18433E6d92CBa);
+        //        hopeWmaticPair = address(0x5E9cd0861F927ADEccfEB2C0124879b277Dd66aC);
+        //        wethUsdcPair = address(0x39D736D2b254eE30796f43Ec665143010b558F82);
+        //        wmaticUsdcPair = address(0xCe2cB67b11ec0399E39AF20433927424f9033233);
+        //
+        //        protocolFeeRemover = IProtocolFeeRemover(0xEf7E3401f70aE2e49E3D2af0A30d2978A059cd7b);
+        //
+        //        quickswapRouter = IUniswapV2Router(0xa5E0829CaCEd8fFDD4De3c43696c57F7D7A678ff);
+        //        firebirdRouter = IValueLiquidRouter(0xF6fa9Ea1f64f1BBfA8d71f7f43fAF6D45520bfac);
+        //        firebirdFormula = IValueLiquidFormula(0x7973b6961C8C5ca8026B9FB82332626e715ff8c7);
+        //
+        //        firebirdPaths[hope][weth] = [hopeWethPair];
+        //        firebirdPaths[hope][wmatic] = [hopeWmaticPair];
+        //        firebirdPaths[weth][usdc] = [wethUsdcPair];
+        //        firebirdPaths[wmatic][usdc] = [wmaticUsdcPair];
+        //        firebirdPaths[hope][usdc] = [hopeWethPair, wethUsdcPair];
+        //
+        //        firebirdPaths[weth][hope] = [hopeWethPair];
+        //        firebirdPaths[wmatic][hope] = [hopeWmaticPair];
+        //        firebirdPaths[usdc][weth] = [wethUsdcPair];
+        //        firebirdPaths[usdc][wmatic] = [wmaticUsdcPair];
+        //        firebirdPaths[usdc][hope] = [wethUsdcPair, hopeWethPair];
+        //
+        //        maxAmountToTrade[hope] = 20000 ether;
+        //        maxAmountToTrade[weth] = 5 ether;
+        //        maxAmountToTrade[wmatic] = 10000 ether;
+        //        maxAmountToTrade[usdc] = 10000000000; // 10k
+        //
+        //        toCashoutTokenList.push(weth);
+        //        toCashoutTokenList.push(wmatic);
+        //        toCashoutTokenList.push(weth);
+        //        toCashoutTokenList.push(wbtc);
+        //
+        //        firebirdPaths[wbtc][usdc] = [address(0x10F525CFbCe668815Da5142460af0fCfb5163C81), wethUsdcPair]; // WBTC -> WETH -> USDC
+        //
+        //        strategist = msg.sender;
+        //        publicAllowed = true;
+    }
+
+modifier initializer() {
+        require(initializing || isConstructor() || !initialized, "Contract instance has already been initialized");
+
+        bool isTopLevelCall = !initializing;
+        if (isTopLevelCall) {
+            initializing = true;
+            initialized = true;
+        }
+
+        _;
+
+        if (isTopLevelCall) {
+            initializing = false;
+        }
+    }
+
+function isConstructor() private view returns (bool) {
+        // extcodesize checks the size of the code stored in an address, and
+        // address returns the current address. Since the code is still not
+        // deployed when running a constructor, any checks on its code size will
+        // yield zero, making it an effective way to detect if a contract is
+        // under construction or not.
+        address self = address(this);
+        uint256 cs;
+        assembly {
+            cs := extcodesize(self)
+        }
+        return cs == 0;
+    }
+
+function __Ownable_init() internal initializer {
+        __Context_init_unchained();
+        __Ownable_init_unchained();
+    }
+
+function __Context_init_unchained() internal initializer {}
+
+function __Ownable_init_unchained() internal initializer {
+        address msgSender = _msgSender();
+        _owner = msgSender;
+        emit OwnershipTransferred(address(0), msgSender);
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

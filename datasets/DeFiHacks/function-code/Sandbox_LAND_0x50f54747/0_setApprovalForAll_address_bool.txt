@@ -1,0 +1,21 @@
+mapping(address => bool) internal _superOperators;
+
+mapping (address => mapping(address => bool)) public _operatorsForAll;
+
+function setApprovalForAll(address operator, bool approved) external {
+        _setApprovalForAll(msg.sender, operator, approved);
+    }
+
+function _setApprovalForAll(
+        address sender,
+        address operator,
+        bool approved
+    ) internal {
+        require(
+            !_superOperators[operator],
+            "super operator can't have their approvalForAll changed"
+        );
+        _operatorsForAll[sender][operator] = approved;
+
+        emit ApprovalForAll(sender, operator, approved);
+    }

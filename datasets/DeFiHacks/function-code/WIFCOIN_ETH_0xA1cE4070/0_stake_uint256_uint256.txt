@@ -1,0 +1,82 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+struct Plan {
+        uint256 overallStaked;
+        uint256 stakesCount;
+        uint256 apr;
+        uint256 stakeDuration;
+        bool conclude;
+    }
+
+struct Staking {
+        uint256 amount;
+        uint256 stakeAt;
+        uint256 endstakeAt;
+    }
+
+mapping(uint256 => mapping(address => Staking[])) public stakes;
+
+address public stakingToken;
+
+mapping(uint256 => Plan) public plans;
+
+uint256 public planLimit = 4;
+
+function stake(uint256 _stakingId, uint256 _amount) public nonReentrant override {
+        require(_amount > 0, "Staking Amount cannot be zero");
+        require(IERC20(stakingToken).balanceOf(msg.sender) >= _amount, "Balance is not enough");
+        require(_stakingId < planLimit, "Staking is unavailable");
+        
+        Plan storage plan = plans[_stakingId];
+        require(!plan.conclude, "Staking in this pool is concluded");
+
+        uint256 beforeBalance = IERC20(stakingToken).balanceOf(address(this));
+        IERC20(stakingToken).transferFrom(msg.sender, address(this), _amount);
+        uint256 afterBalance = IERC20(stakingToken).balanceOf(address(this));
+        uint256 amount = afterBalance - beforeBalance;
+        
+        uint256 stakelength = stakes[_stakingId][msg.sender].length;
+        
+        if(stakelength == 0) {
+            plan.stakesCount += 1;
+        }
+
+        stakes[_stakingId][msg.sender].push();
+        
+        Staking storage _staking = stakes[_stakingId][msg.sender][stakelength];
+        _staking.amount = amount;
+        _staking.stakeAt = block.timestamp;
+        _staking.endstakeAt = block.timestamp + plan.stakeDuration;
+        
+        plan.overallStaked = plan.overallStaked.add(amount);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a + b;
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function transferFrom(
+        address from,
+        address to,
+        uint256 amount
+    ) external returns (bool);

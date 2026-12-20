@@ -1,0 +1,66 @@
+struct NodeEntity {
+        uint256 nodeId;
+        uint256 creationTime;
+        uint256 lastClaimTime; 
+    }
+
+mapping(address => NodeEntity[]) private _nodesOfUser;
+
+uint256 public rewardPerDay;
+
+IERC20 public AURUM = IERC20(0x73A1163EA930A0a67dFEFB9C3713Ef0923755B78);
+
+function claimNodeReward(uint256 _creationTime) external {
+        address account = msg.sender;
+        require(_creationTime > 0, "NODE: CREATIME must be higher than zero");
+        NodeEntity[] storage nodes = _nodesOfUser[account];
+        uint256 numberOfNodes = nodes.length;
+        require(
+            numberOfNodes > 0,
+            "CLAIM ERROR: You don't have nodes to claim"
+        );
+        NodeEntity storage node = _getNodeWithCreatime(nodes, _creationTime);
+        uint256 rewardNode = getNodeReward(node);
+        node.lastClaimTime = block.timestamp;
+        AURUM.transfer(account, rewardNode);
+    }
+
+function _getNodeWithCreatime(NodeEntity[] storage nodes, uint256 _creationTime) internal view returns (NodeEntity storage) {
+        uint256 numberOfNodes = nodes.length;
+        require(
+            numberOfNodes > 0,
+            "CLAIM ERROR: You don't have nodes to claim"
+        );
+        bool found = false;
+        int256 index = binary_search(nodes, 0, numberOfNodes, _creationTime);
+        uint256 validIndex;
+        if (index >= 0) {
+            found = true;
+            validIndex = uint256(index);
+        }
+        require(found, "NODE SEARCH: No NODE Found with this blocktime");
+        return nodes[validIndex];
+    }
+
+function binary_search(NodeEntity[] memory arr, uint256 low, uint256 high, uint256 x) internal view returns (int256) {
+        if (high >= low) {
+            uint256 mid = (high + low) / 2;
+            if (arr[mid].creationTime == x) {
+                return int256(mid);
+            } else if (arr[mid].creationTime > x) {
+                return binary_search(arr, low, mid - 1, x);
+            } else {
+                return binary_search(arr, mid + 1, high, x);
+            }
+        } else {
+            return -1;
+        }
+    }
+
+function getNodeReward(NodeEntity memory node) internal view returns (uint256) {
+        return rewardPerDay * (block.timestamp - node.lastClaimTime) / 86400;
+    }
+
+function transfer(address recipient, uint256 amount)
+        external
+        returns (bool);

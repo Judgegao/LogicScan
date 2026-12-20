@@ -1,0 +1,16 @@
+mapping(address => bool) public isManager;
+
+mapping(address => bool) public inflationRewardBlacklist;
+
+function setInflationRewardBlacklist(address account, bool enable) public virtual onlyManager {
+        inflationRewardBlacklist[account] = enable;
+    }
+
+modifier onlyManager() {
+        require(isManager[_msgSender()], "Not manager");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

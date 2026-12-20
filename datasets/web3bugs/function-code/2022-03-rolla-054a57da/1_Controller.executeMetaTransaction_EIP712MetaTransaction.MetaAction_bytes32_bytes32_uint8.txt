@@ -1,0 +1,254 @@
+enum RecoverError {
+        NoError,
+        InvalidSignature,
+        InvalidSignatureLength,
+        InvalidSignatureS,
+        InvalidSignatureV
+    }
+
+bytes32 private _HASHED_NAME;
+
+bytes32 private _HASHED_VERSION;
+
+bytes32 private constant _TYPE_HASH = keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+
+enum ActionType {
+    MintOption,
+    MintSpread,
+    Exercise,
+    ClaimCollateral,
+    Neutralize,
+    QTokenPermit,
+    CollateralTokenApproval,
+    Call
+}
+
+struct ActionArgs {
+    ActionType actionType; //type of action to perform
+    address qToken; //qToken to exercise or mint
+    address secondaryAddress; //secondary address depending on the action type
+    address receiver; //receiving address of minting or function call
+    uint256 amount; //amount of qTokens or collateral tokens
+    uint256 collateralTokenId; //collateral token id for claiming collateral and neutralizing positions
+    bytes data; //extra data for function calls
+}
+
+struct MetaAction {
+        uint256 nonce;
+        uint256 deadline;
+        address from;
+        ActionArgs[] actions;
+    }
+
+bytes32 private constant _META_ACTION_TYPEHASH =
+        keccak256(
+            // solhint-disable-next-line max-line-length
+            "MetaAction(uint256 nonce,uint256 deadline,address from,ActionArgs[] actions)ActionArgs(uint8 actionType,address qToken,address secondaryAddress,address receiver,uint256 amount,uint256 collateralTokenId,bytes data)"
+        );
+
+bytes32 private constant _ACTION_TYPEHASH =
+        keccak256(
+            // solhint-disable-next-line max-line-length
+            "ActionArgs(uint8 actionType,address qToken,address secondaryAddress,address receiver,uint256 amount,uint256 collateralTokenId,bytes data)"
+        );
+
+mapping(address => uint256) private _nonces;
+
+function executeMetaTransaction(
+        MetaAction memory metaAction,
+        bytes32 r,
+        bytes32 s,
+        uint8 v
+    ) external payable returns (bytes memory) {
+        require(
+            _verify(metaAction.from, metaAction, r, s, v),
+            "signer and signature don't match"
+        );
+
+        uint256 currentNonce = _nonces[metaAction.from];
+
+        // intentionally allow this to overflow to save gas,
+        // and it's impossible for someone to do 2 ^ 256 - 1 meta txs
+        unchecked {
+            _nonces[metaAction.from] = currentNonce + 1;
+        }
+
+        // Append the metaAction.from at the end so that it can be extracted later
+        // from the calling context (see _msgSender() below)
+        (bool success, bytes memory returnData) = address(this).call(
+            abi.encodePacked(
+                abi.encodeWithSelector(
+                    IController(address(this)).operate.selector,
+                    metaAction.actions
+                ),
+                metaAction.from
+            )
+        );
+
+        require(success, "unsuccessful function call");
+        emit MetaTransactionExecuted(
+            metaAction.from,
+            payable(msg.sender),
+            currentNonce
+        );
+        return returnData;
+    }
+
+function _verify(
+        address user,
+        MetaAction memory metaAction,
+        bytes32 r,
+        bytes32 s,
+        uint8 v
+    ) internal view returns (bool) {
+        require(metaAction.nonce == _nonces[user], "invalid nonce");
+
+        require(metaAction.deadline >= block.timestamp, "expired deadline");
+
+        address signer = _hashTypedDataV4(_hashMetaAction(metaAction)).recover(
+            v,
+            r,
+            s
+        );
+
+        return signer == user;
+    }
+
+function _hashMetaAction(MetaAction memory metaAction)
+        private
+        pure
+        returns (bytes32)
+    {
+        return
+            keccak256(
+                abi.encode(
+                    _META_ACTION_TYPEHASH,
+                    metaAction.nonce,
+                    metaAction.deadline,
+                    metaAction.from,
+                    keccak256(
+                        abi.encodePacked(_hashActions(metaAction.actions))
+                    )
+                )
+            );
+    }
+
+function _hashActions(ActionArgs[] memory actions)
+        private
+        pure
+        returns (bytes32[] memory)
+    {
+        bytes32[] memory hashedActions = new bytes32[](actions.length);
+        uint256 length = actions.length;
+        for (uint256 i = 0; i < length; ) {
+            hashedActions[i] = _hashAction(actions[i]);
+            unchecked {
+                ++i;
+            }
+        }
+        return hashedActions;
+    }
+
+function _hashAction(ActionArgs memory action)
+        private
+        pure
+        returns (bytes32)
+    {
+        return
+            keccak256(
+                abi.encode(
+                    _ACTION_TYPEHASH,
+                    action.actionType,
+                    action.qToken,
+                    action.secondaryAddress,
+                    action.receiver,
+                    action.amount,
+                    action.collateralTokenId,
+                    keccak256(action.data)
+                )
+            );
+    }
+
+function _hashTypedDataV4(bytes32 structHash) internal view virtual returns (bytes32) {
+        return ECDSAUpgradeable.toTypedDataHash(_domainSeparatorV4(), structHash);
+    }
+
+function _domainSeparatorV4() internal view returns (bytes32) {
+        return _buildDomainSeparator(_TYPE_HASH, _EIP712NameHash(), _EIP712VersionHash());
+    }
+
+function _EIP712NameHash() internal virtual view returns (bytes32) {
+        return _HASHED_NAME;
+    }
+
+function _EIP712VersionHash() internal virtual view returns (bytes32) {
+        return _HASHED_VERSION;
+    }
+
+function _buildDomainSeparator(
+        bytes32 typeHash,
+        bytes32 nameHash,
+        bytes32 versionHash
+    ) private view returns (bytes32) {
+        return keccak256(abi.encode(typeHash, nameHash, versionHash, block.chainid, address(this)));
+    }
+
+function toTypedDataHash(bytes32 domainSeparator, bytes32 structHash) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash));
+    }
+
+function recover(
+        bytes32 hash,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) internal pure returns (address) {
+        (address recovered, RecoverError error) = tryRecover(hash, v, r, s);
+        _throwError(error);
+        return recovered;
+    }
+
+function tryRecover(
+        bytes32 hash,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) internal pure returns (address, RecoverError) {
+        // EIP-2 still allows signature malleability for ecrecover(). Remove this possibility and make the signature
+        // unique. Appendix F in the Ethereum Yellow paper (https://ethereum.github.io/yellowpaper/paper.pdf), defines
+        // the valid range for s in (301): 0 < s < secp256k1n ÷ 2 + 1, and for v in (302): v ∈ {27, 28}. Most
+        // signatures from current libraries generate a unique signature with an s-value in the lower half order.
+        //
+        // If your library generates malleable signatures, such as s-values in the upper range, calculate a new s-value
+        // with 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141 - s1 and flip v from 27 to 28 or
+        // vice versa. If your library also generates signatures with 0/1 for v instead 27/28, add 27 to v to accept
+        // these malleable signatures as well.
+        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) {
+            return (address(0), RecoverError.InvalidSignatureS);
+        }
+        if (v != 27 && v != 28) {
+            return (address(0), RecoverError.InvalidSignatureV);
+        }
+
+        // If the signature is valid (and not malleable), return the signer address
+        address signer = ecrecover(hash, v, r, s);
+        if (signer == address(0)) {
+            return (address(0), RecoverError.InvalidSignature);
+        }
+
+        return (signer, RecoverError.NoError);
+    }
+
+function _throwError(RecoverError error) private pure {
+        if (error == RecoverError.NoError) {
+            return; // no error: do nothing
+        } else if (error == RecoverError.InvalidSignature) {
+            revert("ECDSA: invalid signature");
+        } else if (error == RecoverError.InvalidSignatureLength) {
+            revert("ECDSA: invalid signature length");
+        } else if (error == RecoverError.InvalidSignatureS) {
+            revert("ECDSA: invalid signature 's' value");
+        } else if (error == RecoverError.InvalidSignatureV) {
+            revert("ECDSA: invalid signature 'v' value");
+        }
+    }

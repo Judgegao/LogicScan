@@ -1,0 +1,28 @@
+address private _owner;
+
+mapping(address => bool) public whiteMap;
+
+function setWhiteMap(address[] memory users, bool value) public onlyOwner {
+        for (uint256 i = 0; i < users.length; i++) {
+            whiteMap[users[i]] = value;
+        }
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        if (owner() != _msgSender()) {
+            revert OwnableUnauthorizedAccount(_msgSender());
+        }
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

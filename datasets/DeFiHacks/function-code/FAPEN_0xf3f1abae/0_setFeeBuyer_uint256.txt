@@ -1,0 +1,13 @@
+uint256 public feeBuyer = 1;
+
+address public owner;
+
+function setFeeBuyer(uint256 newFeeBuyer) external onlyOwner {
+        require(newFeeBuyer <= 100, "Invalid fee percentage");
+        feeBuyer = newFeeBuyer;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == owner, "Only contract owner can call this function");
+        _;
+    }

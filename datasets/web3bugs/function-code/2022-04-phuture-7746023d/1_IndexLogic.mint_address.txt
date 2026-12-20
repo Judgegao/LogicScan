@@ -1,0 +1,342 @@
+mapping(address => uint256) private _balances;
+
+uint256 private _totalSupply;
+
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping(bytes32 => uint256) _indexes;
+    }
+
+struct AddressSet {
+        Set _inner;
+    }
+
+address public override factory;
+
+address public override vTokenFactory;
+
+address public override registry;
+
+uint internal lastTransferTime;
+
+EnumerableSet.AddressSet internal assets;
+
+EnumerableSet.AddressSet internal inactiveAssets;
+
+mapping(address => uint8) internal weightOf;
+
+bytes32 internal constant ASSET_ROLE = keccak256("ASSET_ROLE");
+
+bytes32 internal constant SKIPPED_ASSET_ROLE = keccak256("SKIPPED_ASSET_ROLE");
+
+function mint(address _recipient) external override {
+        address feePool = IIndexRegistry(registry).feePool();
+        _chargeAUMFee(feePool);
+
+        IPhuturePriceOracle oracle = IPhuturePriceOracle(IIndexRegistry(registry).priceOracle());
+
+        uint lastAssetBalanceInBase;
+        uint minAmountInBase = type(uint).max;
+        for (uint i; i < assets.length(); ++i) {
+            require(IAccessControl(registry).hasRole(ASSET_ROLE, assets.at(i)), "Index: INVALID_ASSET");
+            if (weightOf[assets.at(i)] == 0) {
+                continue;
+            }
+            uint assetPerBaseInUQ = oracle.refreshedAssetPerBaseInUQ(assets.at(i));
+            // Q_b * w_i * p_i = Q_i
+            // Q_b = Q_i / (w_i * p_i)
+            IvToken vToken = IvToken(IvTokenFactory(vTokenFactory).createOrReturnVTokenOf(assets.at(i)));
+            uint amountInAsset = IERC20(assets.at(i)).balanceOf(address(vToken)) - vToken.lastBalance();
+            uint weightedPrice = assetPerBaseInUQ * weightOf[assets.at(i)];
+            uint _minAmountInBase = amountInAsset.mulDiv(FixedPoint112.Q112 * IndexLibrary.MAX_WEIGHT, weightedPrice);
+            if (_minAmountInBase < minAmountInBase) {
+                minAmountInBase = _minAmountInBase;
+            }
+            uint lastBalanceInAsset = vToken.lastAssetBalanceOf(address(this));
+            vToken.mint();
+            uint balanceInBase = lastBalanceInAsset.mulDiv(FixedPoint112.Q112, assetPerBaseInUQ);
+            lastAssetBalanceInBase += balanceInBase;
+        }
+
+        for (uint i; i < inactiveAssets.length(); ++i) {
+            if (!IAccessControl(registry).hasRole(SKIPPED_ASSET_ROLE, inactiveAssets.at(i))) {
+                uint lastBalanceInAsset = IvToken(
+                    IvTokenFactory(vTokenFactory).createOrReturnVTokenOf(inactiveAssets.at(i))
+                ).lastAssetBalanceOf(address(this));
+                lastAssetBalanceInBase += lastBalanceInAsset.mulDiv(
+                    FixedPoint112.Q112,
+                    oracle.refreshedAssetPerBaseInUQ(inactiveAssets.at(i))
+                );
+            }
+        }
+
+        assert(minAmountInBase != type(uint).max);
+
+        uint value;
+        if (totalSupply() != 0) {
+            require(lastAssetBalanceInBase > 0, "Index: INSUFFICIENT_AMOUNT");
+            value =
+                (oracle.convertToIndex(minAmountInBase, decimals()) * totalSupply()) /
+                oracle.convertToIndex(lastAssetBalanceInBase, decimals());
+        } else {
+            value = oracle.convertToIndex(minAmountInBase, decimals()) - IndexLibrary.INITIAL_QUANTITY;
+            _mint(address(0xdead), IndexLibrary.INITIAL_QUANTITY);
+        }
+
+        uint fee = (value * IFeePool(feePool).mintingFeeInBPOf(address(this))) / BP.DECIMAL_FACTOR;
+        if (fee > 0) {
+            _mint(feePool, fee);
+            value -= fee;
+        }
+
+        _mint(_recipient, value);
+    }
+
+function _chargeAUMFee(address _feePool) internal {
+        uint timePassed = block.timestamp - lastTransferTime;
+        if (timePassed > 0) {
+            uint fee = ((totalSupply() - balanceOf(factory)) *
+                (AUMCalculationLibrary.rpow(
+                    IFeePool(_feePool).AUMScaledPerSecondsRateOf(address(this)),
+                    timePassed,
+                    AUMCalculationLibrary.RATE_SCALE_BASE
+                ) - AUMCalculationLibrary.RATE_SCALE_BASE)) / AUMCalculationLibrary.RATE_SCALE_BASE;
+
+            if (fee > 0) {
+                super._mint(factory, fee);
+                lastTransferTime = block.timestamp;
+            }
+        }
+    }
+
+function totalSupply() public view virtual override returns (uint256) {
+        return _totalSupply;
+    }
+
+function balanceOf(address account) public view virtual override returns (uint256) {
+        return _balances[account];
+    }
+
+function _mint(address account, uint256 amount) internal virtual {
+        require(account != address(0), "ERC20: mint to the zero address");
+
+        _beforeTokenTransfer(address(0), account, amount);
+
+        _totalSupply += amount;
+        _balances[account] += amount;
+        emit Transfer(address(0), account, amount);
+
+        _afterTokenTransfer(address(0), account, amount);
+    }
+
+function _beforeTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function rpow(
+        uint _x,
+        uint _n,
+        uint _base
+    ) internal pure returns (uint z_) {
+        assembly {
+            switch _x
+            case 0 {
+                switch _n
+                case 0 {
+                    z_ := _base
+                }
+                default {
+                    z_ := 0
+                }
+            }
+            default {
+                switch mod(_n, 2)
+                case 0 {
+                    z_ := _base
+                }
+                default {
+                    z_ := _x
+                }
+                let half := div(_base, 2)
+                for {
+                    _n := div(_n, 2)
+                } _n {
+                    _n := div(_n, 2)
+                } {
+                    let xx := mul(_x, _x)
+                    if iszero(eq(div(xx, _x), _x)) {
+                        revert(0, 0)
+                    }
+                    let xxRound := add(xx, half)
+                    if lt(xxRound, xx) {
+                        revert(0, 0)
+                    }
+                    _x := div(xxRound, _base)
+                    if mod(_n, 2) {
+                        let zx := mul(z_, _x)
+                        if and(iszero(iszero(_x)), iszero(eq(div(zx, _x), z_))) {
+                            revert(0, 0)
+                        }
+                        let zxRound := add(zx, half)
+                        if lt(zxRound, zx) {
+                            revert(0, 0)
+                        }
+                        z_ := div(zxRound, _base)
+                    }
+                }
+            }
+        }
+
+        return z_;
+    }
+
+function AUMScaledPerSecondsRateOf(address _index) external view returns (uint);
+
+function decimals() public view virtual override returns (uint8) {
+        return 18;
+    }
+
+function length(AddressSet storage set) internal view returns (uint256) {
+        return _length(set._inner);
+    }
+
+function _length(Set storage set) private view returns (uint256) {
+        return set._values.length;
+    }
+
+function at(AddressSet storage set, uint256 index) internal view returns (address) {
+        return address(uint160(uint256(_at(set._inner, index))));
+    }
+
+function _at(Set storage set, uint256 index) private view returns (bytes32) {
+        return set._values[index];
+    }
+
+function mulDiv(
+        uint256 a,
+        uint256 b,
+        uint256 denominator
+    ) internal pure returns (uint256 result) {
+        unchecked {
+            // 512-bit multiply [prod1 prod0] = a * b
+            // Compute the product mod 2**256 and mod 2**256 - 1
+            // then use the Chinese Remainder Theorem to reconstruct
+            // the 512 bit result. The result is stored in two 256
+            // variables such that product = prod1 * 2**256 + prod0
+            uint256 prod0; // Least significant 256 bits of the product
+            uint256 prod1; // Most significant 256 bits of the product
+            assembly {
+                let mm := mulmod(a, b, not(0))
+                prod0 := mul(a, b)
+                prod1 := sub(sub(mm, prod0), lt(mm, prod0))
+            }
+
+            // Handle non-overflow cases, 256 by 256 division
+            if (prod1 == 0) {
+                require(denominator > 0);
+                assembly {
+                    result := div(prod0, denominator)
+                }
+                return result;
+            }
+
+            // Make sure the result is less than 2**256.
+            // Also prevents denominator == 0
+            require(denominator > prod1);
+
+            ///////////////////////////////////////////////
+            // 512 by 256 division.
+            ///////////////////////////////////////////////
+
+            // Make division exact by subtracting the remainder from [prod1 prod0]
+            // Compute remainder using mulmod
+            uint256 remainder;
+            assembly {
+                remainder := mulmod(a, b, denominator)
+            }
+            // Subtract 256 bit number from 512 bit number
+            assembly {
+                prod1 := sub(prod1, gt(remainder, prod0))
+                prod0 := sub(prod0, remainder)
+            }
+
+            // Factor powers of two out of denominator
+            // Compute largest power of two divisor of denominator.
+            // Always >= 1.
+            uint256 twos = (~denominator + 1) & denominator;
+            // Divide denominator by power of two
+            assembly {
+                denominator := div(denominator, twos)
+            }
+
+            // Divide [prod1 prod0] by the factors of two
+            assembly {
+                prod0 := div(prod0, twos)
+            }
+            // Shift in bits from prod1 into prod0. For this we need
+            // to flip `twos` such that it is 2**256 / twos.
+            // If twos is zero, then it becomes one
+            assembly {
+                twos := add(div(sub(0, twos), twos), 1)
+            }
+            prod0 |= prod1 * twos;
+
+            // Invert denominator mod 2**256
+            // Now that denominator is an odd number, it has an inverse
+            // modulo 2**256 such that denominator * inv = 1 mod 2**256.
+            // Compute the inverse by starting with a seed that is correct
+            // correct for four bits. That is, denominator * inv = 1 mod 2**4
+            uint256 inv = (3 * denominator) ^ 2;
+            // Now use Newton-Raphson iteration to improve the precision.
+            // Thanks to Hensel's lifting lemma, this also works in modular
+            // arithmetic, doubling the correct bits in each step.
+            inv *= 2 - denominator * inv; // inverse mod 2**8
+            inv *= 2 - denominator * inv; // inverse mod 2**16
+            inv *= 2 - denominator * inv; // inverse mod 2**32
+            inv *= 2 - denominator * inv; // inverse mod 2**64
+            inv *= 2 - denominator * inv; // inverse mod 2**128
+            inv *= 2 - denominator * inv; // inverse mod 2**256
+
+            // Because the division is now exact we can divide by multiplying
+            // with the modular inverse of denominator. This will give us the
+            // correct result modulo 2**256. Since the precoditions guarantee
+            // that the outcome is less than 2**256, this is the final result.
+            // We don't need to compute the high bits of the result and prod1
+            // is no longer required.
+            result = prod0 * inv;
+            return result;
+        }
+    }
+
+function feePool() external view returns (address);
+
+function priceOracle() external view returns (address);
+
+function hasRole(bytes32 role, address account) external view returns (bool);
+
+function refreshedAssetPerBaseInUQ(address _asset) external returns (uint);
+
+function createOrReturnVTokenOf(address _asset) external returns (address);
+
+function balanceOf(address account) external view returns (uint256);
+
+function lastBalance() external view returns (uint);
+
+function lastAssetBalanceOf(address _account) external view returns (uint);
+
+function mint() external returns (uint shares);
+
+function convertToIndex(uint _baseAmount, uint8 _indexDecimals) external view returns (uint);
+
+function mintingFeeInBPOf(address _index) external view returns (uint16);

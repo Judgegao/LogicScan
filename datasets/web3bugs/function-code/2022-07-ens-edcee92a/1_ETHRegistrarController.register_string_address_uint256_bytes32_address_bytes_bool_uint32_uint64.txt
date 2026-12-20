@@ -1,0 +1,285 @@
+uint256 public constant MIN_REGISTRATION_DURATION = 28 days;
+
+bytes32 private constant ETH_NODE =
+        0x93cdeb708b7545dc668eb9280176169d1c33cfd8ed6f04690a0bcc88a93fc4ae;
+
+mapping(bytes32 => uint256) public commitments;
+
+struct Price {
+        uint256 base;
+        uint256 premium;
+    }
+
+function register(
+        string calldata name,
+        address owner,
+        uint256 duration,
+        bytes32 secret,
+        address resolver,
+        bytes[] calldata data,
+        bool reverseRecord,
+        uint32 fuses,
+        uint64 wrapperExpiry
+    ) public payable override {
+        IPriceOracle.Price memory price = rentPrice(name, duration);
+        require(
+            msg.value >= (price.base + price.premium),
+            "ETHRegistrarController: Not enough ether provided"
+        );
+
+        _consumeCommitment(
+            name,
+            duration,
+            makeCommitment(
+                name,
+                owner,
+                duration,
+                secret,
+                resolver,
+                data,
+                reverseRecord,
+                fuses,
+                wrapperExpiry
+            )
+        );
+
+        uint256 expires = nameWrapper.registerAndWrapETH2LD(
+            name,
+            owner,
+            duration,
+            resolver,
+            fuses,
+            wrapperExpiry
+        );
+
+        _setRecords(resolver, keccak256(bytes(name)), data);
+
+        if (reverseRecord) {
+            _setReverseRecord(name, resolver, msg.sender);
+        }
+
+        emit NameRegistered(
+            name,
+            keccak256(bytes(name)),
+            owner,
+            price.base,
+            price.premium,
+            expires
+        );
+
+        if (msg.value > (price.base + price.premium)) {
+            payable(msg.sender).transfer(
+                msg.value - (price.base + price.premium)
+            );
+        }
+    }
+
+function rentPrice(string memory name, uint256 duration)
+        public
+        view
+        override
+        returns (IPriceOracle.Price memory price)
+    {
+        bytes32 label = keccak256(bytes(name));
+        price = prices.price(name, base.nameExpires(uint256(label)), duration);
+    }
+
+function nameExpires(uint256 id) external view override returns(uint);
+
+function price(
+        string calldata name,
+        uint256 expires,
+        uint256 duration
+    ) external view returns (Price calldata);
+
+function makeCommitment(
+        string memory name,
+        address owner,
+        uint256 duration,
+        bytes32 secret,
+        address resolver,
+        bytes[] calldata data,
+        bool reverseRecord,
+        uint32 fuses,
+        uint64 wrapperExpiry
+    ) public pure override returns (bytes32) {
+        bytes32 label = keccak256(bytes(name));
+        if (data.length > 0) {
+            require(
+                resolver != address(0),
+                "ETHRegistrarController: resolver is required when data is supplied"
+            );
+        }
+        return
+            keccak256(
+                abi.encode(
+                    label,
+                    owner,
+                    duration,
+                    resolver,
+                    data,
+                    secret,
+                    reverseRecord,
+                    fuses,
+                    wrapperExpiry
+                )
+            );
+    }
+
+function _consumeCommitment(
+        string memory name,
+        uint256 duration,
+        bytes32 commitment
+    ) internal {
+        // Require a valid commitment (is old enough and is committed)
+        require(
+            commitments[commitment] + minCommitmentAge <= block.timestamp,
+            "ETHRegistrarController: Commitment is not valid"
+        );
+
+        // If the commitment is too old, or the name is registered, stop
+        require(
+            commitments[commitment] + maxCommitmentAge > block.timestamp,
+            "ETHRegistrarController: Commitment has expired"
+        );
+        require(available(name), "ETHRegistrarController: Name is unavailable");
+
+        delete (commitments[commitment]);
+
+        require(duration >= MIN_REGISTRATION_DURATION);
+    }
+
+function available(string memory name) public view override returns (bool) {
+        bytes32 label = keccak256(bytes(name));
+        return valid(name) && base.available(uint256(label));
+    }
+
+function valid(string memory name) public pure returns (bool) {
+        return name.strlen() >= 3;
+    }
+
+function strlen(string memory s) internal pure returns (uint) {
+        uint len;
+        uint i = 0;
+        uint bytelength = bytes(s).length;
+        for(len = 0; i < bytelength; len++) {
+            bytes1 b = bytes(s)[i];
+            if(b < 0x80) {
+                i += 1;
+            } else if (b < 0xE0) {
+                i += 2;
+            } else if (b < 0xF0) {
+                i += 3;
+            } else if (b < 0xF8) {
+                i += 4;
+            } else if (b < 0xFC) {
+                i += 5;
+            } else {
+                i += 6;
+            }
+        }
+        return len;
+    }
+
+function available(uint256 id) public view override returns(bool);
+
+function _setRecords(
+        address resolver,
+        bytes32 label,
+        bytes[] calldata data
+    ) internal {
+        // use hardcoded .eth namehash
+        bytes32 nodehash = keccak256(abi.encodePacked(ETH_NODE, label));
+        for (uint256 i = 0; i < data.length; i++) {
+            // check first few bytes are namehash
+            bytes32 txNamehash = bytes32(data[i][4:36]);
+            require(
+                txNamehash == nodehash,
+                "ETHRegistrarController: Namehash on record do not match the name being registered"
+            );
+            resolver.functionCall(
+                data[i],
+                "ETHRegistrarController: Failed to set Record"
+            );
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+                /// @solidity memory-safe-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function _setReverseRecord(
+        string memory name,
+        address resolver,
+        address owner
+    ) internal {
+        reverseRegistrar.setNameForAddr(
+            msg.sender,
+            owner,
+            resolver,
+            string.concat(name, ".eth")
+        );
+    }
+
+function setNameForAddr(
+        address addr,
+        address owner,
+        address resolver,
+        string memory name
+    ) public override returns (bytes32);
+
+function registerAndWrapETH2LD(
+        string calldata label,
+        address wrappedOwner,
+        uint256 duration,
+        address resolver,
+        uint32 fuses,
+        uint64 expiry
+    ) external returns (uint256 registrarExpiry);

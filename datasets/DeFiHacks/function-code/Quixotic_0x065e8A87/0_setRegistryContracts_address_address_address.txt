@@ -1,0 +1,30 @@
+address private _owner;
+
+IRoyaltyRegistry royaltyRegistry;
+
+ICancellationRegistry cancellationRegistry;
+
+IPaymentERC20Registry paymentERC20Registry;
+
+function setRegistryContracts(
+        address _royaltyRegistry,
+        address _cancellationRegistry,
+        address _paymentERC20Registry
+    ) external onlyOwner {
+        royaltyRegistry = IRoyaltyRegistry(_royaltyRegistry);
+        cancellationRegistry = ICancellationRegistry(_cancellationRegistry);
+        paymentERC20Registry = IPaymentERC20Registry(_paymentERC20Registry);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

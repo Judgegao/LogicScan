@@ -1,0 +1,12 @@
+address public _owner;
+
+address public foundationAddress = 0xa9056272Ca777a63ae3A275d7aab078fd90A1691;
+
+function setFoundationAddress(address _foundationAddress) external onlyOwner {
+        foundationAddress = _foundationAddress;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

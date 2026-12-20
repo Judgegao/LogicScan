@@ -1,0 +1,212 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+address public pool;
+
+function nonEvmSwapAndCross(
+        address swapRouter,
+        uint256 amountIn,
+        uint256 amountCrossMin, // amountOutMin on uniswap
+        address[] calldata path,
+        uint256 deadline,
+        string memory crossTargetNetwork,
+        string memory crossTargetToken,
+        string memory crossTargetAddress,
+        uint256 swapBridgeAmount
+    ) external nonReentrant {
+        amountIn = SafeAmount.safeTransferFrom(
+            path[0],
+            msg.sender,
+            address(this),
+            amountIn
+        );
+        IERC20(path[0]).approve(swapRouter, amountIn);
+        _nonEvmSwapAndCross(
+            crossTargetAddress,
+            swapRouter,
+            amountIn,
+            amountCrossMin,
+            path,
+            deadline,
+            crossTargetNetwork,
+            crossTargetToken
+        );
+        NonEvmSwap(
+            path[0],
+            crossTargetToken,
+            block.chainid,
+            crossTargetNetwork,
+            amountIn,
+            _msgSender(),
+            crossTargetAddress,
+            swapBridgeAmount
+        );
+    }
+
+modifier nonReentrant() {
+        _nonReentrantBefore();
+        _;
+        _nonReentrantAfter();
+    }
+
+function _nonReentrantBefore() private {
+        // On the first call to nonReentrant, _status will be _NOT_ENTERED
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+    }
+
+function _nonReentrantAfter() private {
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function _nonEvmSwapAndCross(
+        string memory to,
+        address swapRouter,
+        uint256 amountIn,
+        uint256 amountCrossMin,
+        address[] calldata path,
+        uint256 deadline,
+        string memory crossTargetNetwork,
+        string memory crossTargetToken // address crossSwapTargetTokenTo // address crossTargetAddress
+    ) internal {
+        IUniswapV2Router02(swapRouter)
+            .swapExactTokensForTokensSupportingFeeOnTransferTokens(
+                amountIn,
+                amountCrossMin,
+                path,
+                address(this),
+                deadline
+            );
+        address crossToken = path[path.length - 1];
+        IERC20(crossToken).approve(pool, amountCrossMin);
+        FundManager(pool).nonEvmSwapToAddress(
+            crossToken,
+            amountCrossMin,
+            crossTargetNetwork,
+            crossTargetToken,
+            to
+        );
+    }
+
+function swapExactTokensForTokensSupportingFeeOnTransferTokens(
+        uint amountIn,
+        uint amountOutMin,
+        address[] calldata path,
+        address to,
+        uint deadline
+    ) external;
+
+function approve(address spender, uint256 amount) external returns (bool);
+
+function nonEvmSwapToAddress(
+        address token,
+        uint256 amount,
+        string memory targetNetwork,
+        string memory targetToken,
+        string memory targetAddress
+    ) external onlyRouter returns (uint256);
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function safeTransferFrom(
+        address token,
+        address from,
+        address to,
+        uint256 amount) internal returns (uint256 result) {
+        uint256 preBalance = IERC20(token).balanceOf(to);
+        IERC20(token).safeTransferFrom(from, to, amount);
+        uint256 postBalance = IERC20(token).balanceOf(to);
+        result = postBalance - preBalance;
+        require(result <= amount, "SA: actual amount larger than transfer amount");
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address-functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResultFromTarget(target, success, returndata, errorMessage);
+    }
+
+function verifyCallResultFromTarget(
+        address target,
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal view returns (bytes memory) {
+        if (success) {
+            if (returndata.length == 0) {
+                // only check isContract if the call was successful and the return data is empty
+                // otherwise we already know that it was a contract
+                require(isContract(target), "Address: call to non-contract");
+            }
+            return returndata;
+        } else {
+            _revert(returndata, errorMessage);
+        }
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function _revert(bytes memory returndata, string memory errorMessage) private pure {
+        // Look for revert reason and bubble it up if present
+        if (returndata.length > 0) {
+            // The easiest way to bubble the revert reason is using memory via assembly
+            /// @solidity memory-safe-assembly
+            assembly {
+                let returndata_size := mload(returndata)
+                revert(add(32, returndata), returndata_size)
+            }
+        } else {
+            revert(errorMessage);
+        }
+    }
+
+function balanceOf(address account) external view returns (uint256);

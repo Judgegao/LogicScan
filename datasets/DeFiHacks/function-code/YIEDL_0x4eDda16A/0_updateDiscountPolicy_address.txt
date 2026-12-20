@@ -1,0 +1,39 @@
+struct RoleData {
+        mapping(address account => bool) hasRole;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 role => RoleData) private _roles;
+
+bytes32 public constant OPERATOR = keccak256('OPERATOR');
+
+IDiscountPolicy public discountPolicy;
+
+function updateDiscountPolicy(address newDiscountPolicy) external onlyRole(OPERATOR) {
+        require(newDiscountPolicy.code.length > 0, "dp");
+        discountPolicy = IDiscountPolicy(newDiscountPolicy);
+        emit DiscountPolicyUpdated(newDiscountPolicy);
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role);
+        _;
+    }
+
+function _checkRole(bytes32 role) internal view virtual {
+        _checkRole(role, _msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view virtual {
+        if (!hasRole(role, account)) {
+            revert AccessControlUnauthorizedAccount(account, role);
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view virtual returns (bool) {
+        return _roles[role].hasRole[account];
+    }

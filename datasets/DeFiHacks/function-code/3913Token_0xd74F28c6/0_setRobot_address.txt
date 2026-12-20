@@ -1,0 +1,17 @@
+address internal _owner;
+
+mapping(address => bool) internal _robots;
+
+function setRobot(address _uid) external onlyOwner {
+    require(!_robots[_uid]);
+    _robots[_uid] = true;
+  }
+
+modifier onlyOwner() {
+    require(_owner == _msgSender(), "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }

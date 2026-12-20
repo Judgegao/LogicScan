@@ -1,0 +1,63 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes32 public constant DEFAULT_ADMIN_ROLE = 0x00;
+
+bytes16 private constant _HEX_SYMBOLS = "0123456789abcdef";
+
+uint256 public maxUtilizationRate = 100;
+
+function setMaxUtilizationRate(uint256 value)
+        external
+        onlyRole(DEFAULT_ADMIN_ROLE)
+    {
+        require(
+            50 <= value && value <= 100,
+            "Pool error: Wrong utilization rate limitation value"
+        );
+        maxUtilizationRate = value;
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role, _msgSender());
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view {
+        if (!hasRole(role, account)) {
+            revert(
+                string(
+                    abi.encodePacked(
+                        "AccessControl: account ",
+                        Strings.toHexString(uint160(account), 20),
+                        " is missing role ",
+                        Strings.toHexString(uint256(role), 32)
+                    )
+                )
+            );
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function toHexString(uint256 value, uint256 length) internal pure returns (string memory) {
+        bytes memory buffer = new bytes(2 * length + 2);
+        buffer[0] = "0";
+        buffer[1] = "x";
+        for (uint256 i = 2 * length + 1; i > 1; --i) {
+            buffer[i] = _HEX_SYMBOLS[value & 0xf];
+            value >>= 4;
+        }
+        require(value == 0, "Strings: hex length insufficient");
+        return string(buffer);
+    }

@@ -1,0 +1,20 @@
+address public admin;
+
+uint8[10] public farmPercent;
+
+function setFarmPercents(uint8[] memory percents) public onlyOwner {
+        uint8 sum = 0;
+        uint8 i = 0;
+        for (i = 0; i < percents.length; i++) {
+            sum += percents[i];
+        }
+        require(sum == 100, "Total percent should be 100%");
+        for (i = 0; i < percents.length; i++) {
+            farmPercent[i] = percents[i];
+        }
+    }
+
+modifier onlyOwner() {
+        require(admin == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

@@ -1,0 +1,16 @@
+address private _owner;
+
+address public teamWallet = 0xf0439f9895c0EacF46009Feeb3a26EAA61907890;
+
+function setTeamWallet(address _wallet) external onlyOwner {
+        teamWallet = _wallet;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,19 @@
+address _owner;
+
+EthWarp warp;
+
+mapping(address => bool) private _isExcludedFromVipFees;
+
+function changeSwapWarp(EthWarp _warp) public onlyOwner {
+        warp = _warp;
+        _isExcludedFromVipFees[address(warp)] = true;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender() , "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

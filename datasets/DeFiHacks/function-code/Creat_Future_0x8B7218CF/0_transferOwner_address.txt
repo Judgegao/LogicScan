@@ -1,0 +1,10 @@
+address public _owner;
+
+function transferOwner(address newOwner) external onlyOwner {
+        _owner = newOwner;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

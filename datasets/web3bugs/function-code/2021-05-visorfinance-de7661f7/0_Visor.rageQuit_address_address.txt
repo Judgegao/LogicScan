@@ -1,0 +1,150 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping (bytes32 => uint256) _indexes;
+    }
+
+struct Bytes32Set {
+        Set _inner;
+    }
+
+struct LockData {
+        address delegate;
+        address token;
+        uint256 balance;
+    }
+
+address private _nftAddress;
+
+uint256 public constant RAGEQUIT_GAS = 500000;
+
+mapping(bytes32 => LockData) private _locks;
+
+EnumerableSet.Bytes32Set private _lockSet;
+
+function rageQuit(address delegate, address token)
+        external
+        override
+        onlyOwner
+        returns (bool notified, string memory error)
+    {
+        // get lock id
+        bytes32 lockID = calculateLockID(delegate, token);
+
+        // validate existing lock
+        require(_lockSet.contains(lockID), "UniversalVault: missing lock");
+
+        // attempt to notify delegate
+        if (delegate.isContract()) {
+            // check for sufficient gas
+            require(gasleft() >= RAGEQUIT_GAS, "UniversalVault: insufficient gas");
+
+            // attempt rageQuit notification
+            try IRageQuit(delegate).rageQuit{gas: RAGEQUIT_GAS}() {
+                notified = true;
+            } catch Error(string memory res) {
+                notified = false;
+                error = res;
+            } catch (bytes memory) {
+                notified = false;
+            }
+        }
+
+        // update lock storage
+        assert(_lockSet.remove(lockID));
+        delete _locks[lockID];
+
+        // emit event
+        emit RageQuit(delegate, token, notified, error);
+    }
+
+modifier onlyOwner() {
+        require(owner() == msg.sender, "OwnableERC721: caller is not the owner");
+        _;
+    }
+
+function owner()
+        public
+        view
+        override(IUniversalVault, OwnableERC721)
+        returns (address ownerAddress)
+    {
+        return OwnableERC721.owner();
+    }
+
+function calculateLockID(address delegate, address token)
+        public
+        pure
+        override
+        returns (bytes32 lockID)
+    {
+        return keccak256(abi.encodePacked(delegate, token));
+    }
+
+function owner() public view virtual returns (address ownerAddress) {
+        return IERC721(_nftAddress).ownerOf(uint256(address(this)));
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function contains(Bytes32Set storage set, bytes32 value) internal view returns (bool) {
+        return _contains(set._inner, value);
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._indexes[value] != 0;
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { size := extcodesize(account) }
+        return size > 0;
+    }
+
+function remove(Bytes32Set storage set, bytes32 value) internal returns (bool) {
+        return _remove(set._inner, value);
+    }
+
+function _remove(Set storage set, bytes32 value) private returns (bool) {
+        // We read and store the value's index to prevent multiple reads from the same storage slot
+        uint256 valueIndex = set._indexes[value];
+
+        if (valueIndex != 0) { // Equivalent to contains(set, value)
+            // To delete an element from the _values array in O(1), we swap the element to delete with the last one in
+            // the array, and then remove the last element (sometimes called as 'swap and pop').
+            // This modifies the order of the array, as noted in {at}.
+
+            uint256 toDeleteIndex = valueIndex - 1;
+            uint256 lastIndex = set._values.length - 1;
+
+            // When the value to delete is the last one, the swap operation is unnecessary. However, since this occurs
+            // so rarely, we still do the swap anyway to avoid the gas cost of adding an 'if' statement.
+
+            bytes32 lastvalue = set._values[lastIndex];
+
+            // Move the last value to the index where the value to delete is
+            set._values[toDeleteIndex] = lastvalue;
+            // Update the index for the moved value
+            set._indexes[lastvalue] = toDeleteIndex + 1; // All indexes are 1-based
+
+            // Delete the slot where the moved value was stored
+            set._values.pop();
+
+            // Delete the index for the deleted slot
+            delete set._indexes[value];
+
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function rageQuit() external;

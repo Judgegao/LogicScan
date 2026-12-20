@@ -1,0 +1,28 @@
+address private _owner;
+
+struct Plan {
+        uint256 overallStaked;
+        uint256 stakesCount;
+        uint256 apr;
+        uint256 stakeDuration;
+        bool conclude;
+    }
+
+mapping(uint256 => Plan) public plans;
+
+function concludeStaking(uint256 _stakingId) public onlyOwner {
+        plans[_stakingId].conclude = true;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

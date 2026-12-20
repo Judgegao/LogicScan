@@ -1,0 +1,29 @@
+address public recoveryAdmin;
+
+uint256 public timelockPeriod;
+
+uint256 public losslessTurnOffTimestamp;
+
+bool public isLosslessOn;
+
+function proposeLosslessTurnOff() external override onlyRecoveryAdmin {
+        require(
+            losslessTurnOffTimestamp == 0,
+            "LERC20: TurnOff already proposed"
+        );
+        require(isLosslessOn, "LERC20: Lossless already off");
+        losslessTurnOffTimestamp = block.timestamp + timelockPeriod;
+        emit LosslessTurnOffProposal(losslessTurnOffTimestamp);
+    }
+
+modifier onlyRecoveryAdmin() {
+        require(
+            _msgSender() == recoveryAdmin,
+            "LERC20: Must be recovery admin"
+        );
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

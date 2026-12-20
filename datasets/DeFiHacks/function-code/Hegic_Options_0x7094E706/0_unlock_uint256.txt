@@ -1,0 +1,36 @@
+enum OptionState {Invalid, Active, Exercised, Expired}
+
+struct Option {
+        OptionState state; // 8
+        uint112 strike; // 120
+        uint120 amount; // 128
+        uint120 lockedAmount; // 108
+        uint40 expired; // 40
+        uint120 premium; // 108
+    }
+
+uint256 public override lockedAmount;
+
+uint256 public override totalBalance = 0;
+
+mapping(uint256 => Option) public override options;
+
+function unlock(uint256 id) external override {
+        Option storage option = options[id];
+        require(
+            option.expired < block.timestamp,
+            "Pool Error: The option has not expired yet"
+        );
+        _unlock(option);
+        option.state = OptionState.Expired;
+        emit Expired(id);
+    }
+
+function _unlock(Option storage option) internal {
+        require(
+            option.state == OptionState.Active,
+            "Pool Error: The option with such an ID has already been exercised or expired"
+        );
+        lockedAmount -= option.lockedAmount;
+        totalBalance += option.premium;
+    }

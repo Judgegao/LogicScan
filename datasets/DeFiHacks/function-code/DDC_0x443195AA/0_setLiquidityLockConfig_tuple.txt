@@ -1,0 +1,22 @@
+mapping(address => bool) public isManager;
+
+LiquidityLockConfig private liquidityLockConfig;
+
+struct LiquidityLockConfig {
+        bool openLockLiquid;
+        uint lockLiquidDuration;
+        address lpTimeLock;
+    }
+
+function setLiquidityLockConfig(LiquidityLockConfig memory config) external override onlyManager {
+        liquidityLockConfig = config;
+    }
+
+modifier onlyManager() {
+        require(isManager[_msgSender()], "Not manager");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

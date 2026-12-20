@@ -1,0 +1,87 @@
+bool private _paused;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+address private constant NATIVE = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
+
+IExecutorManager private executorManager;
+
+mapping(address => uint256) public gasFeeAccumulatedByToken;
+
+mapping(address => mapping(address => uint256)) public gasFeeAccumulated;
+
+address internal _trustedForwarder;
+
+function withdrawNativeGasFee() external onlyExecutor whenNotPaused nonReentrant {
+        uint256 _gasFeeAccumulated = gasFeeAccumulated[NATIVE][_msgSender()];
+        require(_gasFeeAccumulated != 0, "Gas Fee earned is 0");
+        gasFeeAccumulatedByToken[NATIVE] = gasFeeAccumulatedByToken[NATIVE] - _gasFeeAccumulated;
+        gasFeeAccumulated[NATIVE][_msgSender()] = 0;
+        (bool success, ) = payable(_msgSender()).call{value: _gasFeeAccumulated}("");
+        require(success, "Native Transfer Failed");
+
+        emit GasFeeWithdraw(address(this), _msgSender(), _gasFeeAccumulated);
+    }
+
+modifier onlyExecutor() {
+        require(executorManager.getExecutorStatus(_msgSender()), "Only executor is allowed");
+        _;
+    }
+
+function _msgSender()
+        internal
+        view
+        virtual
+        override(ContextUpgradeable, ERC2771ContextUpgradeable)
+        returns (address sender)
+    {
+        return ERC2771ContextUpgradeable._msgSender();
+    }
+
+function getExecutorStatus(address executor) external view returns (bool status);
+
+modifier whenNotPaused() {
+        require(!paused(), "Pausable: paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function _msgSender() internal view virtual override returns (address sender) {
+        if (isTrustedForwarder(msg.sender)) {
+            // The assembly code is more direct than the Solidity version using `abi.decode`.
+            assembly {
+                sender := shr(96, calldataload(sub(calldatasize(), 20)))
+            }
+        } else {
+            return super._msgSender();
+        }
+    }
+
+function isTrustedForwarder(address forwarder) public view virtual returns (bool) {
+        return forwarder == _trustedForwarder;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

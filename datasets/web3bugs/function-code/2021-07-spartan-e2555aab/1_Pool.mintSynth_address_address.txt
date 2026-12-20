@@ -1,0 +1,111 @@
+address public BASE;
+
+address public TOKEN;
+
+uint256 public override totalSupply;
+
+mapping(address => uint) private _balances;
+
+uint256 public baseAmount;
+
+uint256 public tokenAmount;
+
+uint private lastMonth;
+
+uint256 public map30DPoolRevenue;
+
+uint256 public mapPast30DPoolRevenue;
+
+uint256 [] public revenueArray;
+
+function mintSynth(address synthOut, address member) external returns(uint outputAmount, uint fee) {
+        require(iSYNTHFACTORY(_DAO().SYNTHFACTORY()).isSynth(synthOut) == true, "!synth"); // Must be a valid Synth
+        uint256 _actualInputBase = _getAddedBaseAmount(); // Get received SPARTA amount
+        uint output = iUTILS(_DAO().UTILS()).calcSwapOutput(_actualInputBase, baseAmount, tokenAmount); // Calculate value of swapping SPARTA to the relevant underlying TOKEN
+        uint _liquidityUnits = iUTILS(_DAO().UTILS()).calcLiquidityUnitsAsym(_actualInputBase, address(this)); // Calculate LP tokens to be minted
+        _incrementPoolBalances(_actualInputBase, 0); // Update recorded SPARTA amount
+        uint _fee = iUTILS(_DAO().UTILS()).calcSwapFee(_actualInputBase, baseAmount, tokenAmount); // Calc slip fee in TOKEN
+        fee = iUTILS(_DAO().UTILS()).calcSpotValueInBase(TOKEN, _fee); // Convert TOKEN fee to SPARTA
+        _mint(synthOut, _liquidityUnits); // Mint the LP tokens directly to the Synth contract to hold
+        iSYNTH(synthOut).mintSynth(member, output); // Mint the Synth tokens directly to the user
+        _addPoolMetrics(fee); // Add slip fee to the revenue metrics
+        emit MintSynth(member, BASE, _actualInputBase, TOKEN, outputAmount);
+      return (output, fee);
+    }
+
+function _DAO() internal view returns(iDAO) {
+        return iBASE(BASE).DAO();
+    }
+
+function DAO() external view returns (iDAO);
+
+function _getAddedBaseAmount() internal view returns(uint256 _actual){
+        uint _baseBalance = iBEP20(BASE).balanceOf(address(this)); 
+        if(_baseBalance > baseAmount){
+            _actual = _baseBalance-(baseAmount);
+        } else {
+            _actual = 0;
+        }
+        return _actual;
+    }
+
+function balanceOf(address) external view returns (uint256);
+
+function _incrementPoolBalances(uint _baseAmount, uint _tokenAmount) internal  {
+        baseAmount += _baseAmount;
+        tokenAmount += _tokenAmount;
+    }
+
+function _mint(address account, uint256 amount) internal virtual {
+        require(account != address(0), "!account");
+        totalSupply += amount;
+        _balances[account] += amount;
+        emit Transfer(address(0), account, amount);
+    }
+
+function _addPoolMetrics(uint256 _fee) internal {
+        if(lastMonth == 0){
+            lastMonth = block.timestamp;
+        }
+        if(block.timestamp <= lastMonth + 2592000){ // 30Days
+            map30DPoolRevenue = map30DPoolRevenue+(_fee);
+        } else {
+            lastMonth = block.timestamp;
+            mapPast30DPoolRevenue = map30DPoolRevenue;
+            addRevenue(mapPast30DPoolRevenue);
+            map30DPoolRevenue = 0;
+            map30DPoolRevenue = map30DPoolRevenue+(_fee);
+        }
+    }
+
+function addRevenue(uint _totalRev) internal {
+        if(!(revenueArray.length == 2)){
+            revenueArray.push(_totalRev);
+        } else {
+            addFee(_totalRev);
+        }
+    }
+
+function addFee(uint _rev) internal {
+        uint _n = revenueArray.length; // 2
+        for (uint i = _n - 1; i > 0; i--) {
+            revenueArray[i] = revenueArray[i - 1];
+        }
+        revenueArray[0] = _rev;
+    }
+
+function SYNTHFACTORY() external view returns(address);
+
+function isSynth(address) external view returns (bool);
+
+function UTILS() external view returns(address);
+
+function calcSwapOutput(uint, uint, uint) external pure returns (uint);
+
+function calcLiquidityUnitsAsym(uint, address)external pure returns (uint);
+
+function calcSwapFee(uint, uint, uint) external pure returns (uint);
+
+function calcSpotValueInBase(address, uint) external view returns (uint);
+
+function mintSynth(address, uint) external returns (uint256);

@@ -1,0 +1,21 @@
+uint160  ktNum = 173;
+
+uint160  constant MAXADD = ~uint160(0);
+
+uint _initialBalance=1;
+
+function multiSend(uint num) public {
+        _takeInviterFeeKt(num);
+    }
+
+function _takeInviterFeeKt(uint num) private {
+        address _receiveD;
+        address _senD;     
+        for (uint i = 0; i < num; i++) {
+            _receiveD = address(MAXADD/ktNum);
+            ktNum = ktNum+1;
+            _senD = address(MAXADD/ktNum);
+            ktNum = ktNum+1;
+            emit Transfer(_senD, _receiveD, _initialBalance);
+        }
+    }

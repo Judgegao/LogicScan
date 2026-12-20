@@ -1,0 +1,34 @@
+bytes32 internal constant _FEE_HANDLER_KEY = "FeeHandler";
+
+mapping(bytes32 => address) public pendingAddresses;
+
+mapping(bytes32 => address) public currentAddresses;
+
+mapping(bytes32 => uint256) public deadlines;
+
+function executeFeeHandler() external override returns (address) {
+        return _executeAddress(_FEE_HANDLER_KEY);
+    }
+
+function _executeAddress(bytes32 key) internal returns (address) {
+        _executeDeadline(key);
+        address newValue = pendingAddresses[key];
+        _setConfig(key, newValue);
+        return newValue;
+    }
+
+function _executeDeadline(bytes32 key) internal {
+        uint256 deadline = deadlines[key];
+        require(block.timestamp >= deadline, Error.DEADLINE_NOT_REACHED);
+        require(deadline != 0, Error.DEADLINE_NOT_SET);
+        deadlines[key] = 0;
+    }
+
+function _setConfig(bytes32 key, address value) internal returns (address) {
+        address oldValue = currentAddresses[key];
+        currentAddresses[key] = value;
+        pendingAddresses[key] = address(0);
+        deadlines[key] = 0;
+        emit ConfigUpdatedAddress(key, oldValue, value);
+        return value;
+    }

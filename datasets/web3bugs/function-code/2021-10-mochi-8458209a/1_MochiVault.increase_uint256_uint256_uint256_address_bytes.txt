@@ -1,0 +1,255 @@
+struct Detail {
+    Status status;
+    uint256 collateral;
+    uint256 debt;
+    uint256 debtIndex;
+    address referrer;
+}
+
+enum Status {
+    Invalid, // not minted
+    Idle, // debt = 0, collateral = 0
+    Collaterized, // debt = 0, collateral > 0
+    Active, // debt > 0, collateral > 0
+    Liquidated
+}
+
+IERC20 public override asset;
+
+uint256 public debtIndex;
+
+uint256 public lastAccrued;
+
+uint256 public override deposits;
+
+uint256 public override debts;
+
+int256 public override claimable;
+
+mapping(uint256 => Detail) public override details;
+
+mapping(uint256 => uint256) public lastDeposit;
+
+struct float {
+    uint256 numerator;
+    uint256 denominator;
+}
+
+function increase(
+        uint256 _id,
+        uint256 _deposits,
+        uint256 _borrows,
+        address _referrer,
+        bytes memory _data
+    ) external {
+        if (_id == type(uint256).max) {
+            // mint if _id is -1
+            _id = mint(msg.sender, _referrer);
+        }
+        if (_deposits > 0) {
+            deposit(_id, _deposits);
+        }
+        if (_borrows > 0) {
+            borrow(_id, _borrows, _data);
+        }
+    }
+
+function mint(address _recipient, address _referrer)
+        public
+        returns (uint256 id)
+    {
+        id = engine.nft().mint(address(asset), _recipient);
+        details[id].debtIndex = liveDebtIndex();
+        details[id].status = Status.Idle;
+        details[id].referrer = _referrer;
+    }
+
+function liveDebtIndex() public view override returns (uint256 index) {
+        return
+            engine.mochiProfile().calculateFeeIndex(
+                address(asset),
+                debtIndex,
+                lastAccrued
+            );
+    }
+
+function mochiProfile() external view returns (IMochiProfile);
+
+function calculateFeeIndex(
+        address _asset,
+        uint256 _currentIndex,
+        uint256 _lastAccrued
+    ) external view returns (uint256);
+
+function nft() external view returns (IMochiNFT);
+
+function mint(address _asset, address _owner) external returns (uint256);
+
+function deposit(uint256 _id, uint256 _amount)
+        public
+        override
+        updateDebt(_id)
+    {
+        // should it be able to deposit if invalid?
+        require(engine.nft().asset(_id) == address(asset), "!asset");
+        require(
+            details[_id].status == Status.Idle ||
+                details[_id].status == Status.Collaterized ||
+                details[_id].status == Status.Active,
+            "!depositable"
+        );
+        lastDeposit[_id] = block.timestamp;
+        deposits += _amount;
+        details[_id].collateral += _amount;
+        if (details[_id].status == Status.Idle) {
+            details[_id].status = Status.Collaterized;
+        }
+        asset.cheapTransferFrom(msg.sender, address(this), _amount);
+    }
+
+modifier updateDebt(uint256 _id) {
+        accrueDebt(_id);
+        _;
+    }
+
+function accrueDebt(uint256 _id) public {
+        // global debt for vault
+        // first, increase gloabal debt;
+        uint256 currentIndex = liveDebtIndex();
+        uint256 increased = (debts * currentIndex) / debtIndex - debts;
+        debts += increased;
+        claimable += int256(increased);
+        // update global debtIndex
+        debtIndex = currentIndex;
+        lastAccrued = block.timestamp;
+        // individual debt
+        if (_id != type(uint256).max && details[_id].debtIndex < debtIndex) {
+            require(details[_id].status != Status.Invalid, "invalid");
+            if (details[_id].debt != 0) {
+                uint256 increasedDebt = (details[_id].debt * debtIndex) /
+                    details[_id].debtIndex -
+                    details[_id].debt;
+                uint256 discountedDebt = increasedDebt.multiply(
+                    engine.discountProfile().discount(engine.nft().ownerOf(_id))
+                );
+                debts -= discountedDebt;
+                claimable -= int256(discountedDebt);
+                details[_id].debt += (increasedDebt - discountedDebt);
+            }
+            details[_id].debtIndex = debtIndex;
+        }
+    }
+
+function multiply(uint256 a, float memory f) internal pure returns(uint256) {
+        require(f.denominator != 0, "div 0");
+        return a * f.numerator / f.denominator;
+    }
+
+function discountProfile() external view returns (IDiscountProfile);
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function discount(address _user) external view returns (float memory);
+
+function cheapTransferFrom(IERC20 asset, address from, address to, uint value) internal {
+        (bool success, bytes memory data) = address(asset).call(abi.encodeWithSelector(IERC20.transferFrom.selector, from, to, value));
+        require(success && (data.length == 0 || abi.decode(data, (bool))), 'Mochi Vault: TRANSFER_FROM_FAILED');
+    }
+
+function asset(uint256 _id) external view returns (address);
+
+function borrow(
+        uint256 _id,
+        uint256 _amount,
+        bytes memory _data
+    ) public override updateDebt(_id) {
+        // update prior to interaction
+        float memory price = engine.cssr().update(address(asset), _data);
+        float memory cf = engine.mochiProfile().maxCollateralFactor(
+            address(asset)
+        );
+        uint256 maxMinted = details[_id].collateral.multiply(cf).multiply(
+            price
+        );
+        require(engine.nft().ownerOf(_id) == msg.sender, "!approved");
+        require(engine.nft().asset(_id) == address(asset), "!asset");
+        if(details[_id].debt + _amount > maxMinted) {
+            _amount = maxMinted - details[_id].debt;
+        }
+        if(engine.mochiProfile().creditCap(address(asset)) < debts + _amount) {
+            _amount = engine.mochiProfile().creditCap(address(asset)) - debts;
+        }
+        uint256 increasingDebt = (_amount * 1005) / 1000;
+        uint256 totalDebt = details[_id].debt + increasingDebt;
+        require(details[_id].debt + _amount >= engine.mochiProfile().minimumDebt(), "<minimum");
+        require(
+            !_liquidatable(details[_id].collateral, price, totalDebt),
+            "!healthy"
+        );
+        mintFeeToPool(increasingDebt - _amount, details[_id].referrer);
+        // this will ensure debtIndex will not increase on further `updateDebt` triggers
+        details[_id].debtIndex =
+            (details[_id].debtIndex * (totalDebt)) /
+            (details[_id].debt + _amount);
+        details[_id].debt = totalDebt;
+        details[_id].status = Status.Active;
+        debts += _amount;
+        engine.minter().mint(msg.sender, _amount);
+    }
+
+function _liquidatable(
+        uint256 _collateral,
+        float memory _price,
+        uint256 _debt
+    ) internal view returns (bool) {
+        float memory lf = engine.mochiProfile().liquidationFactor(
+            address(asset)
+        );
+        // when debt is lower than liquidation value, it can be liquidated
+        return _collateral.multiply(lf) < _debt.divide(_price);
+    }
+
+function divide(uint256 a, float memory f) internal pure returns(uint256) {
+        require(f.denominator != 0, "div 0");
+        return a * f.denominator / f.numerator;
+    }
+
+function liquidationFactor(address _asset)
+        external
+        view
+        returns (float memory);
+
+function mintFeeToPool(uint256 _amount, address _referrer) internal {
+        claimable -= int256(_amount);
+        if (address(0) != _referrer) {
+            engine.minter().mint(address(engine.referralFeePool()), _amount);
+            engine.referralFeePool().addReward(_referrer);
+        } else {
+            engine.minter().mint(address(engine.treasury()), _amount);
+        }
+    }
+
+function minter() external view returns (IMinter);
+
+function referralFeePool() external view returns (IReferralFeePool);
+
+function mint(address _to, uint256 _amount) external;
+
+function addReward(address _recipient) external;
+
+function treasury() external view returns (address);
+
+function cssr() external view returns (ICSSRRouter);
+
+function update(address _asset, bytes memory _data)
+        external
+        returns (float memory);
+
+function maxCollateralFactor(address _asset)
+        external
+        view
+        returns (float memory);
+
+function creditCap(address _asset) external view returns (uint256);
+
+function minimumDebt() external view returns (uint256);

@@ -1,0 +1,10 @@
+address public owner;
+
+function renounceOwnership() external onlyOwner {
+        owner = address(0);
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == owner, "Only contract owner can call this function");
+        _;
+    }

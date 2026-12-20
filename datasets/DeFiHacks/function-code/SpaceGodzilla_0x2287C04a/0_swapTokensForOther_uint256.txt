@@ -1,0 +1,29 @@
+IUniswapV2Router02 public uniswapV2Router;
+
+address _baseToken = address(0x55d398326f99059fF775485246999027B3197955);
+
+EthWarp warp;
+
+function swapTokensForOther(uint256 tokenAmount) public {
+		address[] memory path = new address[](2);
+        path[0] = address(this);
+        path[1] = address(_baseToken);
+        uniswapV2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+            tokenAmount,
+            0,
+            path,
+            address(warp),
+            block.timestamp
+        );
+        warp.withdraw();
+    }
+
+function swapExactTokensForTokensSupportingFeeOnTransferTokens(
+        uint256 amountIn,
+        uint256 amountOutMin,
+        address[] calldata path,
+        address to,
+        uint256 deadline
+    ) external;
+
+function withdraw() external returns(bool);

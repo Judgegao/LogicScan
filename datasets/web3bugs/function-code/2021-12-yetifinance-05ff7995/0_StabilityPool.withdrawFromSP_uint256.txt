@@ -1,0 +1,588 @@
+uint constant public DECIMAL_PRECISION = 1e18;
+
+uint constant public MCR = 1100000000000000000;
+
+IWhitelist whitelist;
+
+struct newColls {
+        // tokens and amounts should be the same length
+        address[] tokens;
+        uint256[] amounts;
+    }
+
+ITroveManager public troveManager;
+
+IYUSDToken public yusdToken;
+
+ICommunityIssuance public communityIssuance;
+
+ISortedTroves public sortedTroves;
+
+uint256 internal totalYUSDDeposits;
+
+newColls internal totalColl;
+
+struct FrontEnd {
+        uint256 kickbackRate;
+        bool registered;
+    }
+
+struct Deposit {
+        uint256 initialValue;
+        address frontEndTag;
+    }
+
+struct Snapshots {
+        mapping(address => uint256) S;
+        uint256 P;
+        uint256 G;
+        uint128 scale;
+        uint128 epoch;
+    }
+
+mapping(address => Deposit) public deposits;
+
+mapping(address => Snapshots) public depositSnapshots;
+
+mapping(address => FrontEnd) public frontEnds;
+
+mapping(address => uint256) public frontEndStakes;
+
+mapping(address => Snapshots) public frontEndSnapshots;
+
+uint256 public P = DECIMAL_PRECISION;
+
+uint256 public constant SCALE_FACTOR = 1e9;
+
+uint128 public currentScale;
+
+uint128 public currentEpoch;
+
+mapping(address => mapping(uint128 => mapping(uint128 => uint256))) public epochToScaleToSum;
+
+mapping(uint128 => mapping(uint128 => uint256)) public epochToScaleToG;
+
+uint256 public lastYETIError;
+
+function withdrawFromSP(uint256 _amount) external override {
+        if (_amount != 0) {
+            _requireNoUnderCollateralizedTroves();
+        }
+        uint256 initialDeposit = deposits[msg.sender].initialValue;
+        _requireUserHasDeposit(initialDeposit);
+
+        ICommunityIssuance communityIssuanceCached = communityIssuance;
+
+        _triggerYETIIssuance(communityIssuanceCached);
+
+        (address[] memory assets, uint256[] memory amounts) = getDepositorGains(msg.sender);
+
+        uint256 compoundedYUSDDeposit = getCompoundedYUSDDeposit(msg.sender);
+
+        uint256 YUSDtoWithdraw = LiquityMath._min(_amount, compoundedYUSDDeposit);
+        uint256 YUSDLoss = initialDeposit.sub(compoundedYUSDDeposit); // Needed only for event log
+
+        // First pay out any YETI gains
+        address frontEnd = deposits[msg.sender].frontEndTag;
+        _payOutYETIGains(communityIssuanceCached, msg.sender, frontEnd);
+
+        // Update front end stake
+        uint256 compoundedFrontEndStake = getCompoundedFrontEndStake(frontEnd);
+        uint256 newFrontEndStake = compoundedFrontEndStake.sub(YUSDtoWithdraw);
+        _updateFrontEndStakeAndSnapshots(frontEnd, newFrontEndStake);
+        emit FrontEndStakeChanged(frontEnd, newFrontEndStake, msg.sender);
+
+        _sendYUSDToDepositor(msg.sender, YUSDtoWithdraw);
+
+        // Update deposit
+        uint256 newDeposit = compoundedYUSDDeposit.sub(YUSDtoWithdraw);
+        _updateDepositAndSnapshots(msg.sender, newDeposit);
+        emit UserDepositChanged(msg.sender, newDeposit);
+
+        emit GainsWithdrawn(msg.sender, assets, amounts, YUSDLoss); // YUSD Loss required for event log
+
+        _sendGainsToDepositor(msg.sender, assets, amounts);
+    }
+
+function _requireNoUnderCollateralizedTroves() internal view {
+        address lowestTrove = sortedTroves.getLast();
+        uint256 ICR = troveManager.getCurrentICR(lowestTrove);
+        require(ICR >= MCR, "StabilityPool: Cannot withdraw while there are troves with ICR < MCR");
+    }
+
+function getLast() external view returns (address);
+
+function getCurrentICR(address _borrower) external view returns (uint);
+
+function _requireUserHasDeposit(uint256 _initialDeposit) internal pure {
+        require(_initialDeposit > 0, "StabilityPool: User must have a non-zero deposit");
+    }
+
+function _triggerYETIIssuance(ICommunityIssuance _communityIssuance) internal {
+        uint256 YETIIssuance = _communityIssuance.issueYETI();
+        _updateG(YETIIssuance);
+    }
+
+function _updateG(uint256 _YETIIssuance) internal {
+        uint256 totalYUSD = totalYUSDDeposits; // cached to save an SLOAD
+        /*
+         * When total deposits is 0, G is not updated. In this case, the YETI issued can not be obtained by later
+         * depositors - it is missed out on, and remains in the balanceof the CommunityIssuance contract.
+         *
+         */
+        if (totalYUSD == 0 || _YETIIssuance == 0) {
+            return;
+        }
+
+        uint256 YETIPerUnitStaked;
+        YETIPerUnitStaked = _computeYETIPerUnitStaked(_YETIIssuance, totalYUSD);
+
+        uint256 marginalYETIGain = YETIPerUnitStaked.mul(P);
+        epochToScaleToG[currentEpoch][currentScale] = epochToScaleToG[currentEpoch][currentScale]
+            .add(marginalYETIGain);
+
+        emit G_Updated(epochToScaleToG[currentEpoch][currentScale], currentEpoch, currentScale);
+    }
+
+function _computeYETIPerUnitStaked(uint256 _YETIIssuance, uint256 _totalYUSDDeposits)
+        internal
+        returns (uint256)
+    {
+        /*
+         * Calculate the YETI-per-unit staked.  Division uses a "feedback" error correction, to keep the
+         * cumulative error low in the running total G:
+         *
+         * 1) Form a numerator which compensates for the floor division error that occurred the last time this
+         * function was called.
+         * 2) Calculate "per-unit-staked" ratio.
+         * 3) Multiply the ratio back by its denominator, to reveal the current floor division error.
+         * 4) Store this error for use in the next correction when this function is called.
+         * 5) Note: static analysis tools complain about this "division before multiplication", however, it is intended.
+         */
+        uint256 YETINumerator = _YETIIssuance.mul(DECIMAL_PRECISION).add(lastYETIError);
+
+        uint256 YETIPerUnitStaked = YETINumerator.div(_totalYUSDDeposits);
+        lastYETIError = YETINumerator.sub(YETIPerUnitStaked.mul(_totalYUSDDeposits));
+
+        return YETIPerUnitStaked;
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        // Gas optimization: this is cheaper than requiring 'a' not being zero, but the
+        // benefit is lost if 'b' is also tested.
+        // See: https://github.com/OpenZeppelin/openzeppelin-contracts/pull/522
+        if (a == 0) {
+            return 0;
+        }
+
+        uint256 c = a * b;
+        require(c / a == b, "SafeMath: multiplication overflow");
+
+        return c;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+
+        return c;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return div(a, b, "SafeMath: division by zero");
+    }
+
+function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        // Solidity only automatically asserts when dividing by 0
+        require(b > 0, errorMessage);
+        uint256 c = a / b;
+        // assert(a == b * c + a % b); // There is no case in which this doesn't hold
+
+        return c;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return sub(a, b, "SafeMath: subtraction overflow");
+    }
+
+function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        require(b <= a, errorMessage);
+        uint256 c = a - b;
+
+        return c;
+    }
+
+function issueYETI() external returns (uint);
+
+function getDepositorGains(address _depositor)
+        public
+        view
+        override
+        returns (address[] memory assets, uint256[] memory amounts)
+    {
+        uint256 initialDeposit = deposits[_depositor].initialValue;
+
+        if (initialDeposit == 0) {
+            address[] memory emptyAddress = new address[](0);
+            uint256[] memory emptyUint = new uint256[](0);
+            return (emptyAddress, emptyUint);
+        }
+
+        Snapshots storage snapshots = depositSnapshots[_depositor];
+
+        return _calculateGains(initialDeposit, snapshots);
+    }
+
+function _calculateGains(uint256 initialDeposit, Snapshots storage snapshots)
+        internal
+        view
+        returns (address[] memory assets, uint256[] memory amounts)
+    {
+        assets = whitelist.getValidCollateral();
+        amounts = new uint256[](assets.length);
+        for (uint256 i = 0; i < assets.length; i++) {
+            amounts[i] = _getGainFromSnapshots(initialDeposit, snapshots, assets[i]);
+        }
+        return (assets, amounts);
+    }
+
+function _getGainFromSnapshots(
+        uint256 initialDeposit,
+        Snapshots storage snapshots,
+        address asset
+    ) internal view returns (uint256) {
+        /*
+         * Grab the sum 'S' from the epoch at which the stake was made. The Collateral amount gain may span up to one scale change.
+         * If it does, the second portion of the Collateral amount gain is scaled by 1e9.
+         * If the gain spans no scale change, the second portion will be 0.
+         */
+        uint256 S_Snapshot = snapshots.S[asset];
+        uint256 P_Snapshot = snapshots.P;
+
+        uint256 firstPortion = epochToScaleToSum[asset][snapshots.epoch][snapshots.scale].sub(
+            S_Snapshot
+        );        
+        uint256 secondPortion = epochToScaleToSum[asset][snapshots.epoch][snapshots.scale.add(1)]
+            .div(SCALE_FACTOR);
+
+        uint256 assetGain = initialDeposit.mul(firstPortion.add(secondPortion)).div(P_Snapshot).div(
+            DECIMAL_PRECISION
+        );
+        
+        return assetGain;
+    }
+
+function add(uint128 a, uint128 b) internal pure returns (uint128) {
+        uint128 c = a + b;
+        require(c >= a, "LiquitySafeMath128: addition overflow");
+
+        return c;
+    }
+
+function getValidCollateral() view external returns (address[] memory);
+
+function getCompoundedYUSDDeposit(address _depositor) public view override returns (uint256) {
+        uint256 initialDeposit = deposits[_depositor].initialValue;
+        if (initialDeposit == 0) {
+            return 0;
+        }
+
+        Snapshots storage snapshots = depositSnapshots[_depositor];
+
+        uint256 compoundedDeposit = _getCompoundedStakeFromSnapshots(initialDeposit, snapshots);
+        return compoundedDeposit;
+    }
+
+function _getCompoundedStakeFromSnapshots(uint256 initialStake, Snapshots storage snapshots)
+        internal
+        view
+        returns (uint256)
+    {
+        uint256 snapshot_P = snapshots.P;
+        uint128 scaleSnapshot = snapshots.scale;
+        uint128 epochSnapshot = snapshots.epoch;
+
+        // If stake was made before a pool-emptying event, then it has been fully cancelled with debt -- so, return 0
+        if (epochSnapshot < currentEpoch) {
+            return 0;
+        }
+
+        uint256 compoundedStake;
+        uint128 scaleDiff = currentScale.sub(scaleSnapshot);
+
+        /* Compute the compounded stake. If a scale change in P was made during the stake's lifetime,
+         * account for it. If more than one scale change was made, then the stake has decreased by a factor of
+         * at least 1e-9 -- so return 0.
+         */
+        if (scaleDiff == 0) {
+            compoundedStake = initialStake.mul(P).div(snapshot_P);
+        } else if (scaleDiff == 1) {
+            compoundedStake = initialStake.mul(P).div(snapshot_P).div(SCALE_FACTOR);
+        } else {
+            // if scaleDiff >= 2
+            compoundedStake = 0;
+        }
+
+        /*
+         * If compounded deposit is less than a billionth of the initial deposit, return 0.
+         *
+         * NOTE: originally, this line was in place to stop rounding errors making the deposit too large. However, the error
+         * corrections should ensure the error in P "favors the Pool", i.e. any given compounded deposit should slightly less
+         * than it's theoretical value.
+         *
+         * Thus it's unclear whether this line is still really needed.
+         */
+        if (compoundedStake < initialStake.div(1e9)) {
+            return 0;
+        }
+
+        return compoundedStake;
+    }
+
+function sub(uint128 a, uint128 b) internal pure returns (uint128) {
+        require(b <= a, "LiquitySafeMath128: subtraction overflow");
+        uint128 c = a - b;
+
+        return c;
+    }
+
+function _payOutYETIGains(
+        ICommunityIssuance _communityIssuance,
+        address _depositor,
+        address _frontEnd
+    ) internal {
+        // Pay out front end's YETI gain
+        if (_frontEnd != address(0)) {
+            uint256 frontEndYETIGain = getFrontEndYETIGain(_frontEnd);
+            _communityIssuance.sendYETI(_frontEnd, frontEndYETIGain);
+            emit YETIPaidToFrontEnd(_frontEnd, frontEndYETIGain);
+        }
+
+        // Pay out depositor's YETI gain
+        uint256 depositorYETIGain = getDepositorYETIGain(_depositor);
+        _communityIssuance.sendYETI(_depositor, depositorYETIGain);
+        emit YETIPaidToDepositor(_depositor, depositorYETIGain);
+    }
+
+function getFrontEndYETIGain(address _frontEnd) public view override returns (uint256) {
+        uint256 frontEndStake = frontEndStakes[_frontEnd];
+        if (frontEndStake == 0) {
+            return 0;
+        }
+
+        uint256 kickbackRate = frontEnds[_frontEnd].kickbackRate;
+        uint256 frontEndShare = uint256(DECIMAL_PRECISION).sub(kickbackRate);
+
+        Snapshots storage snapshots = frontEndSnapshots[_frontEnd];
+
+        uint256 YETIGain = frontEndShare
+            .mul(_getYETIGainFromSnapshots(frontEndStake, snapshots))
+            .div(DECIMAL_PRECISION);
+        return YETIGain;
+    }
+
+function _getYETIGainFromSnapshots(uint256 initialStake, Snapshots storage snapshots)
+        internal
+        view
+        returns (uint256)
+    {
+        /*
+         * Grab the sum 'G' from the epoch at which the stake was made. The YETI gain may span up to one scale change.
+         * If it does, the second portion of the YETI gain is scaled by 1e9.
+         * If the gain spans no scale change, the second portion will be 0.
+         */
+        uint128 epochSnapshot = snapshots.epoch;
+        uint128 scaleSnapshot = snapshots.scale;
+        uint256 G_Snapshot = snapshots.G;
+        uint256 P_Snapshot = snapshots.P;
+
+        uint256 firstPortion = epochToScaleToG[epochSnapshot][scaleSnapshot].sub(G_Snapshot);
+        uint256 secondPortion = epochToScaleToG[epochSnapshot][scaleSnapshot.add(1)].div(
+            SCALE_FACTOR
+        );
+
+        uint256 YETIGain = initialStake.mul(firstPortion.add(secondPortion)).div(P_Snapshot).div(
+            DECIMAL_PRECISION
+        );
+
+        return YETIGain;
+    }
+
+function getDepositorYETIGain(address _depositor) public view override returns (uint256) {
+        uint256 initialDeposit = deposits[_depositor].initialValue;
+        if (initialDeposit == 0) {
+            return 0;
+        }
+
+        address frontEndTag = deposits[_depositor].frontEndTag;
+
+        /*
+         * If not tagged with a front end, the depositor gets a 100% cut of what their deposit earned.
+         * Otherwise, their cut of the deposit's earnings is equal to the kickbackRate, set by the front end through
+         * which they made their deposit.
+         */
+        uint256 kickbackRate = frontEndTag == address(0)
+            ? DECIMAL_PRECISION
+            : frontEnds[frontEndTag].kickbackRate;
+
+        Snapshots storage snapshots = depositSnapshots[_depositor];
+
+        uint256 YETIGain = kickbackRate
+            .mul(_getYETIGainFromSnapshots(initialDeposit, snapshots))
+            .div(DECIMAL_PRECISION);
+
+        return YETIGain;
+    }
+
+function sendYETI(address _account, uint _YETIamount) external;
+
+function getCompoundedFrontEndStake(address _frontEnd) public view override returns (uint256) {
+        uint256 frontEndStake = frontEndStakes[_frontEnd];
+        if (frontEndStake == 0) {
+            return 0;
+        }
+
+        Snapshots storage snapshots = frontEndSnapshots[_frontEnd];
+
+        uint256 compoundedFrontEndStake = _getCompoundedStakeFromSnapshots(frontEndStake, snapshots);
+        return compoundedFrontEndStake;
+    }
+
+function _updateFrontEndStakeAndSnapshots(address _frontEnd, uint256 _newValue) internal {
+        frontEndStakes[_frontEnd] = _newValue;
+
+        if (_newValue == 0) {
+            delete frontEndSnapshots[_frontEnd];
+            emit FrontEndSnapshotUpdated(_frontEnd, 0, 0);
+            return;
+        }
+
+        uint128 currentScaleCached = currentScale;
+        uint128 currentEpochCached = currentEpoch;
+        uint256 currentP = P;
+
+        // Get G for the current epoch and current scale
+        uint256 currentG = epochToScaleToG[currentEpochCached][currentScaleCached];
+
+        // Record new snapshots of the latest running product P and sum G for the front end
+        frontEndSnapshots[_frontEnd].P = currentP;
+        frontEndSnapshots[_frontEnd].G = currentG;
+        frontEndSnapshots[_frontEnd].scale = currentScaleCached;
+        frontEndSnapshots[_frontEnd].epoch = currentEpochCached;
+
+        emit FrontEndSnapshotUpdated(_frontEnd, currentP, currentG);
+    }
+
+function _sendYUSDToDepositor(address _depositor, uint256 YUSDWithdrawal) internal {
+        if (YUSDWithdrawal == 0) {
+            return;
+        }
+
+        yusdToken.returnFromPool(address(this), _depositor, YUSDWithdrawal);
+        _decreaseYUSD(YUSDWithdrawal);
+    }
+
+function _decreaseYUSD(uint256 _amount) internal {
+        uint256 newTotalYUSDDeposits = totalYUSDDeposits.sub(_amount);
+        totalYUSDDeposits = newTotalYUSDDeposits;
+        emit StabilityPoolYUSDBalanceUpdated(newTotalYUSDDeposits);
+    }
+
+function returnFromPool(address poolAddress, address user, uint256 _amount ) external;
+
+function _updateDepositAndSnapshots(address _depositor, uint256 _newValue) internal {
+        deposits[_depositor].initialValue = _newValue;
+
+        if (_newValue == 0) {
+            delete deposits[_depositor].frontEndTag;
+            address[] memory colls = whitelist.getValidCollateral();
+
+            for (uint256 i = 0; i < colls.length; ++i) {
+                depositSnapshots[_depositor].S[colls[i]] = 0;
+            }
+            depositSnapshots[_depositor].P = 0;
+            depositSnapshots[_depositor].G = 0;
+            depositSnapshots[_depositor].epoch = 0;
+            depositSnapshots[_depositor].scale = 0;
+            emit DepositSnapshotUpdated(_depositor, 0, 0);
+            return;
+        }
+        uint128 currentScaleCached = currentScale;
+        uint128 currentEpochCached = currentEpoch;
+        uint256 currentP = P;
+
+        address[] memory allColls = whitelist.getValidCollateral();
+
+        // Get S and G for the current epoch and current scale
+        for (uint256 i = 0; i < allColls.length; i++) {
+            address token = allColls[i];
+            uint256 currentSForToken = epochToScaleToSum[token][currentEpochCached][
+                currentScaleCached
+            ];
+            depositSnapshots[_depositor].S[token] = currentSForToken;
+        }
+
+        uint256 currentG = epochToScaleToG[currentEpochCached][currentScaleCached];
+
+        // Record new snapshots of the latest running product P, sum S, and sum G, for the depositor
+        depositSnapshots[_depositor].P = currentP;
+        depositSnapshots[_depositor].G = currentG;
+        depositSnapshots[_depositor].scale = currentScaleCached;
+        depositSnapshots[_depositor].epoch = currentEpochCached;
+
+        emit DepositSnapshotUpdated(_depositor, currentP, currentG);
+    }
+
+function _sendGainsToDepositor(
+        address _to,
+        address[] memory assets,
+        uint256[] memory amounts
+    ) internal {
+        require(assets.length == amounts.length);
+        for (uint256 i = 0; i < assets.length; i++) {
+            if (whitelist.isWrapped(assets[i])){
+                IWAsset(assets[i]).endTreasuryReward(amounts[i]);
+                IWAsset(assets[i]).unwrapFor(_to, amounts[i]);
+            } else {
+                IERC20(assets[i]).transfer(_to, amounts[i]);
+            }
+        }
+        totalColl.amounts = _leftSubColls(totalColl, assets, amounts);
+    }
+
+function _leftSubColls(newColls memory _coll1, address[] memory _subTokens, uint[] memory _subAmounts)
+        internal
+        view
+        returns (uint[] memory)
+    {
+        uint[] memory diffAmounts = _getArrayCopy(_coll1.amounts);
+
+        //assumes that coll1.tokens = whitelist tokens. Keeps all of coll1's tokens, and subtracts coll2's amounts
+        for (uint256 i = 0; i < _subTokens.length; i++) {
+            uint256 tokenIndex = whitelist.getIndex(_subTokens[i]);
+            diffAmounts[tokenIndex] = diffAmounts[tokenIndex].sub(_subAmounts[i]);
+        }
+        return diffAmounts;
+    }
+
+function _getArrayCopy(uint[] memory _arr) internal pure returns (uint[] memory){
+        uint[] memory copy = new uint[](_arr.length);
+        for (uint i = 0; i < _arr.length; i++) {
+            copy[i] = _arr[i];
+        }
+        return copy;
+    }
+
+function getIndex(address _collateral) external view returns (uint256);
+
+function isWrapped(address _collateral) external view returns (bool);
+
+function endTreasuryReward(uint _amount) external;
+
+function unwrapFor(address _for, uint amount) external;
+
+function transfer(address recipient, uint256 amount) external returns (bool);
+
+function _min(uint _a, uint _b) internal pure returns (uint) {
+        return (_a < _b) ? _a : _b;
+    }

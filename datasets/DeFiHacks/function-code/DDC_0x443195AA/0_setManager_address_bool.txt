@@ -1,0 +1,24 @@
+address private _owner;
+
+mapping(address => bool) public isManager;
+
+function setManager(address _manager, bool _flag) public onlyOwner {
+        isManager[_manager] = _flag;
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

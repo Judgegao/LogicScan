@@ -1,0 +1,48 @@
+address private _owner;
+
+bytes32 private _merkleRoot;
+
+function initializeClaims(bytes32 _root)
+        external
+        onlyOwner
+        onlyNotClaimableSet
+        onlyValidRoot(_root)
+    {
+        _setMerkelRoot(_root);
+        emit ClaimInitialized(_root);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+modifier onlyNotClaimableSet() {
+    require(!claimableSet(), 'ERC721Claimable: Claimable is already set');
+    _;
+  }
+
+function claimableSet() public view returns (bool) {
+    return getMerkleRoot() != bytes32(0);
+  }
+
+modifier onlyValidRoot(bytes32 root) {
+    require(root != bytes32(0), 'ERC721Claimable: Not valid root');
+    _;
+  }
+
+function _setMerkelRoot(bytes32 root) internal {
+    _merkleRoot = root;
+  }
+
+function getMerkleRoot() public view returns (bytes32) {
+    return _merkleRoot;
+  }

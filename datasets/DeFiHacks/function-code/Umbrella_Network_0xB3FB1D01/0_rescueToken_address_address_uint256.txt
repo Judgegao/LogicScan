@@ -1,0 +1,30 @@
+address private _owner;
+
+uint256 private _totalSupply;
+
+function rescueToken(ERC20 _token, address _recipient, uint256 _amount) external onlyOwner() {
+        if (address(_token) == address(stakingToken)) {
+            require(_totalSupply <= stakingToken.balanceOf(address(this)) - _amount, "amount is too big to rescue");
+        } else if (address(_token) == address(rewardsToken)) {
+            revert("reward token can not be rescued");
+        }
+
+        _token.transfer(_recipient, _amount);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function transfer(address recipient, uint256 amount) public virtual override returns (bool);

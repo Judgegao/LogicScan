@@ -1,0 +1,20 @@
+address public manager;
+
+mapping(address => mapping(address => uint)) public userDebt;
+
+function claimDebt(
+        address _user,
+        address _tigAsset
+    ) public onlyManager() returns(uint amount) {
+        amount = userDebt[_user][_tigAsset];
+        userDebt[_user][_tigAsset] = 0;
+        IERC20(_tigAsset).transfer(manager, amount);
+        emit ClaimDebt(_tigAsset, amount, _user);
+    }
+
+modifier onlyManager() {
+        require(msg.sender == manager, "!manager");
+        _;
+    }
+
+function transfer(address to, uint256 amount) external returns (bool);

@@ -1,0 +1,24 @@
+address private _owner;
+
+bool public promoteRewardSwitch;
+
+function setPromoteRewardSwitch(bool _bool) public onlyOwner {
+        promoteRewardSwitch = _bool;
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

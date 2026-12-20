@@ -1,0 +1,286 @@
+struct AccountCommitment {
+  uint256 commitment;
+  uint256 redeemed;
+  uint256 maltPurchased;
+}
+
+struct AuctionData {
+  // The full amount of commitments required to return to peg
+  uint256 fullRequirement;
+  // total maximum desired commitments to this auction
+  uint256 maxCommitments;
+  // Quantity of sale currency committed to this auction
+  uint256 commitments;
+  // Malt purchased and burned using current commitments
+  uint256 maltPurchased;
+  // Desired starting price for the auction
+  uint256 startingPrice;
+  // Desired lowest price for the arbitrage token
+  uint256 endingPrice;
+  // Price of arbitrage tokens at conclusion of auction. This is either
+  // when the duration elapses or the maxCommitments is reached
+  uint256 finalPrice;
+  // The peg price for the liquidity pool
+  uint256 pegPrice;
+  // Time when auction started
+  uint256 startingTime;
+  uint256 endingTime;
+  // Is the auction currently accepting commitments?
+  bool active;
+  // The reserve ratio at the start of the auction
+  uint256 preAuctionReserveRatio;
+  // Has this auction been finalized? Meaning any additional stabilizing
+  // has been done
+  bool finalized;
+  // The amount of arb tokens that have been executed and are now claimable
+  uint256 claimableTokens;
+  // The finally calculated realBurnBudget
+  uint256 finalBurnBudget;
+  // The amount of Malt purchased with realBurnBudget
+  uint256 finalPurchased;
+  // A map of all commitments to this auction by specific accounts
+  mapping(address => AccountCommitment) accountCommitments;
+}
+
+IMaltDataLab public maltDataLab;
+
+ERC20 public collateralToken;
+
+ILiquidityExtension public liquidityExtension;
+
+uint256 public unclaimedArbTokens;
+
+uint256 public currentAuctionId;
+
+uint256 public nextCommitmentId;
+
+mapping (uint256 => AuctionData) internal idToAuction;
+
+mapping(address => uint256[]) internal accountCommitmentEpochs;
+
+mapping(address => uint256) public lastBlock;
+
+function purchaseArbitrageTokens(uint256 amount) external notSameBlock {
+    require(auctionActive(currentAuctionId), "No auction running");
+
+    uint256 realCommitment = _capCommitment(currentAuctionId, amount);
+
+    collateralToken.safeTransferFrom(msg.sender, address(liquidityExtension), realCommitment);
+
+    uint256 purchased = liquidityExtension.purchaseAndBurn(realCommitment);
+    
+    AuctionData storage auction = idToAuction[currentAuctionId];
+
+    require(auction.startingTime <= now, "Auction hasn't started yet");
+    require(auction.endingTime >= now, "Auction is already over");
+    require(auction.active == true, "Auction is not active");
+
+    auction.commitments = auction.commitments.add(realCommitment);
+
+    if (auction.accountCommitments[msg.sender].commitment == 0) {
+      accountCommitmentEpochs[msg.sender].push(currentAuctionId);
+    }
+    auction.accountCommitments[msg.sender].commitment = auction.accountCommitments[msg.sender].commitment.add(realCommitment);
+    auction.accountCommitments[msg.sender].maltPurchased = auction.accountCommitments[msg.sender].maltPurchased.add(purchased);
+    auction.maltPurchased = auction.maltPurchased.add(purchased);
+
+    emit AuctionCommitment(
+      nextCommitmentId,
+      currentAuctionId,
+      msg.sender,
+      realCommitment,
+      purchased
+    );
+
+    nextCommitmentId = nextCommitmentId + 1;
+
+    if (auction.commitments >= auction.maxCommitments) {
+      _endAuction(currentAuctionId) ;
+    }
+  }
+
+modifier notSameBlock() {
+    _notSameBlock();
+    _;
+  }
+
+function _notSameBlock() internal {
+    require(
+      block.number > lastBlock[_msgSender()],
+      "Can't carry out actions in the same block"
+    );
+    lastBlock[_msgSender()] = block.number;
+  }
+
+function auctionActive(uint256 _id) public view returns (bool) {
+    AuctionData storage auction = idToAuction[_id];
+    
+    return auction.active && now >= auction.startingTime;
+  }
+
+function _capCommitment(uint256 _id, uint256 _commitment) internal view returns (uint256 realCommitment) {
+    AuctionData storage auction = idToAuction[_id];
+
+    realCommitment = _commitment;
+
+    if (auction.commitments.add(_commitment) >= auction.maxCommitments) {
+      realCommitment = auction.maxCommitments.sub(auction.commitments);
+    }
+  }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+
+        return c;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return sub(a, b, "SafeMath: subtraction overflow");
+    }
+
+function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        require(b <= a, errorMessage);
+        uint256 c = a - b;
+
+        return c;
+    }
+
+function _endAuction(uint256 _id) internal {
+    AuctionData storage auction = idToAuction[_id];
+
+    require(auction.active == true, "Auction is already over");
+
+    auction.active = false;
+    auction.finalPrice = currentPrice(_id);
+
+    uint256 amountArbTokens = auction.commitments.mul(auction.pegPrice).div(auction.finalPrice);
+    unclaimedArbTokens = unclaimedArbTokens.add(amountArbTokens);
+
+    emit AuctionEnded(
+      _id,
+      auction.commitments,
+      auction.startingPrice,
+      auction.finalPrice,
+      auction.maltPurchased
+    );
+  }
+
+function currentPrice(uint256 _id) public view returns (uint256) {
+    AuctionData storage auction = idToAuction[_id];
+
+    if (auction.startingTime == 0) {
+      return maltDataLab.priceTarget();
+    }
+
+    uint256 secondsSinceStart = 0;
+
+    if (now > auction.startingTime) {
+      secondsSinceStart = now - auction.startingTime;
+    }
+
+    uint256 auctionDuration = auction.endingTime - auction.startingTime;
+
+    if (secondsSinceStart >= auctionDuration) {
+      return auction.endingPrice;
+    }
+
+    uint256 totalPriceDelta = auction.startingPrice.sub(auction.endingPrice);
+
+    uint256 currentPriceDelta = totalPriceDelta.mul(secondsSinceStart).div(auctionDuration);
+
+    return auction.startingPrice.sub(currentPriceDelta);
+  }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        // Gas optimization: this is cheaper than requiring 'a' not being zero, but the
+        // benefit is lost if 'b' is also tested.
+        // See: https://github.com/OpenZeppelin/openzeppelin-contracts/pull/522
+        if (a == 0) {
+            return 0;
+        }
+
+        uint256 c = a * b;
+        require(c / a == b, "SafeMath: multiplication overflow");
+
+        return c;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return div(a, b, "SafeMath: division by zero");
+    }
+
+function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        require(b > 0, errorMessage);
+        uint256 c = a / b;
+        // assert(a == b * c + a % b); // There is no case in which this doesn't hold
+
+        return c;
+    }
+
+function priceTarget() external view returns (uint256);
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function safeTransferFrom(IERC20 token, address from, address to, uint256 value) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) { // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(address target, bytes memory data, string memory errorMessage) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(address target, bytes memory data, uint256 value, string memory errorMessage) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = target.call{ value: value }(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { size := extcodesize(account) }
+        return size > 0;
+    }
+
+function _verifyCallResult(bool success, bytes memory returndata, string memory errorMessage) private pure returns(bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                // solhint-disable-next-line no-inline-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function purchaseAndBurn(uint256 amount) external returns (uint256 purchased);

@@ -1,0 +1,65 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping (bytes32 => uint256) _indexes;
+    }
+
+struct AddressSet {
+        Set _inner;
+    }
+
+EnumerableSet.AddressSet signers;
+
+address private _owner;
+
+function addSigner(
+        address _signer
+    ) external onlyOwner {
+        _setupSigner(_signer);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function _setupSigner(address _signer) internal virtual {
+        _addSigner(_signer);
+    }
+
+function _addSigner(address _signer) private {
+        if (signers.add(_signer)) {
+            emit SignerAdded(_signer, _msgSender());
+        }
+    }
+
+function add(AddressSet storage set, address value) internal returns (bool) {
+        return _add(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _add(Set storage set, bytes32 value) private returns (bool) {
+        if (!_contains(set, value)) {
+            set._values.push(value);
+            // The value is stored at length-1, but we add 1 to all indexes
+            // and use 0 as a sentinel value
+            set._indexes[value] = set._values.length;
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._indexes[value] != 0;
+    }

@@ -1,0 +1,225 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+bytes4 private constant INTERFACE_ID_ERC721 = 0x80ac58cd;
+
+bytes4 private constant INTERFACE_ID_ERC1155 = 0xd9b67a26;
+
+uint256 public constant BASIS_POINTS = 10000;
+
+address public oracle;
+
+address public paymentToken;
+
+uint256 public fee;
+
+address public feeReceipient;
+
+struct Listing {
+        uint256 quantity;
+        uint256 pricePerItem;
+        uint256 expirationTime;
+    }
+
+mapping(address => mapping(uint256 => mapping(address => Listing))) public listings;
+
+function buyItem(
+        address _nftAddress,
+        uint256 _tokenId,
+        address _owner,
+        uint256 _quantity
+    )
+        external
+        nonReentrant
+        isListed(_nftAddress, _tokenId, _owner)
+        validListing(_nftAddress, _tokenId, _owner)
+    {
+        require(_msgSender() != _owner, "Cannot buy your own item");
+
+        Listing memory listedItem = listings[_nftAddress][_tokenId][_owner];
+        require(listedItem.quantity >= _quantity, "not enough quantity");
+
+        // Transfer NFT to buyer
+        if (IERC165(_nftAddress).supportsInterface(INTERFACE_ID_ERC721)) {
+            IERC721(_nftAddress).safeTransferFrom(_owner, _msgSender(), _tokenId);
+        } else {
+            IERC1155(_nftAddress).safeTransferFrom(_owner, _msgSender(), _tokenId, _quantity, bytes(""));
+        }
+
+        if (listedItem.quantity == _quantity) {
+            delete (listings[_nftAddress][_tokenId][_owner]);
+        } else {
+            listings[_nftAddress][_tokenId][_owner].quantity -= _quantity;
+        }
+
+        emit ItemSold(
+            _owner,
+            _msgSender(),
+            _nftAddress,
+            _tokenId,
+            _quantity,
+            listedItem.pricePerItem
+        );
+
+        TreasureNFTOracle(oracle).reportSale(_nftAddress, _tokenId, paymentToken, listedItem.pricePerItem);
+        _buyItem(listedItem.pricePerItem, _quantity, _owner);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+modifier isListed(
+        address _nftAddress,
+        uint256 _tokenId,
+        address _owner
+    ) {
+        Listing memory listing = listings[_nftAddress][_tokenId][_owner];
+        require(listing.quantity > 0, "not listed item");
+        _;
+    }
+
+modifier validListing(
+        address _nftAddress,
+        uint256 _tokenId,
+        address _owner
+    ) {
+        Listing memory listedItem = listings[_nftAddress][_tokenId][_owner];
+        if (IERC165(_nftAddress).supportsInterface(INTERFACE_ID_ERC721)) {
+            IERC721 nft = IERC721(_nftAddress);
+            require(nft.ownerOf(_tokenId) == _owner, "not owning item");
+        } else if (IERC165(_nftAddress).supportsInterface(INTERFACE_ID_ERC1155)) {
+            IERC1155 nft = IERC1155(_nftAddress);
+            require(nft.balanceOf(_owner, _tokenId) >= listedItem.quantity, "not owning item");
+        } else {
+            revert("invalid nft address");
+        }
+        require(listedItem.expirationTime >= block.timestamp, "listing expired");
+        _;
+    }
+
+function supportsInterface(bytes4 interfaceId) external view returns (bool);
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function balanceOf(address account, uint256 id) external view returns (uint256);
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _buyItem(
+        uint256 _pricePerItem,
+        uint256 _quantity,
+        address _owner
+    ) internal {
+        uint256 totalPrice = _pricePerItem * _quantity;
+        uint256 feeAmount = totalPrice * fee / BASIS_POINTS;
+        IERC20(paymentToken).safeTransferFrom(_msgSender(), feeReceipient, feeAmount);
+        IERC20(paymentToken).safeTransferFrom(_msgSender(), _owner, totalPrice - feeAmount);
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function safeTransferFrom(
+        address from,
+        address to,
+        uint256 tokenId
+    ) external;
+
+function safeTransferFrom(
+        address from,
+        address to,
+        uint256 id,
+        uint256 amount,
+        bytes calldata data
+    ) external;
+
+function reportSale(address _nftAddress, uint256 _tokenId, address _paymentToken, uint256 _pricePerItem) external onlyOwner;

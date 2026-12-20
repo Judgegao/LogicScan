@@ -1,0 +1,242 @@
+Token18 public token;
+
+UFixed18 public liquidationFee;
+
+mapping(IProduct => OptimisticLedger) private _products;
+
+struct OptimisticLedger {
+    /// @dev Individual account collateral balances
+    mapping(address => UFixed18) balances;
+
+    /// @dev Total ledger collateral balance
+    UFixed18 total;
+
+    /// @dev Total ledger collateral shortfall
+    UFixed18 shortfall;
+}
+
+bytes32 private constant FACTORY_SLOT = keccak256("equilibria.perennial.UFactoryProvider.factory");
+
+Token18 public constant ETHER = Token18.wrap(address(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE));
+
+uint256 private constant BASE = 1e18;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+bytes32 private constant STATUS_SLOT = keccak256("equilibria.utils.UReentrancyGuard.status");
+
+function liquidate(address account, IProduct product) notPaused nonReentrant external {
+        // settle
+        product.settle();
+        product.settleAccount(account);
+
+        // liquidate
+        UFixed18 totalMaintenance = product.maintenance(account);
+        UFixed18 totalCollateral = collateral(account, product);
+
+        if (!totalMaintenance.gt(totalCollateral))
+            revert CollateralCantLiquidate(totalMaintenance, totalCollateral);
+
+        product.closeAll(account);
+
+        // claim fee
+        UFixed18 fee = UFixed18Lib.min(totalCollateral, totalMaintenance.mul(liquidationFee));
+
+        _products[product].debitAccount(account, fee);
+        token.push(msg.sender, fee);
+
+        emit Liquidation(account, product, msg.sender, fee);
+    }
+
+modifier notPaused() {
+        if (factory().isPaused()) revert PausedError();
+
+        _;
+    }
+
+function factory() public view virtual returns (IFactory result) {
+        bytes32 slot = FACTORY_SLOT;
+        assembly {
+            result := sload(slot)
+        }
+    }
+
+function isPaused() external view returns (bool);
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        if (_status() == _ENTERED) revert UReentrancyGuardReentrantCallError();
+
+        // Any calls to nonReentrant after this point will fail
+        _setStatus(_ENTERED);
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _setStatus(_NOT_ENTERED);
+    }
+
+function _status() private view returns (uint256 result) {
+        bytes32 slot = STATUS_SLOT;
+        assembly {
+            result := sload(slot)
+        }
+    }
+
+function _setStatus(uint256 newStatus) private {
+        bytes32 slot = STATUS_SLOT;
+        assembly {
+            sstore(slot, newStatus)
+        }
+    }
+
+function collateral(address account, IProduct product) public view returns (UFixed18) {
+        return _products[product].balances[account];
+    }
+
+function gt(UFixed18 a, UFixed18 b) internal pure returns (bool) {
+        return compare(a, b) == 2;
+    }
+
+function compare(UFixed18 a, UFixed18 b) internal pure returns (uint256) {
+        (uint256 au, uint256 bu) = (UFixed18.unwrap(a), UFixed18.unwrap(b));
+        if (au > bu) return 2;
+        if (au < bu) return 0;
+        return 1;
+    }
+
+function mul(UFixed18 a, UFixed18 b) internal pure returns (UFixed18) {
+        return UFixed18.wrap(UFixed18.unwrap(a) * UFixed18.unwrap(b) / BASE);
+    }
+
+function min(UFixed18 a, UFixed18 b) internal pure returns (UFixed18) {
+        (uint256 au, uint256 bu) = (UFixed18.unwrap(a), UFixed18.unwrap(b));
+        return UFixed18.wrap(au < bu ? au : bu);
+    }
+
+function debitAccount(OptimisticLedger storage self, address account, UFixed18 amount) internal {
+        self.balances[account] = self.balances[account].sub(amount);
+        self.total = self.total.sub(amount);
+    }
+
+function sub(UFixed18 a, UFixed18 b) internal pure returns (UFixed18) {
+        return UFixed18.wrap(UFixed18.unwrap(a) - UFixed18.unwrap(b));
+    }
+
+function push(
+        Token18 self,
+        address recipient,
+        UFixed18 amount
+    ) internal {
+        isEther(self)
+            ? Address.sendValue(payable(recipient), toTokenAmount(self, amount))
+            : IERC20(Token18.unwrap(self)).safeTransfer(recipient, toTokenAmount(self, amount));
+    }
+
+function isEther(Token18 self) internal pure returns (bool) {
+        return Token18.unwrap(self) == Token18.unwrap(ETHER);
+    }
+
+function toTokenAmount(Token18 self, UFixed18 amount) private view returns (uint256) {
+        UFixed18 conversion = UFixed18Lib.ratio(10 ** uint256(decimals(self)), 10 ** 18);
+        return UFixed18.unwrap(amount.mul(conversion));
+    }
+
+function decimals(Token18 self) internal view returns (uint8) {
+        return isEther(self) ? 18 : IERC20Metadata(Token18.unwrap(self)).decimals();
+    }
+
+function decimals() external view returns (uint8);
+
+function ratio(uint256 a, uint256 b) internal pure returns (UFixed18) {
+        return UFixed18.wrap(a * BASE / b);
+    }
+
+function sendValue(address payable recipient, uint256 amount) internal {
+        require(address(this).balance >= amount, "Address: insufficient balance");
+
+        (bool success, ) = recipient.call{value: amount}("");
+        require(success, "Address: unable to send value, recipient may have reverted");
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function settle() external;
+
+function settleAccount(address account) external;
+
+function maintenance(address account) external view returns (UFixed18);
+
+function closeAll(address account) external;

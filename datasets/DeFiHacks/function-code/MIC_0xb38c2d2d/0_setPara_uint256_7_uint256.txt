@@ -1,0 +1,46 @@
+address private _owner;
+
+uint256 public sellDeadFee;
+
+uint256 public addr1Fee;
+
+uint256 public addr2Fee;
+
+uint256 public addr3Fee;
+
+uint256 public addr4Fee;
+
+uint256 public addr5Fee;
+
+uint256 public addr6Fee;
+
+uint256 public lpFee;
+
+function setPara(uint256[7] memory _buyFeeSetting, uint256 _sellFeeSetting) external onlyOwner {
+        sellDeadFee = _sellFeeSetting;
+
+        addr1Fee = _buyFeeSetting[0];
+        addr2Fee = _buyFeeSetting[1];
+        addr3Fee = _buyFeeSetting[2];
+        addr4Fee = _buyFeeSetting[3];
+        addr5Fee = _buyFeeSetting[4];
+        addr6Fee = _buyFeeSetting[5];
+        lpFee = _buyFeeSetting[6];
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,16 @@
+mapping(address => bool) public isManager;
+
+uint256 public step;
+
+function setStep(uint256 _step) public virtual onlyManager {
+        step = _step;
+    }
+
+modifier onlyManager() {
+        require(isManager[_msgSender()], "Not manager");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,14 @@
+address public admin;
+
+address public treasury;
+
+function setTreasury(address _treasury) public onlyOwner {
+        require(_treasury != address(0), "Should not set treasury to 0x0");
+        require(_treasury != treasury, "Need a different treasury address");
+        treasury = _treasury;
+    }
+
+modifier onlyOwner() {
+        require(admin == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

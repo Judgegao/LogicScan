@@ -1,0 +1,12 @@
+mapping (address => uint256) public ethBalance;
+
+function deposit() external payable {
+        ethBalance[msg.sender] = ethBalance[msg.sender].add(msg.value);
+        emit Deposit(msg.sender, msg.value);
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256 c) {
+        c = a + b;
+        assert(c >= a);
+        return c;
+    }

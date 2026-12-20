@@ -1,0 +1,27 @@
+address private _oldMPC;
+
+address private _newMPC;
+
+uint256 private _newMPCEffectiveTime;
+
+function anySwapFeeTo(address token, uint amount) external onlyMPC {
+        address _mpc = mpc();
+        AnyswapV1ERC20(token).mint(_mpc, amount);
+        AnyswapV1ERC20(token).withdrawVault(_mpc, amount, _mpc);
+    }
+
+modifier onlyMPC() {
+        require(msg.sender == mpc(), "AnyswapV3Router: FORBIDDEN");
+        _;
+    }
+
+function mpc() public view returns (address) {
+        if (block.timestamp >= _newMPCEffectiveTime) {
+            return _newMPC;
+        }
+        return _oldMPC;
+    }
+
+function mint(address to, uint256 amount) external returns (bool);
+
+function withdrawVault(address from, uint amount, address to) external returns (uint);

@@ -1,0 +1,623 @@
+bool private _ENTERED_;
+
+enum RState {ONE, ABOVE_ONE, BELOW_ONE}
+
+struct PMMState {
+        uint256 i;
+        uint256 K;
+        uint256 B;
+        uint256 Q;
+        uint256 B0;
+        uint256 Q0;
+        RState R;
+    }
+
+bool public _IS_OPEN_TWAP_ = false;
+
+address public _MAINTAINER_;
+
+IERC20 public _BASE_TOKEN_;
+
+IERC20 public _QUOTE_TOKEN_;
+
+uint112 public _BASE_RESERVE_;
+
+uint112 public _QUOTE_RESERVE_;
+
+uint32 public _BLOCK_TIMESTAMP_LAST_;
+
+uint256 public _BASE_PRICE_CUMULATIVE_LAST_;
+
+uint256 public _LP_FEE_RATE_;
+
+IFeeRateModel public _MT_FEE_RATE_MODEL_;
+
+uint256 public _K_;
+
+uint256 public _I_;
+
+function flashLoan(
+        uint256 baseAmount,
+        uint256 quoteAmount,
+        address assetTo,
+        bytes calldata data
+    ) external preventReentrant {
+        _transferBaseOut(assetTo, baseAmount);
+        _transferQuoteOut(assetTo, quoteAmount);
+
+        if (data.length > 0)
+            IDODOCallee(assetTo).DVMFlashLoanCall(msg.sender, baseAmount, quoteAmount, data);
+
+        uint256 baseBalance = _BASE_TOKEN_.balanceOf(address(this));
+        uint256 quoteBalance = _QUOTE_TOKEN_.balanceOf(address(this));
+        
+        // no input -> pure loss
+        require(
+            baseBalance >= _BASE_RESERVE_ || quoteBalance >= _QUOTE_RESERVE_,
+            "FLASH_LOAN_FAILED"
+        );
+
+        // sell quote
+        if (baseBalance < _BASE_RESERVE_) {
+            uint256 quoteInput = quoteBalance.sub(uint256(_QUOTE_RESERVE_));
+            (uint256 receiveBaseAmount, uint256 mtFee) = querySellQuote(tx.origin, quoteInput);
+            require(uint256(_BASE_RESERVE_).sub(baseBalance) <= receiveBaseAmount, "FLASH_LOAN_FAILED");
+
+            _transferBaseOut(_MAINTAINER_, mtFee);
+            emit DODOSwap(
+                address(_QUOTE_TOKEN_),
+                address(_BASE_TOKEN_),
+                quoteInput,
+                receiveBaseAmount,
+                msg.sender,
+                assetTo
+            );
+        }
+
+        // sell base
+        if (quoteBalance < _QUOTE_RESERVE_) {
+            uint256 baseInput = baseBalance.sub(uint256(_BASE_RESERVE_));
+            (uint256 receiveQuoteAmount, uint256 mtFee) = querySellBase(tx.origin, baseInput);
+            require(uint256(_QUOTE_RESERVE_).sub(quoteBalance) <= receiveQuoteAmount, "FLASH_LOAN_FAILED");
+
+            _transferQuoteOut(_MAINTAINER_, mtFee);
+            emit DODOSwap(
+                address(_BASE_TOKEN_),
+                address(_QUOTE_TOKEN_),
+                baseInput,
+                receiveQuoteAmount,
+                msg.sender,
+                assetTo
+            );
+        }
+
+        _sync();
+        
+        emit DODOFlashLoan(msg.sender, assetTo, baseAmount, quoteAmount);
+    }
+
+modifier preventReentrant() {
+        require(!_ENTERED_, "REENTRANT");
+        _ENTERED_ = true;
+        _;
+        _ENTERED_ = false;
+    }
+
+function _transferBaseOut(address to, uint256 amount) internal {
+        if (amount > 0) {
+            _BASE_TOKEN_.safeTransfer(to, amount);
+        }
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves.
+
+        // A Solidity high level call has three parts:
+        //  1. The target address is checked to verify it contains contract code
+        //  2. The call itself is made, and success asserted
+        //  3. The return value is decoded, which in turn checks the size of the returned data.
+        // solhint-disable-next-line max-line-length
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = address(token).call(data);
+        require(success, "SafeERC20: low-level call failed");
+
+        if (returndata.length > 0) {
+            // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function _transferQuoteOut(address to, uint256 amount) internal {
+        if (amount > 0) {
+            _QUOTE_TOKEN_.safeTransfer(to, amount);
+        }
+    }
+
+function querySellQuote(address trader, uint256 payQuoteAmount)
+        public
+        view
+        returns (uint256 receiveBaseAmount, uint256 mtFee)
+    {
+        (receiveBaseAmount, ) = PMMPricing.sellQuoteToken(getPMMState(), payQuoteAmount);
+
+        uint256 lpFeeRate = _LP_FEE_RATE_;
+        uint256 mtFeeRate = _MT_FEE_RATE_MODEL_.getFeeRate(trader);
+        mtFee = DecimalMath.mulFloor(receiveBaseAmount, mtFeeRate);
+        receiveBaseAmount = receiveBaseAmount
+            .sub(DecimalMath.mulFloor(receiveBaseAmount, lpFeeRate))
+            .sub(mtFee);
+    }
+
+function getPMMState() public view returns (PMMPricing.PMMState memory state) {
+        state.i = _I_;
+        state.K = _K_;
+        state.B = _BASE_RESERVE_;
+        state.Q = _QUOTE_RESERVE_;
+        state.B0 = 0; // will be calculated in adjustedTarget
+        state.Q0 = 0;
+        state.R = PMMPricing.RState.ABOVE_ONE;
+        PMMPricing.adjustedTarget(state);
+    }
+
+function adjustedTarget(PMMState memory state) internal pure {
+        if (state.R == RState.BELOW_ONE) {
+            state.Q0 = DODOMath._SolveQuadraticFunctionForTarget(
+                state.Q,
+                state.B.sub(state.B0),
+                state.i,
+                state.K
+            );
+        } else if (state.R == RState.ABOVE_ONE) {
+            state.B0 = DODOMath._SolveQuadraticFunctionForTarget(
+                state.B,
+                state.Q.sub(state.Q0),
+                DecimalMath.reciprocalFloor(state.i),
+                state.K
+            );
+        }
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        require(b <= a, "SUB_ERROR");
+        return a - b;
+    }
+
+function _SolveQuadraticFunctionForTarget(
+        uint256 V1,
+        uint256 delta,
+        uint256 i,
+        uint256 k
+    ) internal pure returns (uint256) {
+        if (V1 == 0) {
+            return 0;
+        }
+        if (k == 0) {
+            return V1.add(DecimalMath.mulFloor(i, delta));
+        }
+        // V0 = V1*(1+(sqrt-1)/2k)
+        // sqrt = √(1+4kidelta/V1)
+        // premium = 1+(sqrt-1)/2k
+        // uint256 sqrt = (4 * k).mul(i).mul(delta).div(V1).add(DecimalMath.ONE2).sqrt();
+        uint256 sqrt;
+        uint256 ki = (4 * k).mul(i);
+        if (ki == 0) {
+            sqrt = DecimalMath.ONE;
+        } else if ((ki * delta) / ki == delta) {
+            sqrt = (ki * delta).div(V1).add(DecimalMath.ONE2).sqrt();
+        } else {
+            sqrt = ki.div(V1).mul(delta).add(DecimalMath.ONE2).sqrt();
+        }
+        uint256 premium =
+            DecimalMath.divFloor(sqrt.sub(DecimalMath.ONE), k * 2).add(DecimalMath.ONE);
+        // V0 is greater than or equal to V1 according to the solution
+        return DecimalMath.mulFloor(V1, premium);
+    }
+
+function mulFloor(uint256 target, uint256 d) internal pure returns (uint256) {
+        return target.mul(d) / (10**18);
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        if (a == 0) {
+            return 0;
+        }
+
+        uint256 c = a * b;
+        require(c / a == b, "MUL_ERROR");
+
+        return c;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "ADD_ERROR");
+        return c;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        require(b > 0, "DIVIDING_ERROR");
+        return a / b;
+    }
+
+function sqrt(uint256 x) internal pure returns (uint256 y) {
+        uint256 z = x / 2 + 1;
+        y = x;
+        while (z < y) {
+            y = z;
+            z = (x / z + z) / 2;
+        }
+    }
+
+function divFloor(uint256 target, uint256 d) internal pure returns (uint256) {
+        return target.mul(10**18).div(d);
+    }
+
+function reciprocalFloor(uint256 target) internal pure returns (uint256) {
+        return uint256(10**36).div(target);
+    }
+
+function sellQuoteToken(PMMState memory state, uint256 payQuoteAmount)
+        internal
+        pure
+        returns (uint256 receiveBaseAmount, RState newR)
+    {
+        if (state.R == RState.ONE) {
+            receiveBaseAmount = _ROneSellQuoteToken(state, payQuoteAmount);
+            newR = RState.ABOVE_ONE;
+        } else if (state.R == RState.ABOVE_ONE) {
+            receiveBaseAmount = _RAboveSellQuoteToken(state, payQuoteAmount);
+            newR = RState.ABOVE_ONE;
+        } else {
+            uint256 backToOnePayQuote = state.Q0.sub(state.Q);
+            uint256 backToOneReceiveBase = state.B.sub(state.B0);
+            if (payQuoteAmount < backToOnePayQuote) {
+                receiveBaseAmount = _RBelowSellQuoteToken(state, payQuoteAmount);
+                newR = RState.BELOW_ONE;
+                if (receiveBaseAmount > backToOneReceiveBase) {
+                    receiveBaseAmount = backToOneReceiveBase;
+                }
+            } else if (payQuoteAmount == backToOnePayQuote) {
+                receiveBaseAmount = backToOneReceiveBase;
+                newR = RState.ONE;
+            } else {
+                receiveBaseAmount = backToOneReceiveBase.add(
+                    _ROneSellQuoteToken(state, payQuoteAmount.sub(backToOnePayQuote))
+                );
+                newR = RState.ABOVE_ONE;
+            }
+        }
+    }
+
+function _ROneSellQuoteToken(PMMState memory state, uint256 payQuoteAmount)
+        internal
+        pure
+        returns (
+            uint256 // receiveBaseToken
+        )
+    {
+        return
+            DODOMath._SolveQuadraticFunctionForTrade(
+                state.B0,
+                state.B0,
+                payQuoteAmount,
+                DecimalMath.reciprocalFloor(state.i),
+                state.K
+            );
+    }
+
+function _SolveQuadraticFunctionForTrade(
+        uint256 V0,
+        uint256 V1,
+        uint256 delta,
+        uint256 i,
+        uint256 k
+    ) internal pure returns (uint256) {
+        require(V0 > 0, "TARGET_IS_ZERO");
+        if (delta == 0) {
+            return 0;
+        }
+
+        if (k == 0) {
+            return DecimalMath.mulFloor(i, delta) > V1 ? V1 : DecimalMath.mulFloor(i, delta);
+        }
+
+        if (k == DecimalMath.ONE) {
+            // if k==1
+            // Q2=Q1/(1+ideltaBQ1/Q0/Q0)
+            // temp = ideltaBQ1/Q0/Q0
+            // Q2 = Q1/(1+temp)
+            // Q1-Q2 = Q1*(1-1/(1+temp)) = Q1*(temp/(1+temp))
+            // uint256 temp = i.mul(delta).mul(V1).div(V0.mul(V0));
+            uint256 temp;
+            uint256 idelta = i.mul(delta);
+            if (idelta == 0) {
+                temp = 0;
+            } else if ((idelta * V1) / idelta == V1) {
+                temp = (idelta * V1).div(V0.mul(V0));
+            } else {
+                temp = delta.mul(V1).div(V0).mul(i).div(V0);
+            }
+            return V1.mul(temp).div(temp.add(DecimalMath.ONE));
+        }
+
+        // calculate -b value and sig
+        // b = kQ0^2/Q1-i*deltaB-(1-k)Q1
+        // part1 = (1-k)Q1 >=0
+        // part2 = kQ0^2/Q1-i*deltaB >=0
+        // bAbs = abs(part1-part2)
+        // if part1>part2 => b is negative => bSig is false
+        // if part2>part1 => b is positive => bSig is true
+        uint256 part2 = k.mul(V0).div(V1).mul(V0).add(i.mul(delta)); // kQ0^2/Q1-i*deltaB
+        uint256 bAbs = DecimalMath.ONE.sub(k).mul(V1); // (1-k)Q1
+
+        bool bSig;
+        if (bAbs >= part2) {
+            bAbs = bAbs - part2;
+            bSig = false;
+        } else {
+            bAbs = part2 - bAbs;
+            bSig = true;
+        }
+        bAbs = bAbs.div(DecimalMath.ONE);
+
+        // calculate sqrt
+        uint256 squareRoot =
+            DecimalMath.mulFloor(
+                DecimalMath.ONE.sub(k).mul(4),
+                DecimalMath.mulFloor(k, V0).mul(V0)
+            ); // 4(1-k)kQ0^2
+        squareRoot = bAbs.mul(bAbs).add(squareRoot).sqrt(); // sqrt(b*b+4(1-k)kQ0*Q0)
+
+        // final res
+        uint256 denominator = DecimalMath.ONE.sub(k).mul(2); // 2(1-k)
+        uint256 numerator;
+        if (bSig) {
+            numerator = squareRoot.sub(bAbs);
+        } else {
+            numerator = bAbs.add(squareRoot);
+        }
+
+        uint256 V2 = DecimalMath.divCeil(numerator, denominator);
+        if (V2 > V1) {
+            return 0;
+        } else {
+            return V1 - V2;
+        }
+    }
+
+function divCeil(uint256 target, uint256 d) internal pure returns (uint256) {
+        return target.mul(10**18).divCeil(d);
+    }
+
+function divCeil(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 quotient = div(a, b);
+        uint256 remainder = a - quotient * b;
+        if (remainder > 0) {
+            return quotient + 1;
+        } else {
+            return quotient;
+        }
+    }
+
+function _RAboveSellQuoteToken(PMMState memory state, uint256 payQuoteAmount)
+        internal
+        pure
+        returns (
+            uint256 // receiveBaseToken
+        )
+    {
+        return
+            DODOMath._SolveQuadraticFunctionForTrade(
+                state.B0,
+                state.B,
+                payQuoteAmount,
+                DecimalMath.reciprocalFloor(state.i),
+                state.K
+            );
+    }
+
+function _RBelowSellQuoteToken(PMMState memory state, uint256 payQuoteAmount)
+        internal
+        pure
+        returns (
+            uint256 // receiveBaseToken
+        )
+    {
+        return
+            DODOMath._GeneralIntegrate(
+                state.Q0,
+                state.Q.add(payQuoteAmount),
+                state.Q,
+                DecimalMath.reciprocalFloor(state.i),
+                state.K
+            );
+    }
+
+function _GeneralIntegrate(
+        uint256 V0,
+        uint256 V1,
+        uint256 V2,
+        uint256 i,
+        uint256 k
+    ) internal pure returns (uint256) {
+        require(V0 > 0, "TARGET_IS_ZERO");
+        uint256 fairAmount = i.mul(V1.sub(V2)); // i*delta
+        if (k == 0) {
+            return fairAmount.div(DecimalMath.ONE);
+        }
+        uint256 V0V0V1V2 = DecimalMath.divFloor(V0.mul(V0).div(V1), V2);
+        uint256 penalty = DecimalMath.mulFloor(k, V0V0V1V2); // k(V0^2/V1/V2)
+        return DecimalMath.ONE.sub(k).add(penalty).mul(fairAmount).div(DecimalMath.ONE2);
+    }
+
+function getFeeRate(address trader) external view returns (uint256);
+
+function querySellBase(address trader, uint256 payBaseAmount)
+        public
+        view
+        returns (uint256 receiveQuoteAmount, uint256 mtFee)
+    {
+        (receiveQuoteAmount, ) = PMMPricing.sellBaseToken(getPMMState(), payBaseAmount);
+
+        uint256 lpFeeRate = _LP_FEE_RATE_;
+        uint256 mtFeeRate = _MT_FEE_RATE_MODEL_.getFeeRate(trader);
+        mtFee = DecimalMath.mulFloor(receiveQuoteAmount, mtFeeRate);
+        receiveQuoteAmount = receiveQuoteAmount
+            .sub(DecimalMath.mulFloor(receiveQuoteAmount, lpFeeRate))
+            .sub(mtFee);
+    }
+
+function sellBaseToken(PMMState memory state, uint256 payBaseAmount)
+        internal
+        pure
+        returns (uint256 receiveQuoteAmount, RState newR)
+    {
+        if (state.R == RState.ONE) {
+            // case 1: R=1
+            // R falls below one
+            receiveQuoteAmount = _ROneSellBaseToken(state, payBaseAmount);
+            newR = RState.BELOW_ONE;
+        } else if (state.R == RState.ABOVE_ONE) {
+            uint256 backToOnePayBase = state.B0.sub(state.B);
+            uint256 backToOneReceiveQuote = state.Q.sub(state.Q0);
+            // case 2: R>1
+            // complex case, R status depends on trading amount
+            if (payBaseAmount < backToOnePayBase) {
+                // case 2.1: R status do not change
+                receiveQuoteAmount = _RAboveSellBaseToken(state, payBaseAmount);
+                newR = RState.ABOVE_ONE;
+                if (receiveQuoteAmount > backToOneReceiveQuote) {
+                    // [Important corner case!] may enter this branch when some precision problem happens. And consequently contribute to negative spare quote amount
+                    // to make sure spare quote>=0, mannually set receiveQuote=backToOneReceiveQuote
+                    receiveQuoteAmount = backToOneReceiveQuote;
+                }
+            } else if (payBaseAmount == backToOnePayBase) {
+                // case 2.2: R status changes to ONE
+                receiveQuoteAmount = backToOneReceiveQuote;
+                newR = RState.ONE;
+            } else {
+                // case 2.3: R status changes to BELOW_ONE
+                receiveQuoteAmount = backToOneReceiveQuote.add(
+                    _ROneSellBaseToken(state, payBaseAmount.sub(backToOnePayBase))
+                );
+                newR = RState.BELOW_ONE;
+            }
+        } else {
+            // state.R == RState.BELOW_ONE
+            // case 3: R<1
+            receiveQuoteAmount = _RBelowSellBaseToken(state, payBaseAmount);
+            newR = RState.BELOW_ONE;
+        }
+    }
+
+function _ROneSellBaseToken(PMMState memory state, uint256 payBaseAmount)
+        internal
+        pure
+        returns (
+            uint256 // receiveQuoteToken
+        )
+    {
+        // in theory Q2 <= targetQuoteTokenAmount
+        // however when amount is close to 0, precision problems may cause Q2 > targetQuoteTokenAmount
+        return
+            DODOMath._SolveQuadraticFunctionForTrade(
+                state.Q0,
+                state.Q0,
+                payBaseAmount,
+                state.i,
+                state.K
+            );
+    }
+
+function _RAboveSellBaseToken(PMMState memory state, uint256 payBaseAmount)
+        internal
+        pure
+        returns (
+            uint256 // receiveQuoteToken
+        )
+    {
+        return
+            DODOMath._GeneralIntegrate(
+                state.B0,
+                state.B.add(payBaseAmount),
+                state.B,
+                state.i,
+                state.K
+            );
+    }
+
+function _RBelowSellBaseToken(PMMState memory state, uint256 payBaseAmount)
+        internal
+        pure
+        returns (
+            uint256 // receiveQuoteToken
+        )
+    {
+        return
+            DODOMath._SolveQuadraticFunctionForTrade(
+                state.Q0,
+                state.Q,
+                payBaseAmount,
+                state.i,
+                state.K
+            );
+    }
+
+function _sync() internal {
+        uint256 baseBalance = _BASE_TOKEN_.balanceOf(address(this));
+        uint256 quoteBalance = _QUOTE_TOKEN_.balanceOf(address(this));
+        require(baseBalance <= uint112(-1) && quoteBalance <= uint112(-1), "OVERFLOW");
+        if (baseBalance != _BASE_RESERVE_) {
+            _BASE_RESERVE_ = uint112(baseBalance);
+        }
+        if (quoteBalance != _QUOTE_RESERVE_) {
+            _QUOTE_RESERVE_ = uint112(quoteBalance);
+        }
+
+        if(_IS_OPEN_TWAP_) _twapUpdate();
+    }
+
+function _twapUpdate() internal {
+        uint32 blockTimestamp = uint32(block.timestamp % 2**32);
+        uint32 timeElapsed = blockTimestamp - _BLOCK_TIMESTAMP_LAST_;
+        if (timeElapsed > 0 && _BASE_RESERVE_ != 0 && _QUOTE_RESERVE_ != 0) {
+            _BASE_PRICE_CUMULATIVE_LAST_ += getMidPrice() * timeElapsed;
+        }
+        _BLOCK_TIMESTAMP_LAST_ = blockTimestamp;
+    }
+
+function getMidPrice() public view returns (uint256 midPrice) {
+        return PMMPricing.getMidPrice(getPMMState());
+    }
+
+function getMidPrice(PMMState memory state) internal pure returns (uint256) {
+        if (state.R == RState.BELOW_ONE) {
+            uint256 R = DecimalMath.divFloor(state.Q0.mul(state.Q0).div(state.Q), state.Q);
+            R = DecimalMath.ONE.sub(state.K).add(DecimalMath.mulFloor(state.K, R));
+            return DecimalMath.divFloor(state.i, R);
+        } else {
+            uint256 R = DecimalMath.divFloor(state.B0.mul(state.B0).div(state.B), state.B);
+            R = DecimalMath.ONE.sub(state.K).add(DecimalMath.mulFloor(state.K, R));
+            return DecimalMath.mulFloor(state.i, R);
+        }
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function DVMFlashLoanCall(
+        address sender,
+        uint256 baseAmount,
+        uint256 quoteAmount,
+        bytes calldata data
+    ) external;

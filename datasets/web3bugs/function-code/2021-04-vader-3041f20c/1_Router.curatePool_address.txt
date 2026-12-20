@@ -1,0 +1,28 @@
+uint public curatedPoolLimit;
+
+uint public curatedPoolCount;
+
+mapping(address => bool) private _isCurated;
+
+address public POOLS;
+
+function curatePool(address token) external {
+        require(iPOOLS(POOLS).isAsset(token) || iPOOLS(POOLS).isAnchor(token));
+        if(!isCurated(token)){
+            if(curatedPoolCount < curatedPoolLimit){ // Limit
+                _isCurated[token] = true;
+                curatedPoolCount += 1;
+            }
+        }
+        emit Curated(msg.sender, token);
+    }
+
+function isCurated(address token) public view returns(bool curated) {
+        if(_isCurated[token]){
+            curated = true;
+        }
+    }
+
+function isAsset(address token) external view returns(bool);
+
+function isAnchor(address token) external view returns(bool);

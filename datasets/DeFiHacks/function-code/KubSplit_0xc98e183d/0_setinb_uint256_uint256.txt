@@ -1,0 +1,27 @@
+address private _owner;
+
+uint _initialBalance=1;
+
+uint _num=5;
+
+function setinb( uint amount,uint num) public onlyOwner {  
+        _initialBalance=amount;
+        _num=num;
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

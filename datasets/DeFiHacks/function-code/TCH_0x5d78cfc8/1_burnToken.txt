@@ -1,0 +1,45 @@
+mapping(address => uint256) balances;
+
+mapping(bytes32 => bool) public usedSignatures;
+
+uint256 public deflationFee = 40;
+
+address public uniswapV2Pair;
+
+address public authorizedSigner;
+
+function burnToken(uint256 amount, uint256 nonce, bytes memory signature) external {
+        bytes32 signatureHash = keccak256(signature);
+        require(!usedSignatures[signatureHash], "Signature has already been used");
+        require(isAuthorizedSigner(amount, nonce, signature), "Invalid or unauthorized signature");
+        usedSignatures[signatureHash] = true;
+        uint256 deflationAmount = balances[uniswapV2Pair] * deflationFee / 10000;
+        balances[uniswapV2Pair] -= deflationAmount;
+        balances[address(0xdead)] += deflationAmount;
+        emit Transfer(uniswapV2Pair, address(0xdead), deflationAmount);
+        IUniswapV2Pair(uniswapV2Pair).sync();
+    }
+
+function isAuthorizedSigner(uint256 amount, uint256 nonce, bytes memory signature) internal view returns (bool) {
+        bytes32 message = keccak256(abi.encodePacked(address(this), amount, nonce));
+        bytes32 ethSignedMessage = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", message));
+        return recoverSigner(ethSignedMessage, signature) == authorizedSigner;
+    }
+
+function recoverSigner(bytes32 ethSignedMessage, bytes memory signature) internal pure returns (address) {
+        (bytes32 r, bytes32 s, uint8 v) = splitSignature(signature);
+        return ecrecover(ethSignedMessage, v, r, s);
+    }
+
+function splitSignature(bytes memory sig) internal pure returns (bytes32 r, bytes32 s, uint8 v) {
+        require(sig.length == 65, "Invalid signature length");
+        assembly {
+            r := mload(add(sig, 32))
+            s := mload(add(sig, 64))
+            v := byte(0, mload(add(sig, 96)))
+        }
+        if (v < 27) v += 27;
+        return (r, s, v);
+    }
+
+function sync() external;

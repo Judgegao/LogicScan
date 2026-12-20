@@ -1,0 +1,12 @@
+address public lssControllerAdmin;
+
+ILssController public lossless;
+
+function setLssController(address lss) external {
+        require(
+            msg.sender == lssControllerAdmin,
+            "LERC20: Must be controller admin"
+        );
+        lossless = ILssController(lss);
+        emit NewConroller(lss);
+    }

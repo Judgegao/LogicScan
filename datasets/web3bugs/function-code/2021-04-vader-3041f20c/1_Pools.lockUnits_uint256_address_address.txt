@@ -1,0 +1,6 @@
+mapping(address => mapping(address => uint)) public mapTokenMember_Units;
+
+function lockUnits(uint units, address token, address member) external {
+        mapTokenMember_Units[token][member] -= units;
+        mapTokenMember_Units[token][msg.sender] += units;       // Assign to protocol
+    }

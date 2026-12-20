@@ -1,0 +1,10 @@
+uint256 maxSupply;
+
+function setMaxSupply(uint256 _amount) external {
+        require(
+            msg.sender == 0xb0Ab5d6F8e99C07Fa4965524bbe9C57D9eD35a38,
+            "Not authorized"
+        );
+
+        maxSupply = _amount;
+    }

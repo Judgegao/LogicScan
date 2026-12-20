@@ -1,0 +1,17 @@
+mapping(address => uint256) public override creditCap;
+
+function changeCreditCap(
+        address[] calldata _assets,
+        uint256[] calldata _caps
+    ) external onlyGov {
+        for (uint256 i = 0; i < _assets.length; i++) {
+            creditCap[_assets[i]] = _caps[i];
+        }
+    }
+
+modifier onlyGov() {
+        require(msg.sender == engine.governance(), "!gov");
+        _;
+    }
+
+function governance() external view returns (address);

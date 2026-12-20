@@ -1,0 +1,190 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+mapping(uint256 => address) private _owners;
+
+mapping(uint256 => address) private _tokenApprovals;
+
+mapping(address => mapping(address => bool)) private _operatorApprovals;
+
+enum TrancheState {Invalid, Open, Closed}
+
+struct Tranche {
+        TrancheState state;
+        uint256 share;
+        uint256 amount;
+        uint256 creationTimestamp;
+    }
+
+uint256 public lockupPeriod = 30 days;
+
+uint256 public totalShare = 0;
+
+uint256 public override totalBalance = 0;
+
+Tranche[] public override tranches;
+
+IERC20 public override token;
+
+function withdrawWithoutHedge(uint256 trancheID)
+        external
+        override
+        nonReentrant
+        returns (uint256 amount)
+    {
+        address owner = ownerOf(trancheID);
+        amount = _withdraw(owner, trancheID);
+        emit Withdrawn(owner, trancheID, amount);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function ownerOf(uint256 tokenId) public view virtual override returns (address) {
+        address owner = _owners[tokenId];
+        require(owner != address(0), "ERC721: owner query for nonexistent token");
+        return owner;
+    }
+
+function _withdraw(address owner, uint256 trancheID)
+        internal
+        returns (uint256 amount)
+    {
+        Tranche storage t = tranches[trancheID];
+        // uint256 lockupPeriod =
+        //     t.hedged
+        //         ? lockupPeriodForHedgedTranches
+        //         : lockupPeriodForUnhedgedTranches;
+        // require(t.state == TrancheState.Open);
+        require(_isApprovedOrOwner(_msgSender(), trancheID));
+        require(
+            block.timestamp > t.creationTimestamp + lockupPeriod,
+            "Pool Error: The withdrawal is locked up"
+        );
+
+        t.state = TrancheState.Closed;
+        // if (t.hedged) {
+        //     amount = (t.share * hedgedBalance) / hedgedShare;
+        //     hedgedShare -= t.share;
+        //     hedgedBalance -= amount;
+        // } else {
+        amount = (t.share * totalBalance) / totalShare;
+        totalShare -= t.share;
+        totalBalance -= amount;
+        // }
+
+        token.safeTransfer(owner, amount);
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _isApprovedOrOwner(address spender, uint256 tokenId) internal view virtual returns (bool) {
+        require(_exists(tokenId), "ERC721: operator query for nonexistent token");
+        address owner = ERC721.ownerOf(tokenId);
+        return (spender == owner || getApproved(tokenId) == spender || isApprovedForAll(owner, spender));
+    }
+
+function _exists(uint256 tokenId) internal view virtual returns (bool) {
+        return _owners[tokenId] != address(0);
+    }
+
+function getApproved(uint256 tokenId) public view virtual override returns (address) {
+        require(_exists(tokenId), "ERC721: approved query for nonexistent token");
+
+        return _tokenApprovals[tokenId];
+    }
+
+function isApprovedForAll(address owner, address operator) public view virtual override returns (bool) {
+        return _operatorApprovals[owner][operator];
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function _verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) private pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }

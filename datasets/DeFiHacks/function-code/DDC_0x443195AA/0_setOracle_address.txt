@@ -1,0 +1,16 @@
+mapping(address => bool) public isManager;
+
+IOracle public oracle;
+
+function setOracle(IOracle _oracle) public onlyManager {
+        oracle = _oracle;
+    }
+
+modifier onlyManager() {
+        require(isManager[_msgSender()], "Not manager");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

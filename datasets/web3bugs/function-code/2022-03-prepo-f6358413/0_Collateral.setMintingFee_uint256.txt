@@ -1,0 +1,28 @@
+address private _owner;
+
+uint256 private _mintingFee;
+
+uint256 private constant FEE_LIMIT = 50000;
+
+function setMintingFee(uint256 _newMintingFee)
+        external
+        override
+        onlyOwner
+    {
+        require(_newMintingFee <= FEE_LIMIT, "Exceeds fee limit");
+        _mintingFee = _newMintingFee;
+        emit MintingFeeChanged(_mintingFee);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

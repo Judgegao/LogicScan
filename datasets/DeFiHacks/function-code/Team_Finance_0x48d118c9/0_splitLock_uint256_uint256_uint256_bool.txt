@@ -1,0 +1,259 @@
+bool private _paused;
+
+struct Items {
+        address tokenAddress;
+        address withdrawalAddress;
+        uint256 tokenAmount;
+        uint256 unlockTime;
+        bool withdrawn;
+    }
+
+struct NFTItems {
+        address tokenAddress;
+        address withdrawalAddress;
+        uint256 tokenAmount;
+        uint256 unlockTime;
+        bool withdrawn;
+        uint256 tokenId;
+    }
+
+uint256 public depositId;
+
+uint256[] public allDepositIds;
+
+mapping(address => uint256[]) public depositsByWithdrawalAddress;
+
+mapping(uint256 => Items) public lockedToken;
+
+address public usdTokenAddress;
+
+IPriceEstimator public priceEstimator;
+
+uint256 public feesInUSD;
+
+address payable public companyWallet;
+
+mapping(address => bool) private listFreeTokens;
+
+mapping (uint256 => NFTItems) public lockedNFTs;
+
+mapping(uint256 => bool) public nftMinted;
+
+address public NFT;
+
+bool private _notEntered;
+
+function splitLock(
+        uint256 _id, 
+        uint256 _splitAmount,
+        uint256 _splitUnlockTime,
+        bool _mintNFT
+    ) 
+    external 
+    payable
+    whenNotPaused
+    nonReentrant
+    returns (uint256 _splitLockId)
+    {
+        Items storage lockedERC20 = lockedToken[_id];
+        // NFTItems memory lockedNFT = lockedNFTs[_id];
+        address lockedNFTAddress = lockedNFTs[_id].tokenAddress;
+        //Check to ensure an NFT lock is not being split
+        require(lockedNFTAddress == address(0x0), "Can't split locked NFT");
+        uint256 lockedERC20Amount = lockedToken[_id].tokenAmount;
+        address lockedERC20Address = lockedToken[_id].tokenAddress;
+        address lockedERC20WithdrawlAddress = lockedToken[_id].withdrawalAddress;
+        require(lockedERC20Address != address(0x0), "Can't split empty lock");
+        if(nftMinted[_id]){
+            require(
+                IERC721(NFT).ownerOf(_id) == _msgSender(),
+                "Unauthorised to Split"
+            );
+        }
+        require(
+            _msgSender() == lockedERC20WithdrawlAddress,
+             "Unauthorised to Split"
+        );
+        require(lockedERC20.withdrawn == false, "Cannot split withdrawn lock");
+        //Current locked tokenAmount must always be > _splitAmount as (lockedERC20.tokenAmount - _splitAmount) 
+        //will be the number of tokens retained in the original lock, while splitAmount will be the amount of tokens
+        //transferred to the new lock
+        require(lockedERC20Amount > _splitAmount, "Insufficient balance to split");
+        require(_splitUnlockTime >= lockedERC20.unlockTime, "Smaller unlock time than existing");
+        //charge Tier 2 fee for tokenSplit
+        _chargeFees(lockedERC20Address);
+        lockedERC20.tokenAmount = lockedERC20Amount.sub(_splitAmount);
+        //new token lock created with id stored in var _splitLockId
+        _splitLockId = _addERC20Deposit(lockedERC20Address, lockedERC20WithdrawlAddress, _splitAmount, _splitUnlockTime);
+        if(_mintNFT) {
+            _mintNFTforLock(_splitLockId, lockedERC20WithdrawlAddress);
+        }
+        emit LockSplit(_id, lockedERC20.tokenAmount, _splitLockId, _splitAmount);
+        emit Deposit(_splitLockId, lockedERC20Address, lockedERC20WithdrawlAddress, _splitAmount, _splitUnlockTime);
+
+    }
+
+modifier whenNotPaused() {
+        require(!_paused, "Pausable: paused");
+        _;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_notEntered, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _notEntered = false;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _notEntered = true;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function _chargeFees(
+        address _tokenAddress
+    )
+    private
+    {
+        uint256 minRequiredFeeInEth = getFeesInETH(_tokenAddress);
+        if( minRequiredFeeInEth > 0 ) {
+            bool feesBelowMinRequired = msg.value < minRequiredFeeInEth;
+            uint256 feeDiff = feesBelowMinRequired ? 
+                SafeMath.sub(minRequiredFeeInEth, msg.value) : 
+                SafeMath.sub(msg.value, minRequiredFeeInEth);
+                
+            if( feesBelowMinRequired ) {
+                uint256 feeSlippagePercentage = feeDiff.mul(100).div(minRequiredFeeInEth);
+                //will allow if diff is less than 5%
+                require(feeSlippagePercentage <= 5, "Fee Not Met");
+            }
+            (bool success,) = companyWallet.call.value(feesBelowMinRequired ? msg.value : minRequiredFeeInEth)("");
+            require(success, "Fee transfer failed");
+            /* refund difference. */
+            if (!feesBelowMinRequired && feeDiff > 0) {
+                (bool refundSuccess,) = _msgSender().call.value(feeDiff)("");
+            }
+        }
+    }
+
+function getFeesInETH(address _tokenAddress)
+    public
+    view
+    returns (uint256)
+    {
+        //token listed free or fee params not set
+        if (isFreeToken(_tokenAddress) ||
+            address(priceEstimator) == address(0) ||
+            usdTokenAddress == address(0) ||
+            feesInUSD == 0)
+        {
+            return 0;
+        }
+        else 
+        {
+            //price should be estimated by 1 token because Uniswap algo changes price based on large amount
+            uint256 tokenBits = 10 ** uint256(IERC20Extended(usdTokenAddress).decimals());
+
+            uint256 estFeesInEthPerUnit = priceEstimator.getEstimatedETHforERC20(tokenBits, usdTokenAddress)[0];
+            //subtract uniswap 0.30% fees
+            //_uniswapFeePercentage is a percentage expressed in 1/10 (a tenth) of a percent hence we divide by 1000
+            estFeesInEthPerUnit = estFeesInEthPerUnit.sub(estFeesInEthPerUnit.mul(3).div(1000));
+
+            uint256 feesInEth = feesInUSD.mul(estFeesInEthPerUnit).div(tokenBits);
+            return feesInEth;
+        }
+    }
+
+function isFreeToken(address token)
+    public
+    view
+    returns(bool)
+    {
+        return listFreeTokens[token];
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        // Gas optimization: this is cheaper than requiring 'a' not being zero, but the
+        // benefit is lost if 'b' is also tested.
+        // See: https://github.com/OpenZeppelin/openzeppelin-contracts/pull/522
+        if (a == 0) {
+            return 0;
+        }
+
+        uint256 c = a * b;
+        require(c / a == b, "SafeMath: multiplication overflow");
+
+        return c;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return div(a, b, "SafeMath: division by zero");
+    }
+
+function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        // Solidity only automatically asserts when dividing by 0
+        require(b > 0, errorMessage);
+        uint256 c = a / b;
+        // assert(a == b * c + a % b); // There is no case in which this doesn't hold
+
+        return c;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return sub(a, b, "SafeMath: subtraction overflow");
+    }
+
+function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        require(b <= a, errorMessage);
+        uint256 c = a - b;
+
+        return c;
+    }
+
+function decimals() external view returns (uint8);
+
+function getEstimatedETHforERC20(
+        uint256 erc20Amount,
+        address token
+    ) external view returns (uint256[] memory);
+
+function _addERC20Deposit (
+        address _tokenAddress,
+        address _withdrawalAddress,
+        uint256 amountIn,
+        uint256 _unlockTime
+    ) 
+    private 
+    returns (uint256 _id){
+        _id = ++depositId;
+        lockedToken[_id] = Items({
+            tokenAddress: _tokenAddress, 
+            withdrawalAddress: _withdrawalAddress,
+            tokenAmount: amountIn, 
+            unlockTime: _unlockTime, 
+            withdrawn: false
+        });
+
+        allDepositIds.push(_id);
+        depositsByWithdrawalAddress[_withdrawalAddress].push(_id);
+    }
+
+function _mintNFTforLock(
+        uint256 _id, 
+        address _withdrawalAddress
+    ) 
+    private{
+        require(NFT != address(0), 'NFT: Unintalized');
+        nftMinted[_id] = true;
+        IERC721Extended(NFT).mintLiquidityLockNFT(_withdrawalAddress, _id);
+    }
+
+function mintLiquidityLockNFT(address _to, uint256 _tokenId) external;
+
+function ownerOf(uint256 tokenId) external view returns (address owner);

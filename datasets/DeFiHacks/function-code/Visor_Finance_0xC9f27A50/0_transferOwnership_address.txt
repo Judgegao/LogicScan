@@ -1,0 +1,10 @@
+address public owner;
+
+function transferOwnership(address newOwner) external onlyOwner {
+      owner = newOwner;
+    }
+
+modifier onlyOwner {
+        require(msg.sender == owner, "only owner");
+        _;
+    }

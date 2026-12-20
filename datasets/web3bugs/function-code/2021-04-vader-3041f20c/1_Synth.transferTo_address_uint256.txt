@@ -1,0 +1,14 @@
+mapping(address => uint) private _balances;
+
+function transferTo(address recipient, uint amount) public virtual override returns (bool) {
+        _transfer(tx.origin, recipient, amount);
+        return true;
+    }
+
+function _transfer(address sender, address recipient, uint amount) internal virtual {
+        require(sender != address(0), "sender");
+        require(recipient != address(this), "recipient");
+        _balances[sender] -= amount;
+        _balances[recipient] += amount;
+        emit Transfer(sender, recipient, amount);
+    }

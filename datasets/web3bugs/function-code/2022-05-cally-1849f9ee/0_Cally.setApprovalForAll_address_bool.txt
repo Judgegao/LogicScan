@@ -1,0 +1,7 @@
+mapping(address => mapping(address => bool)) public isApprovedForAll;
+
+function setApprovalForAll(address operator, bool approved) public virtual {
+        isApprovedForAll[msg.sender][operator] = approved;
+
+        emit ApprovalForAll(msg.sender, operator, approved);
+    }

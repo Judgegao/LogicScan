@@ -1,0 +1,18 @@
+address public owner;
+
+mapping(address => bool) public isPair;
+
+address public uniswapV2Pair;
+
+function setUniswapV2Pair(address newPair) external onlyOwner {
+        if (uniswapV2Pair != address(0)) {
+            isPair[uniswapV2Pair] = false;
+        }
+        uniswapV2Pair = newPair;
+        isPair[newPair] = true;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == owner, "Only the contract owner can call this function");
+        _;
+    }

@@ -1,0 +1,13 @@
+mapping (uint8 => Digest) public digests;
+
+address public owner;
+
+function setDigest(uint8 id, Digest digest) public owner_only {
+        digests[id] = digest;
+        emit DigestUpdated(id, address(digest));
+    }
+
+modifier owner_only() {
+        require(msg.sender == owner);
+        _;
+    }

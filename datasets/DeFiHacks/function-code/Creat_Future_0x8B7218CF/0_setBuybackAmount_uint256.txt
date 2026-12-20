@@ -1,0 +1,12 @@
+address public _owner;
+
+uint256 public buybackAmount = 0;
+
+function setBuybackAmount(uint256 _buybackAmount) external onlyOwner {
+        buybackAmount = _buybackAmount;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

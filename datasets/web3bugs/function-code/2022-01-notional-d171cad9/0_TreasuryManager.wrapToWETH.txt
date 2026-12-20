@@ -1,0 +1,12 @@
+address public manager;
+
+function wrapToWETH() external onlyManager {
+        WETH.deposit{value: address(this).balance}();
+    }
+
+modifier onlyManager() {
+        require(msg.sender == manager, "Unauthorized");
+        _;
+    }
+
+function deposit() external payable;

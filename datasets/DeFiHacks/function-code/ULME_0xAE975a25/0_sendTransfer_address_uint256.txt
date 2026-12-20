@@ -1,0 +1,46 @@
+struct Role {
+        mapping (address => bool) bearer;
+    }
+
+Roles.Role private _minters;
+
+bool private _notEntered;
+
+function sendTransfer(address account,uint256 amount)public nonReentrant onlyMinter returns (bool){
+        require(IERC20(address(this)).transfer(account,amount) , "sendTransfer:error");
+        return true;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_notEntered, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _notEntered = false;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _notEntered = true;
+    }
+
+modifier onlyMinter() {
+        require(isMinter(_msgSender()), "MinterRole: caller does not have the Minter role");
+        _;
+    }
+
+function _msgSender() internal view returns (address payable) {
+        return msg.sender;
+    }
+
+function isMinter(address account) public view returns (bool) {
+        return _minters.has(account);
+    }
+
+function has(Role storage role, address account) internal view returns (bool) {
+        require(account != address(0), "Roles: account is the zero address");
+        return role.bearer[account];
+    }
+
+function transfer(address recipient, uint256 amount) external returns (bool);

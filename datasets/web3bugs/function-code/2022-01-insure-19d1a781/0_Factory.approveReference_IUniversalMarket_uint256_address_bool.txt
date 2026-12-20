@@ -1,0 +1,36 @@
+struct Template {
+        bool isOpen; //true if the market allows anyone to create a market
+        bool approval; //true if the template exists
+        bool allowDuplicate; //true if the market with same ID is allowed
+    }
+
+mapping(address => Template) public templates;
+
+mapping(address => mapping(uint256 => mapping(address => bool)))
+        public reflist;
+
+IOwnership public ownership;
+
+function approveReference(
+        IUniversalMarket _template,
+        uint256 _slot,
+        address _target,
+        bool _approval
+    ) external override onlyOwner {
+        require(
+            templates[address(_template)].approval == true,
+            "ERROR: UNAUTHORIZED_TEMPLATE"
+        );
+        reflist[address(_template)][_slot][_target] = _approval;
+        emit ReferenceApproval(_template, _slot, _target, _approval);
+    }
+
+modifier onlyOwner() {
+        require(
+            ownership.owner() == msg.sender,
+            "Restricted: caller is not allowed to operate"
+        );
+        _;
+    }
+
+function owner() external view returns (address);

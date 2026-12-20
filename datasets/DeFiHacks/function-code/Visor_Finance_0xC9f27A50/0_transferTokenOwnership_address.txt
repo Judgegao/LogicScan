@@ -1,0 +1,14 @@
+address public owner;
+
+vVISR public vvisr;
+
+function transferTokenOwnership(address newOwner) external onlyOwner {
+      vvisr.transferOwnership(newOwner); 
+    }
+
+modifier onlyOwner {
+        require(msg.sender == owner, "only owner");
+        _;
+    }
+
+function transferOwnership(address newOwner) external onlyOwner;

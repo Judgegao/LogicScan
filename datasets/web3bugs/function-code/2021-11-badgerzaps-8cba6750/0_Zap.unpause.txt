@@ -1,0 +1,26 @@
+bool private _paused;
+
+address public governance;
+
+function unpause() external onlyGovernance {
+        _unpause();
+    }
+
+modifier onlyGovernance() {
+        require(governance == msg.sender, "NOT_OWNER");
+        _;
+    }
+
+function _unpause() internal virtual whenPaused {
+        _paused = false;
+        emit Unpaused(_msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+modifier whenPaused() {
+        require(_paused, "Pausable: not paused");
+        _;
+    }

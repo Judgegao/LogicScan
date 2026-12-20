@@ -1,0 +1,10 @@
+address public devAddr;
+
+function dev(address _devAddr) public onlyDev {
+        devAddr = _devAddr;
+    }
+
+modifier onlyDev() {
+        require(msg.sender == devAddr);
+        _;
+    }

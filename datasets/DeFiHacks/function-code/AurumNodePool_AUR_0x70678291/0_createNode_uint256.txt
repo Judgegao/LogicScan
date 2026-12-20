@@ -1,0 +1,57 @@
+struct NodeEntity {
+        uint256 nodeId;
+        uint256 creationTime;
+        uint256 lastClaimTime; 
+    }
+
+mapping(address => uint256) nodeOwners;
+
+mapping(address => NodeEntity[]) private _nodesOfUser;
+
+uint256 public nodePrice;
+
+uint256 public maxNodes = 30;
+
+uint256 public totalNodesCreated = 0;
+
+address public teamWallet = 0xf0439f9895c0EacF46009Feeb3a26EAA61907890;
+
+uint256 public teamFee = 100;
+
+uint256 public feeDenomiator = 1000;
+
+IERC20 public AURUM = IERC20(0x73A1163EA930A0a67dFEFB9C3713Ef0923755B78);
+
+function createNode(uint256 count) external {
+        require(count > 0, "Count should be not 0");
+        address account = msg.sender;
+        require(nodeOwners[account] + count <= maxNodes, "Count Limited");
+
+        uint256 price = nodePrice * count;
+        uint256 operationsPrice = price*teamFee/feeDenomiator;
+
+        AURUM.transferFrom(account, address(this), price);
+        AURUM.transfer(teamWallet, operationsPrice);  
+
+        for (uint256 i = 0; i < count; i ++) {
+            _nodesOfUser[account].push(
+                NodeEntity({
+                    nodeId: (totalNodesCreated + 1),
+                    creationTime: block.timestamp + i,
+                    lastClaimTime: block.timestamp + i
+                })
+            );
+            nodeOwners[account]++;
+            totalNodesCreated++;
+        }
+    }
+
+function transferFrom(
+        address sender,
+        address recipient,
+        uint256 amount
+    ) external returns (bool);
+
+function transfer(address recipient, uint256 amount)
+        external
+        returns (bool);

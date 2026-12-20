@@ -1,0 +1,546 @@
+bytes32 private constant DOMAIN_SEPARATOR_SIGNATURE_HASH = keccak256("EIP712Domain(uint256 chainId,address verifyingContract)");
+
+string private constant EIP191_PREFIX_FOR_EIP712_STRUCTURED_DATA = "\x19\x01";
+
+struct TokenLoanParams {
+    uint128 valuation; // How much will you get? OK to owe until expiration.
+    uint64 duration; // Length of loan in seconds
+    uint16 annualInterestBPS; // Variable cost of taking out the loan
+    uint16 ltvBPS; // Required to avoid liquidation
+    INFTOracle oracle; // oracle used
+}
+
+struct SignatureParams {
+    uint256 deadline;
+    uint8 v;
+    bytes32 r;
+    bytes32 s;
+}
+
+IERC721 public collateral;
+
+IERC20 public asset;
+
+uint256 public feesEarnedShare;
+
+mapping(uint256 => TokenLoanParams) public tokenLoanParams;
+
+uint8 private constant LOAN_INITIAL = 0;
+
+uint8 private constant LOAN_REQUESTED = 1;
+
+uint8 private constant LOAN_OUTSTANDING = 2;
+
+struct TokenLoan {
+        address borrower;
+        address lender;
+        uint64 startTime;
+        uint8 status;
+    }
+
+mapping(uint256 => TokenLoan) public tokenLoan;
+
+uint256 private constant PROTOCOL_FEE_BPS = 1000;
+
+uint256 private constant OPEN_FEE_BPS = 100;
+
+uint256 private constant BPS = 10_000;
+
+uint256 private constant YEAR_BPS = 3600 * 24 * 365 * 10_000;
+
+uint8 private constant COMPOUND_INTEREST_TERMS = 6;
+
+mapping(address => uint256) public nonces;
+
+bytes32 private constant LEND_SIGNATURE_HASH = 0x4bfd5d24664945f4bb81f6061bd624907d74ba338190bdd6aa37f65838a8a533;
+
+bytes32 private constant BORROW_SIGNATURE_HASH = 0xfc58c7a8ea6a96e25d218e36759058a704bbf0bebb53a109a44ca82f025cb769;
+
+uint8 internal constant ACTION_REPAY = 2;
+
+uint8 internal constant ACTION_REMOVE_COLLATERAL = 4;
+
+uint8 internal constant ACTION_REQUEST_LOAN = 12;
+
+uint8 internal constant ACTION_LEND = 13;
+
+uint8 internal constant ACTION_BENTO_DEPOSIT = 20;
+
+uint8 internal constant ACTION_BENTO_WITHDRAW = 21;
+
+uint8 internal constant ACTION_BENTO_TRANSFER = 22;
+
+uint8 internal constant ACTION_BENTO_TRANSFER_MULTIPLE = 23;
+
+uint8 internal constant ACTION_BENTO_SETAPPROVAL = 24;
+
+uint8 internal constant ACTION_CALL = 30;
+
+uint8 internal constant ACTION_REQUEST_AND_BORROW = 40;
+
+uint8 internal constant ACTION_TAKE_COLLATERAL_AND_LEND = 41;
+
+int256 internal constant USE_VALUE1 = -1;
+
+function cook(
+        uint8[] calldata actions,
+        uint256[] calldata values,
+        bytes[] calldata datas
+    ) external payable returns (uint256 value1, uint256 value2) {
+        for (uint256 i = 0; i < actions.length; i++) {
+            uint8 action = actions[i];
+            if (action == ACTION_REPAY) {
+                (uint256 tokenId, bool skim) = abi.decode(datas[i], (uint256, bool));
+                repay(tokenId, skim);
+            } else if (action == ACTION_REMOVE_COLLATERAL) {
+                (uint256 tokenId, address to) = abi.decode(datas[i], (uint256, address));
+                removeCollateral(tokenId, to);
+            } else if (action == ACTION_REQUEST_LOAN) {
+                (uint256 tokenId, TokenLoanParams memory params, address to, bool skim) = abi.decode(
+                    datas[i],
+                    (uint256, TokenLoanParams, address, bool)
+                );
+                requestLoan(tokenId, params, to, skim);
+            } else if (action == ACTION_LEND) {
+                (uint256 tokenId, TokenLoanParams memory params, bool skim) = abi.decode(datas[i], (uint256, TokenLoanParams, bool));
+                lend(tokenId, params, skim);
+            } else if (action == ACTION_BENTO_SETAPPROVAL) {
+                (address user, address _masterContract, bool approved, uint8 v, bytes32 r, bytes32 s) = abi.decode(
+                    datas[i],
+                    (address, address, bool, uint8, bytes32, bytes32)
+                );
+                bentoBox.setMasterContractApproval(user, _masterContract, approved, v, r, s);
+            } else if (action == ACTION_BENTO_DEPOSIT) {
+                (value1, value2) = _bentoDeposit(datas[i], values[i], value1, value2);
+            } else if (action == ACTION_BENTO_WITHDRAW) {
+                (value1, value2) = _bentoWithdraw(datas[i], value1, value2);
+            } else if (action == ACTION_BENTO_TRANSFER) {
+                (IERC20 token, address to, int256 share) = abi.decode(datas[i], (IERC20, address, int256));
+                bentoBox.transfer(token, msg.sender, to, _num(share, value1, value2));
+            } else if (action == ACTION_BENTO_TRANSFER_MULTIPLE) {
+                (IERC20 token, address[] memory tos, uint256[] memory shares) = abi.decode(datas[i], (IERC20, address[], uint256[]));
+                bentoBox.transferMultiple(token, msg.sender, tos, shares);
+            } else if (action == ACTION_CALL) {
+                (bytes memory returnData, uint8 returnValues) = _call(values[i], datas[i], value1, value2);
+
+                if (returnValues == 1) {
+                    (value1) = abi.decode(returnData, (uint256));
+                } else if (returnValues == 2) {
+                    (value1, value2) = abi.decode(returnData, (uint256, uint256));
+                }
+            } else if (action == ACTION_REQUEST_AND_BORROW) {
+                (
+                    uint256 tokenId,
+                    address lender,
+                    address recipient,
+                    TokenLoanParams memory params,
+                    bool skimCollateral,
+                    bool anyTokenId,
+                    SignatureParams memory signature
+                ) = abi.decode(datas[i], (uint256, address, address, TokenLoanParams, bool, bool, SignatureParams));
+                requestAndBorrow(tokenId, lender, recipient, params, skimCollateral, anyTokenId, signature);
+            } else if (action == ACTION_TAKE_COLLATERAL_AND_LEND) {
+                (uint256 tokenId, address borrower, TokenLoanParams memory params, bool skimFunds, SignatureParams memory signature) = abi
+                    .decode(datas[i], (uint256, address, TokenLoanParams, bool, SignatureParams));
+                takeCollateralAndLend(tokenId, borrower, params, skimFunds, signature);
+            }
+        }
+    }
+
+function repay(uint256 tokenId, bool skim) public returns (uint256 amount) {
+        TokenLoan memory loan = tokenLoan[tokenId];
+        require(loan.status == LOAN_OUTSTANDING, "NFTPair: no loan");
+        TokenLoanParams memory loanParams = tokenLoanParams[tokenId];
+        require(
+            // Addition is safe: both summands are smaller than 256 bits
+            uint256(loan.startTime) + loanParams.duration > block.timestamp,
+            "NFTPair: loan expired"
+        );
+
+        uint128 principal = loanParams.valuation;
+
+        // No underflow: loan.startTime is only ever set to a block timestamp
+        // Cast is safe: if this overflows, then all loans have expired anyway
+        uint256 interest = calculateInterest(principal, uint64(block.timestamp - loan.startTime), loanParams.annualInterestBPS).to128();
+        uint256 fee = (interest * PROTOCOL_FEE_BPS) / BPS;
+        amount = principal + interest;
+
+        uint256 totalShare = bentoBox.toShare(asset, amount, false);
+        uint256 feeShare = bentoBox.toShare(asset, fee, false);
+
+        address from;
+        if (skim) {
+            require(bentoBox.balanceOf(asset, address(this)) >= (totalShare + feesEarnedShare), "NFTPair: skim too much");
+            from = address(this);
+            // No overflow: result fits in BentoBox
+        } else {
+            bentoBox.transfer(asset, msg.sender, address(this), feeShare);
+            from = msg.sender;
+        }
+        // No underflow: PROTOCOL_FEE_BPS < BPS by construction.
+        feesEarnedShare += feeShare;
+        delete tokenLoan[tokenId];
+
+        bentoBox.transfer(asset, from, loan.lender, totalShare - feeShare);
+        collateral.transferFrom(address(this), loan.borrower, tokenId);
+
+        emit LogRepay(from, tokenId);
+    }
+
+function calculateInterest(
+        uint256 principal,
+        uint64 t,
+        uint16 aprBPS
+    ) public pure returns (uint256 interest) {
+        // (NOTE: n is hardcoded as COMPOUND_INTEREST_TERMS)
+        //
+        // We calculate
+        //
+        //  ----- n                                       ----- n
+        //   \           principal * (t * aprBPS)^k        \
+        //    )          --------------------------   =:    )          term_k
+        //   /                k! * YEAR_BPS^k              /
+        //  ----- k = 1                                   ----- k = 1
+        //
+        // which approaches, but never exceeds the "theoretical" result,
+        //
+        //          M := principal * [ exp (t * aprBPS / YEAR_BPS) - 1
+        //
+        // as n goes to infinity. We use the fact that
+        //
+        //               principal * (t * aprBPS)^(k-1) * (t * aprBPS)
+        //      term_k = ---------------------------------------------
+        //                  (k-1)! * k * YEAR_BPS^(k-1) * YEAR_BPS
+        //
+        //                             t * aprBPS
+        //             = term_{k-1} * ------------                          (*)
+        //                            k * YEAR_BPS
+        //
+        // to calculate the terms one by one. The principal affords us the
+        // precision to carry out the division without resorting to fixed-point
+        // math. Any rounding error is downward, which we consider acceptable.
+        //
+        // Since all numbers involved are positive, each term is certainly
+        // bounded above by M. From (*) we see that any intermediate results
+        // are at most
+        //
+        //                      denom_k := k * YEAR_BPS.
+        //
+        // times M. Since YEAR_BPS fits in 38 bits, denom_k fits in 46 bits,
+        // which proves that all calculations will certainly not overflow if M
+        // fits in 128 bits.
+        //
+        // If M does not fit, then the intermediate results for some term may
+        // eventually overflow, but this cannot happen at the first term, and
+        // neither can the total overflow because it uses checked math.
+        //
+        // This constitutes a guarantee of specified behavior when M >= 2^128.
+        uint256 x = uint256(t) * aprBPS;
+        uint256 term_k = (principal * x) / YEAR_BPS;
+        uint256 denom_k = YEAR_BPS;
+
+        interest = term_k;
+        for (uint256 k = 2; k <= COMPOUND_INTEREST_TERMS; k++) {
+            denom_k += YEAR_BPS;
+            term_k = (term_k * x) / denom_k;
+            interest = interest.add(term_k); // <- Only overflow check we need
+        }
+
+        if (interest >= 2**128) {
+            revert();
+        }
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256 c) {
+        require((c = a + b) >= b, "BoringMath: Add Overflow");
+    }
+
+function to128(uint256 a) internal pure returns (uint128 c) {
+        require(a <= uint128(-1), "BoringMath: uint128 Overflow");
+        c = uint128(a);
+    }
+
+function toShare(IERC20 token, uint256 amount, bool roundUp) external view returns (uint256 share);
+
+function balanceOf(IERC20, address) external view returns (uint256);
+
+function transfer(IERC20 token, address from, address to, uint256 share) external;
+
+function transferFrom(address from, address to, uint256 tokenId) external;
+
+function removeCollateral(uint256 tokenId, address to) public {
+        TokenLoan memory loan = tokenLoan[tokenId];
+        if (loan.status == LOAN_REQUESTED) {
+            // We are withdrawing collateral that is not in use:
+            require(msg.sender == loan.borrower, "NFTPair: not the borrower");
+        } else if (loan.status == LOAN_OUTSTANDING) {
+            // We are seizing collateral towards the lender. The loan has to be
+            // expired and not paid off, or underwater and not paid off:
+            require(to == loan.lender, "NFTPair: not the lender");
+
+            if (uint256(loan.startTime) + tokenLoanParams[tokenId].duration > block.timestamp) {
+                TokenLoanParams memory loanParams = tokenLoanParams[tokenId];
+                // No underflow: loan.startTime is only ever set to a block timestamp
+                // Cast is safe: if this overflows, then all loans have expired anyway
+                uint256 interest = calculateInterest(
+                    loanParams.valuation,
+                    uint64(block.timestamp - loan.startTime),
+                    loanParams.annualInterestBPS
+                ).to128();
+                uint256 amount = loanParams.valuation + interest;
+                (, uint256 rate) = loanParams.oracle.get(address(this), tokenId);
+                require(rate.mul(loanParams.ltvBPS) / BPS < amount, "NFT is still valued");
+            }
+        }
+        // If there somehow is collateral but no accompanying loan, then anyone
+        // can claim it by first requesting a loan with `skim` set to true, and
+        // then withdrawing. So we might as well allow it here..
+        delete tokenLoan[tokenId];
+        collateral.transferFrom(address(this), to, tokenId);
+        emit LogRemoveCollateral(tokenId, to);
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256 c) {
+        require(b == 0 || (c = a * b) / b == a, "BoringMath: Mul Overflow");
+    }
+
+function get(address pair, uint256 tokenId) external returns (bool success, uint256 rate);
+
+function requestLoan(
+        uint256 tokenId,
+        TokenLoanParams memory params,
+        address to,
+        bool skim
+    ) public {
+        _requestLoan(msg.sender, tokenId, params, to, skim);
+    }
+
+function _requestLoan(
+        address collateralProvider,
+        uint256 tokenId,
+        TokenLoanParams memory params,
+        address to,
+        bool skim
+    ) private {
+        // Edge case: valuation can be zero. That effectively gifts the NFT and
+        // is therefore a bad idea, but does not break the contract.
+        require(tokenLoan[tokenId].status == LOAN_INITIAL, "NFTPair: loan exists");
+        if (skim) {
+            require(collateral.ownerOf(tokenId) == address(this), "NFTPair: skim failed");
+        } else {
+            collateral.transferFrom(collateralProvider, address(this), tokenId);
+        }
+        TokenLoan memory loan;
+        loan.borrower = to;
+        loan.status = LOAN_REQUESTED;
+        tokenLoan[tokenId] = loan;
+        tokenLoanParams[tokenId] = params;
+
+        emit LogRequestLoan(to, tokenId, params.valuation, params.duration, params.annualInterestBPS, params.ltvBPS);
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function lend(
+        uint256 tokenId,
+        TokenLoanParams memory accepted,
+        bool skim
+    ) public {
+        _lend(msg.sender, tokenId, accepted, skim);
+    }
+
+function _lend(
+        address lender,
+        uint256 tokenId,
+        TokenLoanParams memory accepted,
+        bool skim
+    ) internal {
+        TokenLoan memory loan = tokenLoan[tokenId];
+        require(loan.status == LOAN_REQUESTED, "NFTPair: not available");
+        TokenLoanParams memory params = tokenLoanParams[tokenId];
+
+        // Valuation has to be an exact match, everything else must be at least
+        // as good for the lender as `accepted`.
+        require(
+            params.valuation == accepted.valuation &&
+                params.duration <= accepted.duration &&
+                params.annualInterestBPS >= accepted.annualInterestBPS &&
+                params.ltvBPS >= accepted.ltvBPS,
+            "NFTPair: bad params"
+        );
+
+        if (params.oracle != INFTOracle(0)) {
+            (, uint256 rate) = params.oracle.get(address(this), tokenId);
+            require(rate.mul(uint256(params.ltvBPS)) / BPS >= params.valuation, "Oracle: price too low.");
+        }
+
+        uint256 totalShare = bentoBox.toShare(asset, params.valuation, false);
+        // No overflow: at most 128 + 16 bits (fits in BentoBox)
+        uint256 openFeeShare = (totalShare * OPEN_FEE_BPS) / BPS;
+        uint256 protocolFeeShare = (openFeeShare * PROTOCOL_FEE_BPS) / BPS;
+
+        if (skim) {
+            require(
+                bentoBox.balanceOf(asset, address(this)) >= (totalShare - openFeeShare + protocolFeeShare + feesEarnedShare),
+                "NFTPair: skim too much"
+            );
+        } else {
+            bentoBox.transfer(asset, lender, address(this), totalShare - openFeeShare + protocolFeeShare);
+        }
+        // No underflow: follows from OPEN_FEE_BPS <= BPS
+        uint256 borrowerShare = totalShare - openFeeShare;
+        bentoBox.transfer(asset, address(this), loan.borrower, borrowerShare);
+        // No overflow: addends (and result) must fit in BentoBox
+        feesEarnedShare += protocolFeeShare;
+
+        loan.lender = lender;
+        loan.status = LOAN_OUTSTANDING;
+        loan.startTime = uint64(block.timestamp); // Do not use in 12e10 years..
+        tokenLoan[tokenId] = loan;
+
+        emit LogLend(lender, tokenId);
+    }
+
+function _bentoDeposit(
+        bytes memory data,
+        uint256 value,
+        uint256 value1,
+        uint256 value2
+    ) internal returns (uint256, uint256) {
+        (IERC20 token, address to, int256 amount, int256 share) = abi.decode(data, (IERC20, address, int256, int256));
+        amount = int256(_num(amount, value1, value2)); // Done this way to avoid stack too deep errors
+        share = int256(_num(share, value1, value2));
+        return bentoBox.deposit{value: value}(token, msg.sender, to, uint256(amount), uint256(share));
+    }
+
+function _num(
+        int256 inNum,
+        uint256 value1,
+        uint256 value2
+    ) internal pure returns (uint256 outNum) {
+        outNum = inNum >= 0 ? uint256(inNum) : (inNum == USE_VALUE1 ? value1 : value2);
+    }
+
+function deposit(IERC20 token_, address from, address to, uint256 amount, uint256 share) external payable returns (uint256 amountOut, uint256 shareOut);
+
+function _bentoWithdraw(
+        bytes memory data,
+        uint256 value1,
+        uint256 value2
+    ) internal returns (uint256, uint256) {
+        (IERC20 token, address to, int256 amount, int256 share) = abi.decode(data, (IERC20, address, int256, int256));
+        return bentoBox.withdraw(token, msg.sender, to, _num(amount, value1, value2), _num(share, value1, value2));
+    }
+
+function withdraw(IERC20 token_, address from, address to, uint256 amount, uint256 share) external returns (uint256 amountOut, uint256 shareOut);
+
+function _call(
+        uint256 value,
+        bytes memory data,
+        uint256 value1,
+        uint256 value2
+    ) internal returns (bytes memory, uint8) {
+        (address callee, bytes memory callData, bool useValue1, bool useValue2, uint8 returnValues) = abi.decode(
+            data,
+            (address, bytes, bool, bool, uint8)
+        );
+
+        if (useValue1 && !useValue2) {
+            callData = abi.encodePacked(callData, value1);
+        } else if (!useValue1 && useValue2) {
+            callData = abi.encodePacked(callData, value2);
+        } else if (useValue1 && useValue2) {
+            callData = abi.encodePacked(callData, value1, value2);
+        }
+
+        require(callee != address(bentoBox) && callee != address(collateral) && callee != address(this), "NFTPair: can't call");
+
+        (bool success, bytes memory returnData) = callee.call{value: value}(callData);
+        require(success, "NFTPair: call failed");
+        return (returnData, returnValues);
+    }
+
+function requestAndBorrow(
+        uint256 tokenId,
+        address lender,
+        address recipient,
+        TokenLoanParams memory params,
+        bool skimCollateral,
+        bool anyTokenId,
+        SignatureParams memory signature
+    ) public {
+        if (signature.v == 0 && signature.r == bytes32(0) && signature.s == bytes32(0)) {
+            require(ILendingClub(lender).willLend(tokenId, params), "NFTPair: LendingClub does not like you");
+        } else {
+            require(block.timestamp <= signature.deadline, "NFTPair: signature expired");
+            uint256 nonce = nonces[lender]++;
+            bytes32 dataHash = keccak256(
+                abi.encode(
+                    LEND_SIGNATURE_HASH,
+                    address(this),
+                    anyTokenId ? 0 : tokenId,
+                    anyTokenId,
+                    params.valuation,
+                    params.duration,
+                    params.annualInterestBPS,
+                    params.ltvBPS,
+                    params.oracle,
+                    nonce,
+                    signature.deadline
+                )
+            );
+            require(ecrecover(_getDigest(dataHash), signature.v, signature.r, signature.s) == lender, "NFTPair: signature invalid");
+        }
+        _requestLoan(msg.sender, tokenId, params, recipient, skimCollateral);
+        _lend(lender, tokenId, params, false);
+    }
+
+function _getDigest(bytes32 dataHash) internal view returns (bytes32 digest) {
+        digest = keccak256(abi.encodePacked(EIP191_PREFIX_FOR_EIP712_STRUCTURED_DATA, _domainSeparator(), dataHash));
+    }
+
+function _domainSeparator() internal view returns (bytes32) {
+        uint256 chainId;
+        assembly {
+            chainId := chainid()
+        }
+        return chainId == DOMAIN_SEPARATOR_CHAIN_ID ? _DOMAIN_SEPARATOR : _calculateDomainSeparator(chainId);
+    }
+
+function _calculateDomainSeparator(uint256 chainId) private view returns (bytes32) {
+        return keccak256(abi.encode(DOMAIN_SEPARATOR_SIGNATURE_HASH, chainId, address(this)));
+    }
+
+function willLend(uint256 tokenId, TokenLoanParams memory params) external view returns (bool);
+
+function takeCollateralAndLend(
+        uint256 tokenId,
+        address borrower,
+        TokenLoanParams memory params,
+        bool skimFunds,
+        SignatureParams memory signature
+    ) public {
+        require(block.timestamp <= signature.deadline, "NFTPair: signature expired");
+        uint256 nonce = nonces[borrower]++;
+        bytes32 dataHash = keccak256(
+            abi.encode(
+                BORROW_SIGNATURE_HASH,
+                address(this),
+                tokenId,
+                params.valuation,
+                params.duration,
+                params.annualInterestBPS,
+                params.ltvBPS,
+                params.oracle,
+                nonce,
+                signature.deadline
+            )
+        );
+        require(ecrecover(_getDigest(dataHash), signature.v, signature.r, signature.s) == borrower, "NFTPair: signature invalid");
+        _requestLoan(borrower, tokenId, params, borrower, false);
+        _lend(msg.sender, tokenId, params, skimFunds);
+    }
+
+function setMasterContractApproval(address user, address masterContract, bool approved, uint8 v, bytes32 r, bytes32 s) external;
+
+function transferMultiple(IERC20 token, address from, address[] calldata tos, uint256[] calldata shares) external;

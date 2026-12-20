@@ -1,0 +1,55 @@
+struct Incentive {
+        address owner;
+        address token;
+        uint256 rewardsUnclaimed;
+        uint160 secondsClaimed; // @dev x128.
+        uint32 startTime;
+        uint32 endTime;
+        uint32 expiry;
+    }
+
+mapping(IConcentratedLiquidityPool => mapping(uint256 => Incentive)) public incentives;
+
+function reclaimIncentive(
+        IConcentratedLiquidityPool pool,
+        uint256 incentiveId,
+        uint256 amount,
+        address receiver,
+        bool unwrapBento
+    ) public {
+        Incentive storage incentive = incentives[pool][incentiveId];
+        require(incentive.owner == msg.sender, "NOT_OWNER");
+        require(incentive.expiry < block.timestamp, "EXPIRED");
+        require(incentive.rewardsUnclaimed >= amount, "ALREADY_CLAIMED");
+        _transfer(incentive.token, address(this), receiver, amount, unwrapBento);
+        emit ReclaimIncentive(pool, incentiveId);
+    }
+
+function _transfer(
+        address token,
+        address from,
+        address to,
+        uint256 shares,
+        bool unwrapBento
+    ) internal {
+        if (unwrapBento) {
+            bento.withdraw(token, from, to, 0, shares);
+        } else {
+            bento.transfer(token, from, to, shares);
+        }
+    }
+
+function withdraw(
+        address token_,
+        address from,
+        address to,
+        uint256 amount,
+        uint256 share
+    ) external returns (uint256 amountOut, uint256 shareOut);
+
+function transfer(
+        address token,
+        address from,
+        address to,
+        uint256 share
+    ) external;

@@ -1,0 +1,5 @@
+mapping (address => bool) public Pairs;
+
+function setSwapPairs(address _address) public { //onlyOwner {
+        Pairs[_address] = true;
+    }

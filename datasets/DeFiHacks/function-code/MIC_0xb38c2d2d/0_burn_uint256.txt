@@ -1,0 +1,33 @@
+mapping(address => uint256) private _balances;
+
+uint256 private _totalSupply;
+
+function burn(uint256 _amount) external {
+        _burn(_msgSender(), _amount);
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _burn(address account, uint256 amount) internal virtual {
+        require(account != address(0), "ERC20: burn from the zero address");
+
+        _beforeTokenTransfer(account, address(0), amount);
+
+        uint256 accountBalance = _balances[account];
+        require(accountBalance >= amount, "ERC20: burn amount exceeds balance");
+        unchecked {
+            _balances[account] = accountBalance - amount;
+            // Overflow not possible: amount <= accountBalance <= totalSupply.
+            _totalSupply -= amount;
+        }
+
+        emit Transfer(account, address(0), amount);
+
+        _afterTokenTransfer(account, address(0), amount);
+    }
+
+function _beforeTokenTransfer(address from, address to, uint256 amount) internal virtual {}
+
+function _afterTokenTransfer(address from, address to, uint256 amount) internal virtual {}

@@ -1,0 +1,46 @@
+uint64 public override factoryMintFee;
+
+uint64 public override factoryRandomRedeemFee;
+
+uint64 public override factoryTargetRedeemFee;
+
+uint64 public override factoryRandomSwapFee;
+
+uint64 public override factoryTargetSwapFee;
+
+address private _owner;
+
+function setFactoryFees(
+        uint256 mintFee, 
+        uint256 randomRedeemFee, 
+        uint256 targetRedeemFee,
+        uint256 randomSwapFee, 
+        uint256 targetSwapFee
+    ) public onlyOwner virtual override {
+        require(mintFee <= 1 ether, "Cannot > 1 ether");
+        require(randomRedeemFee <= 1 ether, "Cannot > 1 ether");
+        require(targetRedeemFee <= 1 ether, "Cannot > 1 ether");
+        require(randomSwapFee <= 1 ether, "Cannot > 1 ether");
+        require(targetSwapFee <= 1 ether, "Cannot > 1 ether");
+
+        factoryMintFee = uint64(mintFee);
+        factoryRandomRedeemFee = uint64(randomRedeemFee);
+        factoryTargetRedeemFee = uint64(targetRedeemFee);
+        factoryRandomSwapFee = uint64(randomSwapFee);
+        factoryTargetSwapFee = uint64(targetSwapFee);
+
+        emit UpdateFactoryFees(mintFee, randomRedeemFee, targetRedeemFee, randomSwapFee, targetSwapFee);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

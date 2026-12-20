@@ -1,0 +1,17 @@
+address public owner;
+
+address public newOwner;
+
+function transferOwnership(address _newOwner) public ownerOnly {
+        require(_newOwner != owner, "ERR_SAME_OWNER");
+        newOwner = _newOwner;
+    }
+
+modifier ownerOnly {
+        _ownerOnly();
+        _;
+    }
+
+function _ownerOnly() internal view {
+        require(msg.sender == owner, "ERR_ACCESS_DENIED");
+    }

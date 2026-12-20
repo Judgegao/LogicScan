@@ -1,0 +1,110 @@
+IRCOrderbook public orderbook;
+
+IERC20 public override erc20;
+
+uint256 public override totalDeposits;
+
+uint256 public override totalMarketPots;
+
+uint256 public marketBalance;
+
+mapping(address => bool) public override isForeclosed;
+
+struct User {
+        uint128 deposit;
+        uint128 rentalRate;
+        uint128 bidRate;
+        uint64 lastRentCalc;
+        uint64 lastRentalTime;
+    }
+
+mapping(address => User) public user;
+
+uint256 public override minRentalDayDivisor;
+
+uint256 public override maxContractBalance;
+
+mapping(address => bool) public isAllowed;
+
+bool public whitelistEnabled;
+
+bool public override globalPause;
+
+function deposit(uint256 _amount, address _user)
+        public
+        override
+        balancedBooks
+        returns (bool)
+    {
+        require(!globalPause, "Deposits are disabled");
+        require(
+            erc20.allowance(msgSender(), address(this)) >= _amount,
+            "User not approved to send this amount"
+        );
+        require(
+            (erc20.balanceOf(address(this)) + _amount) <= maxContractBalance,
+            "Limit hit"
+        );
+        require(_amount > 0, "Must deposit something");
+        if (whitelistEnabled) {
+            require(isAllowed[msgSender()], "Not in whitelist");
+        }
+        erc20.transferFrom(msgSender(), address(this), _amount);
+
+        // do some cleaning up, it might help cancel their foreclosure
+        orderbook.removeOldBids(_user);
+
+        user[_user].deposit += SafeCast.toUint128(_amount);
+        totalDeposits += _amount;
+        emit LogAdjustDeposit(_user, _amount, true);
+
+        // this deposit could cancel the users foreclosure
+        if (
+            (user[_user].deposit + _amount) >
+            (user[_user].bidRate / minRentalDayDivisor)
+        ) {
+            isForeclosed[_user] = false;
+            emit LogUserForeclosed(_user, false);
+        }
+        return true;
+    }
+
+modifier balancedBooks {
+        _;
+        // using >= not == in case anyone sends tokens direct to contract
+        require(
+            erc20.balanceOf(address(this)) >=
+                totalDeposits + marketBalance + totalMarketPots,
+            "Books are unbalanced!"
+        );
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function msgSender() internal view returns (address payable sender) {
+        if (msg.sender == address(this)) {
+            bytes memory array = msg.data;
+            uint256 index = msg.data.length;
+            assembly {
+                // Load the 32 bytes word from memory with the address on the lower 20 bytes, and mask those.
+                sender := and(
+                    mload(add(array, index)),
+                    0xffffffffffffffffffffffffffffffffffffffff
+                )
+            }
+        } else {
+            sender = payable(msg.sender);
+        }
+        return sender;
+    }
+
+function toUint128(uint256 value) internal pure returns (uint128) {
+        require(value < 2**128, "SafeCast: value doesn\'t fit in 128 bits");
+        return uint128(value);
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);
+
+function removeOldBids(address _user) external;

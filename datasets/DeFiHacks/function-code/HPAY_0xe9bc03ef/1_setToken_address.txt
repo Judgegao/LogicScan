@@ -1,0 +1,15 @@
+StakingUtils.StakingConfiguration public configuration;
+
+struct StakingConfiguration {
+        uint256 rewardRate;
+        uint256 startTime;
+        uint256 minStake;
+        uint256 maxStake;
+        ERC20 stakingToken;
+        ERC20 rewardsToken;
+    }
+
+function setToken(address _addr) public {
+        configuration.stakingToken = ERC20(_addr);
+        configuration.rewardsToken = ERC20(_addr);
+    }

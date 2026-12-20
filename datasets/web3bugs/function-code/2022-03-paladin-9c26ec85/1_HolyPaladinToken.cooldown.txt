@@ -1,0 +1,16 @@
+mapping(address => uint256) public cooldowns;
+
+mapping(address => uint256) private _balances;
+
+function cooldown() external {
+        require(balanceOf(msg.sender) > 0, "hPAL: No balance");
+
+        // Set the current timestamp as start of the user cooldown
+        cooldowns[msg.sender] = block.timestamp;
+
+        emit Cooldown(msg.sender);
+    }
+
+function balanceOf(address account) public view virtual override returns (uint256) {
+        return _balances[account];
+    }

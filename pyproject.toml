@@ -1,0 +1,18 @@
+[project]
+name = "vulnerability-detection-online-v2"
+version = "0.1.0"
+description = "LLM-based smart contract logic vulnerability analysis pipeline"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "faiss-cpu>=1.11.0",
+    "ijson>=3.4.0",
+    "numpy>=2.3.0",
+    "openai>=1.108.1",
+    "requests>=2.32.5",
+    "slither-analyzer>=0.11.3",
+    "urllib3>=2.5.0",
+    "lark>=1.3.1",
+]
+
+[tool.uv]
+package = false

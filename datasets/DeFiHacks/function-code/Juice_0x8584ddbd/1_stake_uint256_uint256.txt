@@ -1,0 +1,155 @@
+address public Juice;
+
+uint256 public JuiceStaked;
+
+uint256 public precisionFactor;
+
+uint256 public rewardPerSecond;
+
+uint256 public lastRewardUpdateTime;
+
+uint256 public stakingStartTime;
+
+uint256 public stakingEndTime;
+
+uint256 public rewardPerShare;
+
+struct StakingInfo {
+	  uint256 stakedAmount; 
+	  uint256 startTime;
+	  uint256 endTime;
+	  uint256 stakingWeek;
+	  uint256 rewardDebt;
+	  uint256 unstakeStatus;
+    }
+
+mapping(address => mapping(uint256 => StakingInfo)) public mapStakingInfo;
+
+mapping(address => uint256) public stakingCount;
+
+function stake(uint256 amount, uint256 stakeWeek) external {
+	    require(IERC20(Juice).balanceOf(address(msg.sender)) >= amount, "Balance not available for staking");
+		require(stakeWeek > 0, "stakeWeek must be greater than or equal to one");
+		require(stakingStartTime > 0, "Staking is not started yet");
+		require(stakingEndTime > block.timestamp, "Staking is closed");
+		
+		_updatePool();
+		
+		uint256 stakeCount = stakingCount[address(msg.sender)];
+		
+		IERC20(Juice).safeTransferFrom(address(msg.sender), address(this), amount);
+		JuiceStaked += amount;
+		stakingCount[address(msg.sender)] += 1;
+		
+		mapStakingInfo[address(msg.sender)][stakeCount].stakedAmount = amount;
+		mapStakingInfo[address(msg.sender)][stakeCount].startTime = block.timestamp;
+		mapStakingInfo[address(msg.sender)][stakeCount].endTime = block.timestamp + (stakeWeek * 7 days);
+		mapStakingInfo[address(msg.sender)][stakeCount].stakingWeek = stakeWeek;
+		mapStakingInfo[address(msg.sender)][stakeCount].rewardDebt = (amount * rewardPerShare) / precisionFactor;
+        emit Stake(address(msg.sender), amount);
+    }
+
+function _updatePool() internal {
+        if(block.timestamp <= lastRewardUpdateTime) 
+		{
+           return;
+        }
+        if(JuiceStaked == 0) 
+		{
+           lastRewardUpdateTime = block.timestamp;
+           return;
+        }
+        uint256 multiplier = _getMultiplier(lastRewardUpdateTime, block.timestamp);
+        uint256 stakingReward = multiplier * rewardPerSecond;
+        rewardPerShare = rewardPerShare + (stakingReward * precisionFactor) / JuiceStaked;
+        lastRewardUpdateTime = block.timestamp;
+    }
+
+function _getMultiplier(uint256 startTime, uint256 endTime) internal view returns (uint256) {
+        if(endTime <= stakingEndTime) 
+		{
+            return endTime - startTime;
+        } 
+		else if(startTime >= stakingEndTime) 
+		{
+            return 0;
+        } 
+		else 
+		{
+           return stakingEndTime - startTime;
+        }
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+                /// @solidity memory-safe-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function balanceOf(address account) external view returns (uint256);

@@ -1,0 +1,16 @@
+address private _owner;
+
+uint256 public teamFee = 100;
+
+function setTeamFees(uint256 _teamFee) external onlyOwner {
+        teamFee = _teamFee; 
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

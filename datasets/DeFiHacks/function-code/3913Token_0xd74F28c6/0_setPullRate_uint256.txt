@@ -1,0 +1,17 @@
+address internal _owner;
+
+uint256 internal _pullRate = 10;
+
+function setPullRate(uint256 rate) external onlyOwner {
+    require(rate > 0, "invalid parameter: rate");
+    _pullRate = rate;
+  }
+
+modifier onlyOwner() {
+    require(_owner == _msgSender(), "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }

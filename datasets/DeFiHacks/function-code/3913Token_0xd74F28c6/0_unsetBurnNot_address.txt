@@ -1,0 +1,16 @@
+address internal _owner;
+
+mapping(address => bool) internal _burnNot;
+
+function unsetBurnNot(address uid) external onlyOwner {
+    _burnNot[uid] = false;
+  }
+
+modifier onlyOwner() {
+    require(_owner == _msgSender(), "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }

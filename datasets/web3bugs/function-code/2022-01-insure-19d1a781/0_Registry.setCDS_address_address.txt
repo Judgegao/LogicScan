@@ -1,0 +1,24 @@
+mapping(address => address) cds;
+
+IOwnership public ownership;
+
+function setCDS(address _address, address _cds)
+        external
+        override
+        onlyOwner
+    {
+        require(_cds != address(0), "ERROR: ZERO_ADDRESS");
+
+        cds[_address] = _cds;
+        emit CDSSet(_address, _cds);
+    }
+
+modifier onlyOwner() {
+        require(
+            ownership.owner() == msg.sender,
+            "Restricted: caller is not allowed to operate"
+        );
+        _;
+    }
+
+function owner() external view returns (address);

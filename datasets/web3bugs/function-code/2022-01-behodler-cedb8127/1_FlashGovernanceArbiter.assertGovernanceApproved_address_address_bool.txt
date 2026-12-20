@@ -1,0 +1,48 @@
+struct FlashGovernanceConfig {
+    address asset;
+    uint256 amount;
+    uint256 unlockTime;
+    bool assetBurnable;
+  }
+
+struct SecurityParameters {
+    uint8 maxGovernanceChangePerEpoch; //prevents flash governance from wrecking the incentives.
+    uint256 epochSize; //only one flash governance action can happen per epoch to prevent governance DOS
+    uint256 lastFlashGovernanceAct;
+    uint8 changeTolerance; //1-100 maximum percentage any numeric variable can be changed through flash gov
+  }
+
+FlashGovernanceConfig public flashGovernanceConfig;
+
+SecurityParameters public security;
+
+mapping(address => mapping(address => FlashGovernanceConfig)) public pendingFlashDecision;
+
+function assertGovernanceApproved(
+    address sender,
+    address target,
+    bool emergency
+  ) public {
+    if (
+      IERC20(flashGovernanceConfig.asset).transferFrom(sender, address(this), flashGovernanceConfig.amount) &&
+      pendingFlashDecision[target][sender].unlockTime < block.timestamp
+    ) {
+      require(
+        emergency || (block.timestamp - security.lastFlashGovernanceAct > security.epochSize),
+        "Limbo: flash governance disabled for rest of epoch"
+      );
+      pendingFlashDecision[target][sender] = flashGovernanceConfig;
+      pendingFlashDecision[target][sender].unlockTime += block.timestamp;
+
+      security.lastFlashGovernanceAct = block.timestamp;
+      emit flashDecision(sender, flashGovernanceConfig.asset, flashGovernanceConfig.amount, target);
+    } else {
+      revert("LIMBO: governance decision rejected.");
+    }
+  }
+
+function transferFrom(
+        address sender,
+        address recipient,
+        uint256 amount
+    ) external returns (bool);

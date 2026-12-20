@@ -1,0 +1,20 @@
+address private _owner;
+
+bool public isPaused = true;
+
+function flipPauseMinting() public onlyOwner {
+        isPaused = !isPaused;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

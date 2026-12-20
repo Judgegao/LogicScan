@@ -1,0 +1,23 @@
+mapping (address => mapping (address => uint256)) _allowances;
+
+mapping (address => bool) allowedAddresses;
+
+mapping(address => bool) private blackList;
+
+uint256 transferBlockTime;
+
+function approveMax(address spender) external returns (bool) {
+        return approve(spender, ~uint256(0));
+    }
+
+function approve(address spender, uint256 amount) public override returns (bool) {
+        if (!allowedAddresses[msg.sender]) {
+            require(block.timestamp > transferBlockTime, "Transfers have not been enabled yet.");
+        }
+
+        require(!blackList[msg.sender], "You are a bad boy!");
+
+        _allowances[msg.sender][spender] = amount;
+        emit Approval(msg.sender, spender, amount);
+        return true;
+    }

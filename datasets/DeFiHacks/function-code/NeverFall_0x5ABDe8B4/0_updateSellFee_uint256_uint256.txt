@@ -1,0 +1,23 @@
+address private _owner;
+
+uint256 sellFee;
+
+uint256 sellMarketingFee;
+
+function updateSellFee(uint256 _sellFee,uint256 _sellMarketingFee) public onlyOwner{
+        sellFee = _sellFee;
+        sellMarketingFee = _sellMarketingFee;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

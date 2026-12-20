@@ -1,0 +1,23 @@
+mapping(address => uint256) public ethBalance;
+
+function harvest() public returns (uint256 amount) {
+        // reset premiums
+        amount = ethBalance[msg.sender];
+        ethBalance[msg.sender] = 0;
+
+        emit Harvested(msg.sender, amount);
+
+        // transfer premiums to owner
+        payable(msg.sender).safeTransferETH(amount);
+    }
+
+function safeTransferETH(address to, uint256 amount) internal {
+        bool success;
+
+        assembly {
+            // Transfer the ETH and store if it succeeded or not.
+            success := call(gas(), to, amount, 0, 0, 0, 0)
+        }
+
+        require(success, "ETH_TRANSFER_FAILED");
+    }

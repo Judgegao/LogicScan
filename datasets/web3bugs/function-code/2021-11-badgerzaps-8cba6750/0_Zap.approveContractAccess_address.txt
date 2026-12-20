@@ -1,0 +1,16 @@
+address public governance;
+
+mapping (address => bool) public approved;
+
+function approveContractAccess(address account) external onlyGovernance {
+        _approveContractAccess(account);
+    }
+
+modifier onlyGovernance() {
+        require(governance == msg.sender, "NOT_OWNER");
+        _;
+    }
+
+function _approveContractAccess(address account) internal {
+        approved[account] = true;
+    }

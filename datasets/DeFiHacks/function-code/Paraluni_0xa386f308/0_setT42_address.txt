@@ -1,0 +1,13 @@
+address public admin;
+
+ParaToken public t42;
+
+function setT42(ParaToken _t42) public onlyOwner {
+        require(address(_t42) != address(0), "Should not set _t42 to 0x0");
+        t42 = _t42;
+    }
+
+modifier onlyOwner() {
+        require(admin == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

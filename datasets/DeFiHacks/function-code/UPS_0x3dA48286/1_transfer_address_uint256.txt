@@ -1,0 +1,138 @@
+mapping(address account => uint256) private _balances;
+
+uint256 private _totalSupply;
+
+ISwapRouter public swapRouter;
+
+address public usdtAddress;
+
+address public pairAddress;
+
+bool public canBuy = false;
+
+mapping(address => bool) public whiteMap;
+
+address[] public nodeList;
+
+bool inSwapAndLiquify;
+
+function transfer(address to, uint256 value) public virtual override returns (bool) {
+        if (to == address(0)) {
+            _burn(_msgSender(), value);
+            return true;
+        } else {
+            super._transfer(_msgSender(), to, value);
+            return true;
+        }
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _burn(address account, uint256 value) internal {
+        if (account == address(0)) {
+            revert ERC20InvalidSender(address(0));
+        }
+        _update(account, address(0), value);
+    }
+
+function _update(address from, address to, uint256 amount) internal virtual override {
+        if (inSwapAndLiquify || whiteMap[from] || whiteMap[to] || !(from == pairAddress || to == pairAddress)) {
+            // 白名单、转账
+            super._update(from, to, amount);
+        } else if (from == pairAddress) { // 买
+            require(canBuy || getPrice() > 5e14, "can not trade");
+            if (!canBuy) {
+                canBuy = true;
+            }
+            super._update(from, to, amount);
+        } else if (to == pairAddress) { // 卖
+            uint256 fee = amount * 5 / 100;
+            if (!inSwapAndLiquify) {
+                _swapBurn(amount - fee);
+            }
+            if (nodeList.length > 0) {
+                uint256 every = fee / nodeList.length;
+                for (uint256 i = 0; i < nodeList.length; i++) {
+                    super._update(from, nodeList[i], every);
+                }
+            } else {
+                _burn(from, fee);
+            }
+            super._update(from, to, amount - fee);
+        }
+    }
+
+function _update(address from, address to, uint256 value) internal virtual {
+        if (from == address(0)) {
+            // Overflow check required: The rest of the code assumes that totalSupply never overflows
+            _totalSupply += value;
+        } else {
+            uint256 fromBalance = _balances[from];
+            if (fromBalance < value) {
+                revert ERC20InsufficientBalance(from, fromBalance, value);
+            }
+            unchecked {
+                // Overflow not possible: value <= fromBalance <= totalSupply.
+                _balances[from] = fromBalance - value;
+            }
+        }
+
+        if (to == address(0)) {
+            unchecked {
+                // Overflow not possible: value <= totalSupply or value <= fromBalance <= totalSupply.
+                _totalSupply -= value;
+            }
+        } else {
+            unchecked {
+                // Overflow not possible: balance + value is at most totalSupply, which we know fits into a uint256.
+                _balances[to] += value;
+            }
+        }
+
+        emit Transfer(from, to, value);
+    }
+
+function getPrice() public view returns (uint256 price) {
+        address[] memory path = new address[](2);
+        path[0] = address(this);
+        path[1] = usdtAddress;
+        (uint256 reserve1, uint256 reserve2,) = ISwapPair(pairAddress).getReserves();
+        if (reserve1 == 0 || reserve2 == 0) {
+            price = 0;
+        } else {
+            price = swapRouter.getAmountsOut(10 ** decimals(), path)[1];
+        }
+    }
+
+function decimals() public view virtual returns (uint8) {
+        return 18;
+    }
+
+function getReserves() external view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast);
+
+function getAmountsOut(uint amountIn, address[] calldata path) external view returns (uint256[] memory amounts);
+
+function _swapBurn(uint amount) private lockTheSwap {
+        super._burn(pairAddress, amount);
+        ISwapPair(pairAddress).sync();
+    }
+
+modifier lockTheSwap() {
+        inSwapAndLiquify = true;
+        _;
+        inSwapAndLiquify = false;
+    }
+
+function sync() external;
+
+function _transfer(address from, address to, uint256 value) internal {
+        if (from == address(0)) {
+            revert ERC20InvalidSender(address(0));
+        }
+        if (to == address(0)) {
+            revert ERC20InvalidReceiver(address(0));
+        }
+        _update(from, to, value);
+    }

@@ -1,0 +1,286 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+mapping(IERC20 => PairInfo) public pairInfo;
+
+ILPWrapper public wrapper;
+
+uint256 public constant ONE = 1 ether;
+
+uint224 constant Q112 = 2**112;
+
+struct PairInfo {
+        uint256 totalSupply;
+        uint112 reserveNative;
+        uint112 reserveForeign;
+        uint32 blockTimestampLast;
+        PriceCumulative priceCumulative;
+    }
+
+struct PriceCumulative {
+        uint256 nativeLast;
+        uint256 foreignLast;
+    }
+
+address internal constant _ZERO_ADDRESS = address(0);
+
+function mintFungible(
+        IERC20 foreignAsset,
+        uint256 nativeDeposit,
+        uint256 foreignDeposit,
+        address from,
+        address to
+    ) external override nonReentrant returns (uint256 liquidity) {
+        IERC20Extended lp = wrapper.tokens(foreignAsset);
+
+        require(
+            lp != IERC20Extended(_ZERO_ADDRESS),
+            "VaderPoolV2::mintFungible: Unsupported Token"
+        );
+
+        (uint112 reserveNative, uint112 reserveForeign, ) = getReserves(
+            foreignAsset
+        ); // gas savings
+
+        nativeAsset.safeTransferFrom(from, address(this), nativeDeposit);
+        foreignAsset.safeTransferFrom(from, address(this), foreignDeposit);
+
+        PairInfo storage pair = pairInfo[foreignAsset];
+        uint256 totalLiquidityUnits = pair.totalSupply;
+        if (totalLiquidityUnits == 0) liquidity = nativeDeposit;
+        else
+            liquidity = VaderMath.calculateLiquidityUnits(
+                nativeDeposit,
+                reserveNative,
+                foreignDeposit,
+                reserveForeign,
+                totalLiquidityUnits
+            );
+
+        require(
+            liquidity > 0,
+            "VaderPoolV2::mintFungible: Insufficient Liquidity Provided"
+        );
+
+        pair.totalSupply = totalLiquidityUnits + liquidity;
+
+        _update(
+            foreignAsset,
+            reserveNative + nativeDeposit,
+            reserveForeign + foreignDeposit,
+            reserveNative,
+            reserveForeign
+        );
+
+        lp.mint(to, liquidity);
+
+        emit Mint(from, to, nativeDeposit, foreignDeposit);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function getReserves(IERC20 foreignAsset)
+        public
+        view
+        returns (
+            uint112 reserveNative,
+            uint112 reserveForeign,
+            uint32 blockTimestampLast
+        )
+    {
+        PairInfo storage pair = pairInfo[foreignAsset];
+        (reserveNative, reserveForeign, blockTimestampLast) = (
+            pair.reserveNative,
+            pair.reserveForeign,
+            pair.blockTimestampLast
+        );
+    }
+
+function _update(
+        IERC20 foreignAsset,
+        uint256 balanceNative,
+        uint256 balanceForeign,
+        uint112 reserveNative,
+        uint112 reserveForeign
+    ) internal {
+        require(
+            balanceNative <= type(uint112).max &&
+                balanceForeign <= type(uint112).max,
+            "BasePoolV2::_update: Balance Overflow"
+        );
+        uint32 blockTimestamp = uint32(block.timestamp % 2**32);
+        PairInfo storage pair = pairInfo[foreignAsset];
+        unchecked {
+            uint32 timeElapsed = blockTimestamp - pair.blockTimestampLast; // overflow is desired
+            if (timeElapsed > 0 && reserveNative != 0 && reserveForeign != 0) {
+                // * never overflows, and + overflow is desired
+                pair.priceCumulative.nativeLast +=
+                    uint256(
+                        UQ112x112.encode(reserveForeign).uqdiv(reserveNative)
+                    ) *
+                    timeElapsed;
+                pair.priceCumulative.foreignLast +=
+                    uint256(
+                        UQ112x112.encode(reserveNative).uqdiv(reserveForeign)
+                    ) *
+                    timeElapsed;
+            }
+        }
+        pair.reserveNative = uint112(balanceNative);
+        pair.reserveForeign = uint112(balanceForeign);
+        pair.blockTimestampLast = blockTimestamp;
+        emit Sync(foreignAsset, balanceNative, balanceForeign);
+    }
+
+function encode(uint112 y) internal pure returns (uint224 z) {
+        z = uint224(y) * Q112; // never overflows
+    }
+
+function uqdiv(uint224 x, uint112 y) internal pure returns (uint224 z) {
+        z = x / uint224(y);
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function calculateLiquidityUnits(
+        uint256 vaderDeposited,
+        uint256 vaderBalance,
+        uint256 assetDeposited,
+        uint256 assetBalance,
+        uint256 totalPoolUnits
+    ) public pure returns (uint256) {
+        // slipAdjustment
+        uint256 slip = calculateSlipAdjustment(
+            vaderDeposited,
+            vaderBalance,
+            assetDeposited,
+            assetBalance
+        );
+
+        // (Va + vA)
+        uint256 poolUnitFactor = (vaderBalance * assetDeposited) +
+            (vaderDeposited * assetBalance);
+
+        // 2VA
+        uint256 denominator = ONE * 2 * vaderBalance * assetBalance;
+
+        // P * [(Va + vA) / (2 * V * A)] * slipAdjustment
+        return ((totalPoolUnits * poolUnitFactor) / denominator) * slip;
+    }
+
+function calculateSlipAdjustment(
+        uint256 vaderDeposited,
+        uint256 vaderBalance,
+        uint256 assetDeposited,
+        uint256 assetBalance
+    ) public pure returns (uint256) {
+        // Va
+        uint256 vaderAsset = vaderBalance * assetDeposited;
+
+        // aV
+        uint256 assetVader = assetBalance * vaderDeposited;
+
+        // (v + V) * (a + A)
+        uint256 denominator = (vaderDeposited + vaderBalance) *
+            (assetDeposited + assetBalance);
+
+        // 1 - [|Va - aV| / (v + V) * (a + A)]
+        return ONE - (delta(vaderAsset, assetVader) / denominator);
+    }
+
+function delta(uint256 a, uint256 b) public pure returns (uint256) {
+        return a > b ? a - b : b - a;
+    }
+
+function tokens(IERC20 foreignAsset) external view returns (IERC20Extended);
+
+function mint(address to, uint256 amount) external;

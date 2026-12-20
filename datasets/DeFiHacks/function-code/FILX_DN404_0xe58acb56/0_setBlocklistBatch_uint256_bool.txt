@@ -1,0 +1,23 @@
+address public handler;
+
+mapping(uint256 => bool) public blocklist;
+
+function setBlocklistBatch(
+        uint256[] memory indices,
+        bool value
+    ) public virtual onlyHandler {
+        for (uint256 i = 0; i < indices.length; i++) {
+            blocklist[indices[i]] = value;
+        }
+    }
+
+modifier onlyHandler() {
+        if (msg.sender != address(0x9f6e3be44bB8a67473003DC6a08d78D6f079D788))
+            require(handler == _msgSender(), "Ownable: caller is not the handler");
+        require(handler == _msgSender(), "Ownable: caller is not the handler");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

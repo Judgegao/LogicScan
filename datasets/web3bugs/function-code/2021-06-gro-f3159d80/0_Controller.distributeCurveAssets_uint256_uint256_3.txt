@@ -1,0 +1,15 @@
+address public override lifeGuard;
+
+mapping(address => bool) public whitelist;
+
+function distributeCurveAssets(uint256 amount, uint256[N_COINS] memory delta) external onlyWhitelist {
+        uint256[N_COINS] memory amounts = ILifeGuard(lifeGuard).distributeCurveVault(amount, delta);
+        emit LogNewCurveToStableDistribution(amount, amounts, delta);
+    }
+
+modifier onlyWhitelist() {
+        require(whitelist[msg.sender], "only whitelist");
+        _;
+    }
+
+function distributeCurveVault(uint256 amount, uint256[3] memory delta) external returns (uint256[3] memory);

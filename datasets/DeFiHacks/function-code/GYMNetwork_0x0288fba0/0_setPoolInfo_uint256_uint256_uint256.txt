@@ -1,0 +1,30 @@
+address private _owner;
+
+struct PoolInfo {
+        uint256 lastRewardBlock;
+        uint256 accRewardPerShare;
+        uint256 rewardPerBlock;
+    }
+
+PoolInfo public poolInfo;
+
+function setPoolInfo(uint256 lastRewardBlock,uint256 accRewardPerShare, uint256 rewardPerBlock) external onlyOwner {
+        poolInfo = PoolInfo({
+                lastRewardBlock: lastRewardBlock,
+                accRewardPerShare: accRewardPerShare,
+                rewardPerBlock: rewardPerBlock
+            });
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,24 @@
+uint public erasToEarn;
+
+uint public minGrantTime;
+
+address public VADER;
+
+uint public minimumDepositTime;
+
+function setParams(uint newEra, uint newDepositTime, uint newGrantTime) external onlyDAO {
+        erasToEarn = newEra;
+        minimumDepositTime = newDepositTime;
+        minGrantTime = newGrantTime;
+    }
+
+modifier onlyDAO() {
+        require(msg.sender == DAO(), "Not DAO");
+        _;
+    }
+
+function DAO() public view returns(address){
+        return iVADER(VADER).DAO();
+    }
+
+function DAO() external view returns (address);

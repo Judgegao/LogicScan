@@ -1,0 +1,35 @@
+Target function summary: {target_description}
+Target Solidity version: {compiler_version}
+
+Target function and its call chain:
+```solidity
+{target_function_source_code}
+```
+
+Reference templates:
+
+{templates}
+
+Audit the target in five steps.
+
+Step 1. Filter templates. For each template, decide whether it performs the same business action as the target: the same kind of operation (for example minting to the caller, or claiming staking rewards). Differences in the form of the asset (fungible token or NFT), in who may call it, in limits or in checks do not make a template irrelevant, since those are what you compare. Exclude templates that perform a different operation.
+
+Step 2. Derive the required logic. From the kept templates only, list the protective logic that the target's business action needs:
+- What to look for: who may call, preconditions and limits (for example caller is the owner, supply cap, sale is active); how amounts are calculated (for example share of the pool, price, arithmetic that cannot overflow such as SafeMath before Solidity 0.8); and state updates and their order (for example update balances before the external call).
+- Group alternatives that prevent the same abuse into one rule. For example, "minting is bounded by at least one of: owner-only, supply cap, per-account limit" is one rule, supported by every template that has any of them.
+- A rule can be enforced by construction rather than by an explicit check. For example, an external call whose target is hard-coded, derived from a factory or whitelisted supports the rule "the external call target is not chosen by the caller".
+- Each rule must name the abuse it prevents (for example: anyone can mint unlimited tokens, or rewards can be claimed again and again). A check that prevents no concrete abuse is not a rule.
+- A rule is required only if the kept template supports it. List only the required rules.
+
+Step 3. Compare. For each required rule, decide whether the target has it, has an equivalent, or lacks it, and quote the target code. Check modifiers and called functions before deciding that it is lacking. A rule is present only if no other path in the target breaks it, for example an external call whose target or calldata the caller controls.
+
+Step 4. Check exploitability. For each lacking rule, try to write a concrete attack: who calls what, with which arguments, how many times, and what they gain or what breaks. Consider not only the caller's own funds but also the assets the contract holds and the allowances other users have granted to the contract. Every step of the attack must be possible in the code shown; what happens outside it (for example selling the minted tokens on an exchange) may describe the impact, but cannot be what makes the attack work. If you cannot write such an attack, it is not a finding.
+
+Step 5. Decide. VULNERABLE if there is at least one finding. UNCERTAIN if no template is kept, or if whether a finding holds depends on code that is not shown (for example an external contract). Unseen code that only affects the size of the loss or whether a transaction succeeds does not make a finding uncertain. Otherwise NOT_VULNERABLE.
+
+Work through the steps in your reasoning. Your answer contains only the following lines, in this format, each choosing one of the options separated by `|`:
+- Step 1, one line per template: `T<n>: keep | exclude - <reason>`
+- Step 2, one line per required rule: `R<n>: <rule>; prevents: <abuse> (templates: T<a>, T<b>, ...)`
+- Step 3, one line per required rule: `R<n>: present | equivalent | absent - <target code evidence>`
+- Step 4, one line per finding: `F<n> (R<m>): <attack path>`
+- As the last line of your answer: `VERDICT: VULNERABLE | NOT_VULNERABLE | UNCERTAIN`

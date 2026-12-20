@@ -1,0 +1,19 @@
+mapping(address => uint256) public balanceOf;
+
+mapping(uint256 => address) public ownerOf;
+
+mapping(uint256 => address) public getApproved;
+
+function transfer(address recipient, uint256 tokenId) external {
+        require(msg.sender == ownerOf[tokenId], "NOT_OWNER");
+        /// @dev This is safe from under/overflow -
+        // ownership is checked against decrement,
+        // and sum of all user balances can't reasonably exceed type(uint256).max (see {_mint}).
+        unchecked {
+            balanceOf[msg.sender]--;
+            balanceOf[recipient]++;
+        }
+        delete getApproved[tokenId];
+        ownerOf[tokenId] = recipient;
+        emit Transfer(msg.sender, recipient, tokenId);
+    }

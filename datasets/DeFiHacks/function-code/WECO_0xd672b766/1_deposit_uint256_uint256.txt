@@ -1,0 +1,372 @@
+struct UserInfo {
+        uint depositAmount;
+        uint bonusAmount;
+        uint offsetPoints; // DEBT to update based on current accumulator
+        uint lastAction;
+        uint lockDuration; // amount of weeks
+        uint endLockEpoch; // Actual END LOCK EPOCH
+        uint lockedRewards;
+    }
+
+struct EpochInfo {
+        uint epochTotalBaseReward;
+        // final epoch accumulation is the accumulatedRewardsStakingPower
+        uint finalEpochAccumulation;
+        // This adjustment only is added/substracted to the totalBonusStakingPower when the epoch starts.
+        uint totalBonusStakingPowerAdjustment;
+        bool adjusted;
+    }
+
+mapping(address => UserInfo) public users;
+
+mapping(uint => EpochInfo) public epochs;
+
+IERC20 public WECOIN;
+
+uint public prevTimestamp;
+
+uint public totalBaseStakingPower;
+
+uint public totalBonusStakingPower;
+
+uint public accumulatedRewardsPerStakingPower;
+
+uint public nextEpochRewardAddition;
+
+uint private lastAccumulatedEpoch;
+
+uint private lastTotalReward;
+
+uint private constant MAGNIFIER = 1e20;
+
+uint private constant EPOCH_DURATION = 1 weeks;
+
+uint public constant SQRT_ADJUSTMENT = 100_00;
+
+uint private constant WEEKLY_EMISSIONS = 28;
+
+uint private constant EMISSIONS_BASE = 100_00;
+
+function deposit(uint _amount, uint256 _weeksLocked) external {
+        if (_amount == 0) {
+            revert SasWecoin__InvalidDepositAmount();
+        }
+        UserInfo storage user = users[msg.sender];
+        // Lock or claim rewards
+        // NOTE here is where offsetpoints are updated 1 time
+        _claimAndLock(msg.sender);
+        // get current epoch
+        uint currentEpoch = _currentEpoch();
+        // Deposit amount
+        uint fullAmount = user.depositAmount + _amount;
+        uint bonusStakingPower = user.bonusAmount;
+        totalBonusStakingPower -= bonusStakingPower;
+        totalBaseStakingPower += _amount;
+        if (block.timestamp > stakingStartTime)
+            user.lastAction = block.timestamp;
+        else user.lastAction = stakingStartTime;
+        user.depositAmount = fullAmount;
+        // need to check if there is a previous locking period and extend it.
+        if (
+            _weeksLocked > 0 ||
+            (currentEpoch > 0 && user.endLockEpoch >= currentEpoch)
+        ) {
+            if (user.endLockEpoch >= currentEpoch) {
+                epochs[user.endLockEpoch + 1]
+                    .totalBonusStakingPowerAdjustment -= user.bonusAmount;
+                user.endLockEpoch += _weeksLocked;
+                user.lockDuration = user.endLockEpoch - currentEpoch;
+            } else {
+                user.endLockEpoch = _weeksLocked + currentEpoch;
+                user.lockDuration = _weeksLocked;
+            }
+
+            uint multiplier = calculateMultiplier(user.lockDuration);
+            bonusStakingPower = (fullAmount * multiplier) / SQRT_ADJUSTMENT;
+            bonusStakingPower -= fullAmount;
+            // Set the adjustment needed when the end epoch arrives
+            epochs[user.endLockEpoch + 1]
+                .totalBonusStakingPowerAdjustment += bonusStakingPower;
+
+            user.bonusAmount = bonusStakingPower;
+            totalBonusStakingPower += bonusStakingPower;
+        } else {
+            user.bonusAmount = 0;
+        }
+
+        // adjust offsetPoints here as well
+        user.offsetPoints =
+            ((fullAmount + bonusStakingPower) *
+                accumulatedRewardsPerStakingPower) /
+            MAGNIFIER;
+        // Transfer in WECOIN
+        WECOIN.transferFrom(msg.sender, address(this), _amount);
+    }
+
+function _claimAndLock(address _user) private {
+        _updateAccumulator();
+
+        UserInfo storage user = users[_user];
+        if (user.depositAmount == 0) return;
+        // Check current EPOCH, if it's <= user.endLockEpoch
+        // this determines which stakingPower to use for rewards.
+        uint lastEpoch = _getLastEpoch(user.lastAction);
+        uint currentEpoch = _currentEpoch();
+        uint userStakingPower = user.depositAmount;
+        uint accumulatedRewards;
+        uint claimableRewards;
+        bool hasLocked = user.endLockEpoch != 0;
+
+        if (currentEpoch <= user.endLockEpoch && hasLocked) {
+            userStakingPower += user.bonusAmount;
+            accumulatedRewards =
+                userStakingPower *
+                accumulatedRewardsPerStakingPower;
+            user.lockedRewards +=
+                (accumulatedRewards - user.offsetPoints) /
+                MAGNIFIER;
+            user.offsetPoints = accumulatedRewards;
+            emit LockReward(_user, user.lockedRewards);
+        } else if (
+            currentEpoch > user.endLockEpoch &&
+            lastEpoch <= user.endLockEpoch &&
+            hasLocked
+        ) {
+            // Add full rewards UP TO end of LOCK epoch
+            uint endEpochAccumulated = epochs[user.endLockEpoch]
+                .finalEpochAccumulation;
+            userStakingPower += user.bonusAmount;
+
+            accumulatedRewards = userStakingPower * endEpochAccumulated;
+            claimableRewards = accumulatedRewards - user.offsetPoints;
+
+            endEpochAccumulated = user.depositAmount * endEpochAccumulated;
+
+            userStakingPower = user.depositAmount;
+            accumulatedRewards =
+                userStakingPower *
+                accumulatedRewardsPerStakingPower;
+            claimableRewards += accumulatedRewards - endEpochAccumulated;
+            claimableRewards /= MAGNIFIER;
+            claimableRewards += user.lockedRewards;
+            user.offsetPoints = accumulatedRewards;
+            user.lockedRewards = 0;
+        } else {
+            accumulatedRewards =
+                userStakingPower *
+                accumulatedRewardsPerStakingPower;
+            claimableRewards =
+                (accumulatedRewards - user.offsetPoints) /
+                MAGNIFIER;
+            user.offsetPoints = accumulatedRewards;
+            user.lockedRewards = 0;
+        }
+
+        user.lastAction = block.timestamp;
+
+        if (claimableRewards > 0) {
+            WECOIN.transfer(_user, claimableRewards);
+            emit ClaimReward(_user, claimableRewards);
+        }
+    }
+
+function _updateAccumulator() internal {
+        // Make sure updates only happen after initial time
+        if (block.timestamp <= prevTimestamp) return;
+
+        uint currentEpoch = _currentEpoch();
+
+        uint rewardOffset = lastTotalReward;
+        uint epochEmissions = 0;
+        uint baseStakingPower = _latestStakingPower(lastAccumulatedEpoch);
+        // NOTE Single EPOCH update
+        if (currentEpoch == lastAccumulatedEpoch) {
+            if (block.timestamp > prevTimestamp) {
+                uint diff = block.timestamp - prevTimestamp;
+                // Get the next accumulation of rewards
+                epochs[currentEpoch].epochTotalBaseReward = rewardOffset;
+                diff =
+                    (rewardOffset * WEEKLY_EMISSIONS * diff * MAGNIFIER) /
+                    (EPOCH_DURATION * EMISSIONS_BASE * baseStakingPower);
+
+                accumulatedRewardsPerStakingPower += diff;
+
+                epochs[currentEpoch]
+                    .finalEpochAccumulation = accumulatedRewardsPerStakingPower;
+
+                prevTimestamp = block.timestamp;
+            }
+            return;
+        }
+        // NOTE Multiple Epoch diff update
+        uint emissionDenominator = EMISSIONS_BASE * EPOCH_DURATION;
+
+        for (uint i = lastAccumulatedEpoch; i <= currentEpoch; i++) {
+            EpochInfo storage epoch = epochs[i];
+            epoch.epochTotalBaseReward = rewardOffset;
+
+            if (nextEpochRewardAddition > 0 && i > lastAccumulatedEpoch) {
+                rewardOffset += nextEpochRewardAddition;
+                nextEpochRewardAddition = 0;
+                epoch.epochTotalBaseReward = rewardOffset;
+            }
+            epochEmissions = (rewardOffset * WEEKLY_EMISSIONS);
+            rewardOffset -= epochEmissions / EMISSIONS_BASE;
+            // NOTE Previous epoch accumulated
+            if (i == lastAccumulatedEpoch) {
+                uint lastEpochTimeDiff = (lastAccumulatedEpoch *
+                    EPOCH_DURATION) + stakingStartTime;
+                lastEpochTimeDiff += EPOCH_DURATION;
+                lastEpochTimeDiff -= prevTimestamp;
+                lastEpochTimeDiff =
+                    (epochEmissions * lastEpochTimeDiff * MAGNIFIER) /
+                    (baseStakingPower * emissionDenominator);
+
+                accumulatedRewardsPerStakingPower += lastEpochTimeDiff;
+            }
+            // NOTE current epoch reached
+            else if (i == currentEpoch) {
+                baseStakingPower = _latestStakingPower(i);
+                uint diff1 = block.timestamp -
+                    (i * EPOCH_DURATION + stakingStartTime);
+                diff1 =
+                    (epochEmissions * diff1 * MAGNIFIER) /
+                    (baseStakingPower * emissionDenominator);
+                accumulatedRewardsPerStakingPower += diff1;
+            }
+            // NOTE Any epochs between last and current epochs
+            else {
+                baseStakingPower = _latestStakingPower(i);
+                accumulatedRewardsPerStakingPower +=
+                    (epochEmissions * MAGNIFIER * EPOCH_DURATION) /
+                    (baseStakingPower * emissionDenominator);
+            }
+            epoch.finalEpochAccumulation = accumulatedRewardsPerStakingPower;
+        }
+        lastAccumulatedEpoch = currentEpoch;
+        lastTotalReward = rewardOffset;
+        prevTimestamp = block.timestamp;
+    }
+
+function _currentEpoch() internal view returns (uint256) {
+        return _getLastEpoch(block.timestamp);
+    }
+
+function _getLastEpoch(uint timestamp) internal view returns (uint) {
+        if (stakingStartTime > timestamp) return 0;
+        return (timestamp - stakingStartTime) / EPOCH_DURATION;
+    }
+
+function _latestStakingPower(uint epochToCheck) internal returns (uint) {
+        EpochInfo storage epoch = epochs[epochToCheck];
+        (
+            uint stakingPower,
+            uint adjustment,
+            bool update
+        ) = _getLatestStakingPower(epochToCheck);
+        if (update) {
+            epoch.adjusted = true;
+            totalBonusStakingPower -= adjustment;
+        }
+        return stakingPower;
+    }
+
+function _getLatestStakingPower(
+        uint epochToCheck
+    ) internal view returns (uint stakingPower, uint adjustment, bool update) {
+        EpochInfo storage epoch = epochs[epochToCheck];
+        if (epoch.adjusted)
+            return (totalBaseStakingPower + totalBonusStakingPower, 0, false);
+        return (
+            totalBaseStakingPower +
+                totalBonusStakingPower -
+                epoch.totalBonusStakingPowerAdjustment,
+            epoch.totalBonusStakingPowerAdjustment,
+            true
+        );
+    }
+
+function transfer(address to, uint256 amount) external returns (bool);
+
+function calculateMultiplier(
+        uint _lockedEpochs
+    ) public pure returns (uint) {
+        return 10000 + (25 * Math.sqrt(_lockedEpochs * SQRT_ADJUSTMENT));
+    }
+
+function sqrt(uint256 a) internal pure returns (uint256) {
+        if (a == 0) {
+            return 0;
+        }
+
+        // For our first guess, we get the biggest power of 2 which is smaller than the square root of the target.
+        //
+        // We know that the "msb" (most significant bit) of our target number `a` is a power of 2 such that we have
+        // `msb(a) <= a < 2*msb(a)`. This value can be written `msb(a)=2**k` with `k=log2(a)`.
+        //
+        // This can be rewritten `2**log2(a) <= a < 2**(log2(a) + 1)`
+        // → `sqrt(2**k) <= sqrt(a) < sqrt(2**(k+1))`
+        // → `2**(k/2) <= sqrt(a) < 2**((k+1)/2) <= 2**(k/2 + 1)`
+        //
+        // Consequently, `2**(log2(a) / 2)` is a good first approximation of `sqrt(a)` with at least 1 correct bit.
+        uint256 result = 1 << (log2(a) >> 1);
+
+        // At this point `result` is an estimation with one bit of precision. We know the true value is a uint128,
+        // since it is the square root of a uint256. Newton's method converges quadratically (precision doubles at
+        // every iteration). We thus need at most 7 iteration to turn our partial result with one bit of precision
+        // into the expected uint128 result.
+        unchecked {
+            result = (result + a / result) >> 1;
+            result = (result + a / result) >> 1;
+            result = (result + a / result) >> 1;
+            result = (result + a / result) >> 1;
+            result = (result + a / result) >> 1;
+            result = (result + a / result) >> 1;
+            result = (result + a / result) >> 1;
+            return min(result, a / result);
+        }
+    }
+
+function log2(uint256 value) internal pure returns (uint256) {
+        uint256 result = 0;
+        unchecked {
+            if (value >> 128 > 0) {
+                value >>= 128;
+                result += 128;
+            }
+            if (value >> 64 > 0) {
+                value >>= 64;
+                result += 64;
+            }
+            if (value >> 32 > 0) {
+                value >>= 32;
+                result += 32;
+            }
+            if (value >> 16 > 0) {
+                value >>= 16;
+                result += 16;
+            }
+            if (value >> 8 > 0) {
+                value >>= 8;
+                result += 8;
+            }
+            if (value >> 4 > 0) {
+                value >>= 4;
+                result += 4;
+            }
+            if (value >> 2 > 0) {
+                value >>= 2;
+                result += 2;
+            }
+            if (value >> 1 > 0) {
+                result += 1;
+            }
+        }
+        return result;
+    }
+
+function min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
+    }
+
+function transferFrom(address from, address to, uint256 amount) external returns (bool);

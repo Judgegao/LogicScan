@@ -1,0 +1,5 @@
+Registry public registry;
+
+function setRegistry(address _registry) external {
+        registry = Registry(_registry);
+    }

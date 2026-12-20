@@ -1,0 +1,386 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+struct JoinPoolRequest {
+        IERC20[] assets;
+        uint256[] maxAmountsIn;
+        bytes userData;
+        bool fromInternalBalance;
+    }
+
+uint256 internal constant ONE = 1e18;
+
+function depositAndProvideLiquidity(
+        ITempusAMM tempusAMM,
+        uint256 tokenAmount,
+        bool isBackingToken
+    ) external payable nonReentrant {
+        _depositAndProvideLiquidity(tempusAMM, tokenAmount, isBackingToken);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function _depositAndProvideLiquidity(
+        ITempusAMM tempusAMM,
+        uint256 tokenAmount,
+        bool isBackingToken
+    ) private {
+        (
+            IVault vault,
+            bytes32 poolId,
+            IERC20[] memory ammTokens,
+            uint256[] memory ammBalances
+        ) = _getAMMDetailsAndEnsureInitialized(tempusAMM);
+
+        uint256 mintedShares = _deposit(tempusAMM.tempusPool(), tokenAmount, isBackingToken);
+
+        uint256[] memory sharesUsed = _provideLiquidity(
+            address(this),
+            vault,
+            poolId,
+            ammTokens,
+            ammBalances,
+            mintedShares,
+            msg.sender
+        );
+
+        // Send remaining Shares to user
+        if (sharesUsed[0] < mintedShares) {
+            ammTokens[0].safeTransfer(msg.sender, mintedShares - sharesUsed[0]);
+        }
+        if (sharesUsed[1] < mintedShares) {
+            ammTokens[1].safeTransfer(msg.sender, mintedShares - sharesUsed[1]);
+        }
+    }
+
+function _getAMMDetailsAndEnsureInitialized(ITempusAMM tempusAMM)
+        private
+        view
+        returns (
+            IVault vault,
+            bytes32 poolId,
+            IERC20[] memory ammTokens,
+            uint256[] memory ammBalances
+        )
+    {
+        vault = tempusAMM.getVault();
+        poolId = tempusAMM.getPoolId();
+        (ammTokens, ammBalances, ) = vault.getPoolTokens(poolId);
+        require(
+            ammTokens.length == 2 && ammBalances.length == 2 && ammBalances[0] > 0 && ammBalances[1] > 0,
+            "AMM not initialized"
+        );
+    }
+
+function getVault() external view returns (IVault);
+
+function getPoolId() external view returns (bytes32);
+
+function getPoolTokens(bytes32 poolId)
+        external
+        view
+        returns (
+            IERC20[] memory tokens,
+            uint256[] memory balances,
+            uint256 lastChangeBlock
+        );
+
+function _deposit(
+        ITempusPool targetPool,
+        uint256 tokenAmount,
+        bool isBackingToken
+    ) private returns (uint256 mintedShares) {
+        mintedShares = isBackingToken
+            ? _depositBacking(targetPool, tokenAmount, address(this))
+            : _depositYieldBearing(targetPool, tokenAmount, address(this));
+    }
+
+function _depositBacking(
+        ITempusPool targetPool,
+        uint256 backingTokenAmount,
+        address recipient
+    ) private returns (uint256) {
+        require(backingTokenAmount > 0, "backingTokenAmount is 0");
+
+        IERC20 backingToken = IERC20(targetPool.backingToken());
+
+        if (msg.value == 0) {
+            backingTokenAmount = backingToken.untrustedTransferFrom(msg.sender, address(this), backingTokenAmount);
+            backingToken.safeIncreaseAllowance(address(targetPool), backingTokenAmount);
+        } else {
+            require(address(backingToken) == address(0), "given TempusPool's Backing Token is not ETH");
+        }
+
+        (uint256 mintedShares, uint256 depositedYBT, uint256 fee, uint256 interestRate) = targetPool.depositBacking{
+            value: msg.value
+        }(backingTokenAmount, recipient);
+
+        emit Deposited(
+            address(targetPool),
+            msg.sender,
+            recipient,
+            depositedYBT,
+            backingTokenAmount,
+            mintedShares,
+            interestRate,
+            fee
+        );
+
+        return mintedShares;
+    }
+
+function untrustedTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal returns (uint256) {
+        uint256 startBalance = token.balanceOf(to);
+        token.safeTransferFrom(from, to, value);
+        return token.balanceOf(to) - startBalance;
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function _verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) private pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function safeIncreaseAllowance(
+        IERC20 token,
+        address spender,
+        uint256 value
+    ) internal {
+        uint256 newAllowance = token.allowance(address(this), spender) + value;
+        _callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, newAllowance));
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function backingToken() external view returns (address);
+
+function depositBacking(uint256 backingTokenAmount, address recipient)
+        external
+        payable
+        returns (
+            uint256 mintedShares,
+            uint256 depositedYBT,
+            uint256 fee,
+            uint256 rate
+        );
+
+function _depositYieldBearing(
+        ITempusPool targetPool,
+        uint256 yieldTokenAmount,
+        address recipient
+    ) private returns (uint256) {
+        require(yieldTokenAmount > 0, "yieldTokenAmount is 0");
+
+        IERC20 yieldBearingToken = IERC20(targetPool.yieldBearingToken());
+
+        // Deposit to controller and approve transfer from controller to targetPool
+        uint transferredYBT = yieldBearingToken.untrustedTransferFrom(msg.sender, address(this), yieldTokenAmount);
+        yieldBearingToken.safeIncreaseAllowance(address(targetPool), transferredYBT);
+
+        (uint mintedShares, uint depositedBT, uint fee, uint rate) = targetPool.deposit(transferredYBT, recipient);
+
+        emit Deposited(
+            address(targetPool),
+            msg.sender,
+            recipient,
+            transferredYBT,
+            depositedBT,
+            mintedShares,
+            rate,
+            fee
+        );
+
+        return mintedShares;
+    }
+
+function yieldBearingToken() external view returns (address);
+
+function deposit(uint256 yieldTokenAmount, address recipient)
+        external
+        returns (
+            uint256 mintedShares,
+            uint256 depositedBT,
+            uint256 fee,
+            uint256 rate
+        );
+
+function _provideLiquidity(
+        address sender,
+        IVault vault,
+        bytes32 poolId,
+        IERC20[] memory ammTokens,
+        uint256[] memory ammBalances,
+        uint256 sharesAmount,
+        address recipient
+    ) private returns (uint256[] memory) {
+        uint256[] memory ammLiquidityProvisionAmounts = ammBalances.getLiquidityProvisionSharesAmounts(sharesAmount);
+
+        if (sender != address(this)) {
+            ammTokens[0].safeTransferFrom(sender, address(this), ammLiquidityProvisionAmounts[0]);
+            ammTokens[1].safeTransferFrom(sender, address(this), ammLiquidityProvisionAmounts[1]);
+        }
+
+        ammTokens[0].safeIncreaseAllowance(address(vault), ammLiquidityProvisionAmounts[0]);
+        ammTokens[1].safeIncreaseAllowance(address(vault), ammLiquidityProvisionAmounts[1]);
+
+        IVault.JoinPoolRequest memory request = IVault.JoinPoolRequest({
+            assets: ammTokens,
+            maxAmountsIn: ammLiquidityProvisionAmounts,
+            userData: abi.encode(uint8(ITempusAMM.JoinKind.EXACT_TOKENS_IN_FOR_BPT_OUT), ammLiquidityProvisionAmounts),
+            fromInternalBalance: false
+        });
+
+        // Provide TPS/TYS liquidity to TempusAMM
+        vault.joinPool(poolId, address(this), recipient, request);
+
+        return ammLiquidityProvisionAmounts;
+    }
+
+function getLiquidityProvisionSharesAmounts(uint256[] memory ammBalances, uint256 shares)
+        internal
+        pure
+        returns (uint256[] memory)
+    {
+        uint256[2] memory ammDepositPercentages = getAMMBalancesRatio(ammBalances);
+        uint256[] memory ammLiquidityProvisionAmounts = new uint256[](2);
+
+        (ammLiquidityProvisionAmounts[0], ammLiquidityProvisionAmounts[1]) = (
+            shares.mulfV(ammDepositPercentages[0], ONE),
+            shares.mulfV(ammDepositPercentages[1], ONE)
+        );
+
+        return ammLiquidityProvisionAmounts;
+    }
+
+function getAMMBalancesRatio(uint256[] memory ammBalances) internal pure returns (uint256[2] memory balancesRatio) {
+        uint256 rate = ammBalances[0].divfV(ammBalances[1], ONE);
+
+        (balancesRatio[0], balancesRatio[1]) = rate > ONE ? (ONE, ONE.divfV(rate, ONE)) : (rate, ONE);
+    }
+
+function divfV(
+        uint256 a,
+        uint256 b,
+        uint256 one
+    ) internal pure returns (uint256) {
+        // TODO: should we add rounding rules?
+        return (a * one) / b;
+    }
+
+function mulfV(
+        uint256 a,
+        uint256 b,
+        uint256 one
+    ) internal pure returns (uint256) {
+        // TODO: should we add rounding rules?
+        return (a * b) / one;
+    }
+
+function joinPool(
+        bytes32 poolId,
+        address sender,
+        address recipient,
+        JoinPoolRequest memory request
+    ) external payable;
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function tempusPool() external view returns (ITempusPool);

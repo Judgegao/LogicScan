@@ -1,0 +1,12 @@
+address public gov;
+
+address public emergency_gov;
+
+function setEmergencyGov(address who) public governed {
+        emergency_gov = who;
+    }
+
+modifier governed {
+        require(msg.sender == gov, "!gov");
+        _;
+    }

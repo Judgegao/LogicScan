@@ -1,0 +1,71 @@
+address private _nftAddress;
+
+struct Nft {
+      uint256 tokenId; 
+      address nftContract;
+    }
+
+Nft[] public nfts;
+
+mapping(bytes32=>bool) public nftApprovals;
+
+struct TimelockERC721 {
+      address recipient;
+      address nftContract;
+      uint256 tokenId;
+      uint256 expires;
+    }
+
+mapping(bytes32=>TimelockERC721) public timelockERC721s;
+
+mapping(address=>bytes32[]) public timelockERC721Keys;
+
+function transferERC721(
+        address to,
+        address nftContract,
+        uint256 tokenId
+    ) external {
+        if(msg.sender != _getOwner()) {
+          require( nftApprovals[keccak256(abi.encodePacked(msg.sender, nftContract, tokenId))], "NFT not approved for transfer"); 
+        } 
+
+        for(uint256 i=0; i<timelockERC721Keys[nftContract].length; i++) {
+          if(tokenId == timelockERC721s[timelockERC721Keys[nftContract][i]].tokenId) {
+              require(
+                timelockERC721s[timelockERC721Keys[nftContract][i]].expires <= block.timestamp, 
+                "NFT locked and not expired"
+              );
+              require( timelockERC721s[timelockERC721Keys[nftContract][i]].recipient == msg.sender, "NFT locked and must be withdrawn by timelock recipient");
+          }
+        }
+
+        _removeNft(nftContract, tokenId);
+        IERC721(nftContract).safeTransferFrom(address(this), to, tokenId);
+    }
+
+function _getOwner() internal view override(ERC1271) returns (address ownerAddress) {
+        return OwnableERC721.owner();
+    }
+
+function owner() public view virtual returns (address ownerAddress) {
+        return IERC721(_nftAddress).ownerOf(uint256(address(this)));
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function _removeNft(address nftContract, uint256 tokenId) internal {
+      uint256 len = nfts.length;
+      for (uint256 i = 0; i < len; i++) {
+        Nft memory nftInfo = nfts[i];
+        if (nftContract == nftInfo.nftContract && tokenId == nftInfo.tokenId) {
+          if(i != len - 1) {
+            nfts[i] = nfts[len - 1];
+          }
+          nfts.pop();
+          emit RemoveNftToken(nftContract, tokenId);
+          break;
+        }
+      }
+    }
+
+function safeTransferFrom(address from, address to, uint256 tokenId) external;

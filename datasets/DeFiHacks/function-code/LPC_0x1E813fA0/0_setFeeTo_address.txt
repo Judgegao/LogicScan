@@ -1,0 +1,35 @@
+address private _owner;
+
+mapping(address => bool) public isWhiteList;
+
+address public feeTo;
+
+function setFeeTo(address _feeTo) public onlyOwner {
+        require(_feeTo != address(0) && !Address.isContract(_feeTo),"fee to can not be address 0 or contract address");
+        feeTo = _feeTo;
+        isWhiteList[_feeTo] = true;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { size := extcodesize(account) }
+        return size > 0;
+    }

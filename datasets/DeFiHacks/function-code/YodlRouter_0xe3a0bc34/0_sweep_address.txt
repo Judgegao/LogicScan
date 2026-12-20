@@ -1,0 +1,25 @@
+address public yodlFeeTreasury;
+
+address public constant NATIVE_TOKEN = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
+
+function sweep(address token) external {
+        if (token == NATIVE_TOKEN) {
+            // transfer native token out of contract
+            (bool success,) = yodlFeeTreasury.call{value: address(this).balance}("");
+            require(success, "transfer failed in sweep");
+        } else {
+            // transfer ERC20 contract
+            TransferHelper.safeTransfer(token, yodlFeeTreasury, IERC20(token).balanceOf(address(this)));
+        }
+    }
+
+function safeTransfer(
+        address token,
+        address to,
+        uint256 value
+    ) internal {
+        (bool success, bytes memory data) = token.call(abi.encodeWithSelector(IERC20.transfer.selector, to, value));
+        require(success && (data.length == 0 || abi.decode(data, (bool))), 'ST');
+    }
+
+function balanceOf(address account) external view returns (uint256);

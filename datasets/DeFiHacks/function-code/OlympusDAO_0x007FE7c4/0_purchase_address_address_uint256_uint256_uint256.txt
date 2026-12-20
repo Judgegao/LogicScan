@@ -1,0 +1,294 @@
+uint256 private locked = 1;
+
+mapping(ERC20 => mapping(uint48 => ERC20BondToken)) public bondTokens;
+
+mapping(address => uint48) public referrerFees;
+
+uint48 public protocolFee;
+
+uint48 public constant FEE_DECIMALS = 1e5;
+
+mapping(address => mapping(ERC20 => uint256)) public rewards;
+
+function purchase(
+        address recipient_,
+        address referrer_,
+        uint256 id_,
+        uint256 amount_,
+        uint256 minAmountOut_
+    ) external virtual nonReentrant returns (uint256, uint48) {
+        ERC20 payoutToken;
+        ERC20 quoteToken;
+        uint48 vesting;
+        uint256 payout;
+
+        // Calculate fees for purchase
+        // 1. Calculate referrer fee
+        // 2. Calculate protocol fee as the total expected fee amount minus the referrer fee
+        //    to avoid issues with rounding from separate fee calculations
+        uint256 toReferrer = amount_.mulDiv(referrerFees[referrer_], FEE_DECIMALS);
+        uint256 toProtocol = amount_.mulDiv(protocolFee + referrerFees[referrer_], FEE_DECIMALS) -
+            toReferrer;
+
+        {
+            IBondAuctioneer auctioneer = _aggregator.getAuctioneer(id_);
+            address owner;
+            (owner, , payoutToken, quoteToken, vesting, ) = auctioneer.getMarketInfoForPurchase(
+                id_
+            );
+
+            // Auctioneer handles bond pricing, capacity, and duration
+            uint256 amountLessFee = amount_ - toReferrer - toProtocol;
+            payout = auctioneer.purchaseBond(id_, amountLessFee, minAmountOut_);
+        }
+
+        // Allocate fees to protocol and referrer
+        rewards[referrer_][quoteToken] += toReferrer;
+        rewards[_protocol][quoteToken] += toProtocol;
+
+        // Ensure enough payout tokens are available
+        _handleTransfers(id_, amount_, payout, toReferrer + toProtocol);
+
+        // Handle payout to user (either transfer tokens if instant swap or issue bond token)
+        uint48 expiry = _handlePayout(recipient_, payout, payoutToken, vesting);
+
+        emit Bonded(id_, referrer_, amount_, payout);
+
+        return (payout, expiry);
+    }
+
+modifier nonReentrant() {
+        require(locked == 1, "REENTRANCY");
+
+        locked = 2;
+
+        _;
+
+        locked = 1;
+    }
+
+function _handleTransfers(
+        uint256 id_,
+        uint256 amount_,
+        uint256 payout_,
+        uint256 feePaid_
+    ) internal {
+        // Get info from auctioneer
+        (address owner, address callbackAddr, ERC20 payoutToken, ERC20 quoteToken, , ) = _aggregator
+            .getAuctioneer(id_)
+            .getMarketInfoForPurchase(id_);
+
+        // Calculate amount net of fees
+        uint256 amountLessFee = amount_ - feePaid_;
+
+        // Have to transfer to teller first since fee is in quote token
+        // Check balance before and after to ensure full amount received, revert if not
+        // Handles edge cases like fee-on-transfer tokens (which are not supported)
+        uint256 quoteBalance = quoteToken.balanceOf(address(this));
+        quoteToken.safeTransferFrom(msg.sender, address(this), amount_);
+        if (quoteToken.balanceOf(address(this)) < quoteBalance + amount_)
+            revert Teller_UnsupportedToken();
+
+        // If callback address supplied, transfer tokens from user to callback, then execute callback function,
+        // and ensure proper amount of tokens transferred in.
+        if (callbackAddr != address(0)) {
+            // Send quote token to callback transferred in first to allow use during callback
+            quoteToken.safeTransfer(callbackAddr, amountLessFee);
+
+            // Call the callback function to receive payout tokens for payout
+            uint256 payoutBalance = payoutToken.balanceOf(address(this));
+            IBondCallback(callbackAddr).callback(id_, amountLessFee, payout_);
+
+            if (payoutToken.balanceOf(address(this)) < (payoutBalance + payout_))
+                revert Teller_InvalidCallback();
+        } else {
+            // If no callback is provided, transfer tokens from market owner to this contract
+            // for payout.
+            // Check balance before and after to ensure full amount received, revert if not
+            // Handles edge cases like fee-on-transfer tokens (which are not supported)
+            uint256 payoutBalance = payoutToken.balanceOf(address(this));
+            payoutToken.safeTransferFrom(owner, address(this), payout_);
+            if (payoutToken.balanceOf(address(this)) < (payoutBalance + payout_))
+                revert Teller_UnsupportedToken();
+
+            quoteToken.safeTransfer(owner, amountLessFee);
+        }
+    }
+
+function safeTransferFrom(
+        ERC20 token,
+        address from,
+        address to,
+        uint256 amount
+    ) internal {
+        (bool success, bytes memory data) = address(token).call(
+            abi.encodeWithSelector(ERC20.transferFrom.selector, from, to, amount)
+        );
+
+        require(success && (data.length == 0 || abi.decode(data, (bool))), "TRANSFER_FROM_FAILED");
+    }
+
+function safeTransfer(
+        ERC20 token,
+        address to,
+        uint256 amount
+    ) internal {
+        (bool success, bytes memory data) = address(token).call(
+            abi.encodeWithSelector(ERC20.transfer.selector, to, amount)
+        );
+
+        require(success && (data.length == 0 || abi.decode(data, (bool))), "TRANSFER_FAILED");
+    }
+
+function getAuctioneer(uint256 id_) external view returns (IBondAuctioneer);
+
+function getMarketInfoForPurchase(uint256 id_)
+        external
+        view
+        returns (
+            address owner,
+            address callbackAddr,
+            ERC20 payoutToken,
+            ERC20 quoteToken,
+            uint48 vesting,
+            uint256 maxPayout
+        );
+
+mapping(address => uint256) public balanceOf;
+
+function callback(
+        uint256 id_,
+        uint256 inputAmount_,
+        uint256 outputAmount_
+    ) external;
+
+function _handlePayout(
+        address recipient_,
+        uint256 payout_,
+        ERC20 underlying_,
+        uint48 vesting_
+    ) internal override returns (uint48 expiry) {
+        // If there is no vesting time, the deposit is treated as an instant swap.
+        // otherwise, deposit info is stored and payout is available at a future timestamp.
+        // instant swap is denoted by expiry == 0.
+        //
+        // bonds mature with a cliff at a set timestamp
+        // prior to the expiry timestamp, no payout tokens are accessible to the user
+        // after the expiry timestamp, the entire payout can be redeemed
+        //
+        // fixed-expiry bonds mature at a set timestamp
+        // i.e. expiry = day 10. when alice deposits on day 1, her term
+        // is 9 days. when bob deposits on day 2, his term is 8 days.
+        if (vesting_ > uint48(block.timestamp)) {
+            expiry = vesting_;
+            // Fixed-expiry bonds mint ERC-20 tokens
+            bondTokens[underlying_][expiry].mint(recipient_, payout_);
+        } else {
+            // If no expiry, then transfer payout directly to user
+            underlying_.safeTransfer(recipient_, payout_);
+        }
+    }
+
+function mint(address to, uint256 amount) external;
+
+function mulDiv(
+        uint256 a,
+        uint256 b,
+        uint256 denominator
+    ) internal pure returns (uint256 result) {
+        unchecked {
+            // 512-bit multiply [prod1 prod0] = a * b
+            // Compute the product mod 2**256 and mod 2**256 - 1
+            // then use the Chinese Remainder Theorem to reconstruct
+            // the 512 bit result. The result is stored in two 256
+            // variables such that product = prod1 * 2**256 + prod0
+            uint256 prod0; // Least significant 256 bits of the product
+            uint256 prod1; // Most significant 256 bits of the product
+            assembly {
+                let mm := mulmod(a, b, not(0))
+                prod0 := mul(a, b)
+                prod1 := sub(sub(mm, prod0), lt(mm, prod0))
+            }
+
+            // Handle non-overflow cases, 256 by 256 division
+            if (prod1 == 0) {
+                require(denominator > 0);
+                assembly {
+                    result := div(prod0, denominator)
+                }
+                return result;
+            }
+
+            // Make sure the result is less than 2**256.
+            // Also prevents denominator == 0
+            require(denominator > prod1);
+
+            ///////////////////////////////////////////////
+            // 512 by 256 division.
+            ///////////////////////////////////////////////
+
+            // Make division exact by subtracting the remainder from [prod1 prod0]
+            // Compute remainder using mulmod
+            uint256 remainder;
+            assembly {
+                remainder := mulmod(a, b, denominator)
+            }
+            // Subtract 256 bit number from 512 bit number
+            assembly {
+                prod1 := sub(prod1, gt(remainder, prod0))
+                prod0 := sub(prod0, remainder)
+            }
+
+            // Factor powers of two out of denominator
+            // Compute largest power of two divisor of denominator.
+            // Always >= 1.
+            uint256 twos = (type(uint256).max - denominator + 1) & denominator;
+            // Divide denominator by power of two
+            assembly {
+                denominator := div(denominator, twos)
+            }
+
+            // Divide [prod1 prod0] by the factors of two
+            assembly {
+                prod0 := div(prod0, twos)
+            }
+            // Shift in bits from prod1 into prod0. For this we need
+            // to flip `twos` such that it is 2**256 / twos.
+            // If twos is zero, then it becomes one
+            assembly {
+                twos := add(div(sub(0, twos), twos), 1)
+            }
+            prod0 |= prod1 * twos;
+
+            // Invert denominator mod 2**256
+            // Now that denominator is an odd number, it has an inverse
+            // modulo 2**256 such that denominator * inv = 1 mod 2**256.
+            // Compute the inverse by starting with a seed that is correct
+            // correct for four bits. That is, denominator * inv = 1 mod 2**4
+            uint256 inv = (3 * denominator) ^ 2;
+            // Now use Newton-Raphson iteration to improve the precision.
+            // Thanks to Hensel's lifting lemma, this also works in modular
+            // arithmetic, doubling the correct bits in each step.
+            inv *= 2 - denominator * inv; // inverse mod 2**8
+            inv *= 2 - denominator * inv; // inverse mod 2**16
+            inv *= 2 - denominator * inv; // inverse mod 2**32
+            inv *= 2 - denominator * inv; // inverse mod 2**64
+            inv *= 2 - denominator * inv; // inverse mod 2**128
+            inv *= 2 - denominator * inv; // inverse mod 2**256
+
+            // Because the division is now exact we can divide by multiplying
+            // with the modular inverse of denominator. This will give us the
+            // correct result modulo 2**256. Since the precoditions guarantee
+            // that the outcome is less than 2**256, this is the final result.
+            // We don't need to compute the high bits of the result and prod1
+            // is no longer required.
+            result = prod0 * inv;
+            return result;
+        }
+    }
+
+function purchaseBond(
+        uint256 id_,
+        uint256 amount_,
+        uint256 minAmountOut_
+    ) external returns (uint256 payout);

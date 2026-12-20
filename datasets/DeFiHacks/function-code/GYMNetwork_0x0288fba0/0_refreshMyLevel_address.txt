@@ -1,0 +1,20 @@
+struct UserInfo {
+        uint256 totalDepositTokens;
+        uint256 totalDepositDollarValue;
+        uint256 level;
+        uint256 depositId;
+        uint256 totalClaimt;
+    }
+
+mapping(address => UserInfo) public userInfo;
+
+uint256[16] public levels;
+
+function refreshMyLevel(address _user) public {
+        UserInfo storage user = userInfo[_user];
+        for (uint i = 0; i<levels.length ; i++) {
+            if(user.totalDepositDollarValue >= levels[i]) {
+                user.level=i;
+            }
+        }
+    }

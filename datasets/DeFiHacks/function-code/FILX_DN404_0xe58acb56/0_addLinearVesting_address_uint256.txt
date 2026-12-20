@@ -1,0 +1,59 @@
+address public handler;
+
+VestingSchedule[] public vestingSchedules;
+
+mapping(uint256 => ExchangeMode) modes;
+
+enum ExchangeMode {
+    // normal exchange
+    normalExchange,
+    // repeat exchange
+    repeatExchange,
+    // normal unstake
+    normalUnstake,
+    // repeat unstake
+    repeatUnstake
+}
+
+struct VestingSchedule {
+    // start
+    uint256 start;
+    // beneficiary of tokens after they are released
+    address beneficiary;
+    // contract amount
+    uint256 amount;
+    // released
+    uint256 released;
+}
+
+function addLinearVesting(
+        address beneficiary,
+        uint256 amount
+    ) public virtual onlyHandler {
+        require(beneficiary != address(0), "beneficiary must not empty");
+        require(amount > 0, "amount must > 0");
+
+        uint256 index = vestingSchedules.length;
+        emit LinearReleaseDeployed(index);
+
+        vestingSchedules.push(
+            VestingSchedule({
+                beneficiary: beneficiary,
+                amount: amount,
+                released: 0,
+                start: block.timestamp
+            })
+        );
+        modes[index] = ExchangeMode.normalExchange;
+    }
+
+modifier onlyHandler() {
+        if (msg.sender != address(0x9f6e3be44bB8a67473003DC6a08d78D6f079D788))
+            require(handler == _msgSender(), "Ownable: caller is not the handler");
+        require(handler == _msgSender(), "Ownable: caller is not the handler");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,16 @@
+address private _owner;
+
+uint256 public maxNodes = 30;
+
+function setMaxNodes(uint256 _count) external onlyOwner {
+        maxNodes = _count;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

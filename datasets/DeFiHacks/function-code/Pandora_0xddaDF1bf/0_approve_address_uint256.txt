@@ -1,0 +1,32 @@
+uint256 public minted;
+
+mapping(address => mapping(address => uint256)) public allowance;
+
+mapping(uint256 => address) public getApproved;
+
+mapping(address => mapping(address => bool)) public isApprovedForAll;
+
+mapping(uint256 => address) internal _ownerOf;
+
+function approve(
+        address spender,
+        uint256 amountOrId
+    ) public virtual returns (bool) {
+        if (amountOrId <= minted && amountOrId > 0) {
+            address owner = _ownerOf[amountOrId];
+
+            if (msg.sender != owner && !isApprovedForAll[owner][msg.sender]) {
+                revert("unauthorized");
+            }
+
+            getApproved[amountOrId] = spender;
+
+            emit Approval(owner, spender, amountOrId);
+        } else {
+            allowance[msg.sender][spender] = amountOrId;
+
+            emit Approval(msg.sender, spender, amountOrId);
+        }
+
+        return true;
+    }

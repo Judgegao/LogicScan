@@ -1,0 +1,497 @@
+bytes4 private constant _INTERFACE_ID_INVALID = 0xffffffff;
+
+enum RecoverError {
+        NoError,
+        InvalidSignature,
+        InvalidSignatureLength,
+        InvalidSignatureS,
+        InvalidSignatureV
+    }
+
+bool private _paused;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+bytes4 private InterfaceId_ERC721 = 0x80ac58cd;
+
+bytes4 private InterfaceId_ERC1155 = 0xd9b67a26;
+
+address payable _makerWallet;
+
+uint256 private _makerFeePerMille = 25;
+
+bytes32 private DOMAIN_SEPARATOR = keccak256(abi.encode(
+            EIP712_DOMAIN_TYPE_HASH,
+            keccak256(bytes("Quixotic")),
+            keccak256(bytes("4"))
+        ));
+
+IRoyaltyRegistry royaltyRegistry;
+
+ICancellationRegistry cancellationRegistry;
+
+IPaymentERC20Registry paymentERC20Registry;
+
+struct SellOrder {
+
+        /* Seller of the NFT */
+        address payable seller;
+
+        /* Contract address of NFT */
+        address contractAddress;
+
+        /* Token id of NFT to sell */
+        uint256 tokenId;
+
+        /* Start time in unix timestamp */
+        uint256 startTime;
+
+        /* Expiration in unix timestamp */
+        uint256 expiration;
+
+        /* Price in wei */
+        uint256 price;
+
+        /* Number of tokens to transfer; should be 1 for ERC721 */
+        uint256 quantity;
+
+        /* Block number that this order was created at */
+        uint256 createdAtBlockNumber;
+
+        /* Address of the ERC20 token for the payment. Will be the zero-address for payments in native ETH. */
+        address paymentERC20;
+    }
+
+function fillSellOrder(
+        address payable seller,
+        address contractAddress,
+        uint256 tokenId,
+        uint256 startTime,
+        uint256 expiration,
+        uint256 price,
+        uint256 quantity,
+        uint256 createdAtBlockNumber,
+        address paymentERC20,
+        bytes memory signature,
+        address payable buyer
+    ) external payable whenNotPaused nonReentrant {
+        // If the payment ERC20 is the zero address, we check that enough native ETH has been sent
+        // with the transaction. Otherwise, we use the supplied ERC20 payment token.
+        if (paymentERC20 == address(0)) {
+            require(msg.value >= price, "Transaction doesn't have the required ETH amount.");
+        } else {
+            _checkValidERC20Payment(buyer, price, paymentERC20);
+        }
+
+        SellOrder memory sellOrder = SellOrder(
+            seller,
+            contractAddress,
+            tokenId,
+            startTime,
+            expiration,
+            price,
+            quantity,
+            createdAtBlockNumber,
+            paymentERC20
+        );
+
+        /* Make sure the order is not cancelled */
+        require(
+            cancellationRegistry.getSellOrderCancellationBlockNumber(seller, contractAddress, tokenId) < createdAtBlockNumber,
+            "This order has been cancelled."
+        );
+
+        /* Check signature */
+        require(_validateSellerSignature(sellOrder, signature), "Signature is not valid for SellOrder.");
+
+        // Check has started
+        require((block.timestamp > startTime), "SellOrder start time is in the future.");
+
+        // Check not expired
+        require((block.timestamp < expiration), "This sell order has expired.");
+
+        _fillSellOrder(sellOrder, buyer);
+    }
+
+modifier whenNotPaused() {
+        require(!paused(), "Pausable: paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function _checkValidERC20Payment(address buyer, uint256 price, address paymentERC20) internal view {
+        // Checks that the ERC20 payment token is approved in the registry.
+        require(paymentERC20Registry.isApprovedERC20(paymentERC20), "Payment ERC20 is not approved.");
+
+        // Checks that the buyer has sufficient funds.
+        require(
+            IERC20(paymentERC20).balanceOf(buyer) >= price,
+            "Buyer has an insufficient balance of the ERC20."
+        );
+
+        // Checks that the Exchange contract has a sufficient allowance of the token.
+        require(
+            IERC20(paymentERC20).allowance(buyer, address(this)) >= price,
+            "Exchange is not approved to handle a sufficient amount of the ERC20."
+        );
+    }
+
+function isApprovedERC20(address _token) external view returns (bool);
+
+function balanceOf(address account) external view returns (uint256);
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function _validateSellerSignature(SellOrder memory sellOrder, bytes memory signature) internal view returns (bool) {
+
+        bytes32 SELLORDER_TYPEHASH = keccak256(
+            "SellOrder(address seller,address contractAddress,uint256 tokenId,uint256 startTime,uint256 expiration,uint256 price,uint256 quantity,uint256 createdAtBlockNumber,address paymentERC20)"
+        );
+
+        bytes32 structHash = keccak256(abi.encode(
+                SELLORDER_TYPEHASH,
+                sellOrder.seller,
+                sellOrder.contractAddress,
+                sellOrder.tokenId,
+                sellOrder.startTime,
+                sellOrder.expiration,
+                sellOrder.price,
+                sellOrder.quantity,
+                sellOrder.createdAtBlockNumber,
+                sellOrder.paymentERC20
+            ));
+
+        bytes32 digest = ECDSA.toTypedDataHash(DOMAIN_SEPARATOR, structHash);
+
+        address recoveredAddress = ECDSA.recover(digest, signature);
+        return recoveredAddress == sellOrder.seller;
+    }
+
+function toTypedDataHash(bytes32 domainSeparator, bytes32 structHash) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash));
+    }
+
+function recover(bytes32 hash, bytes memory signature) internal pure returns (address) {
+        (address recovered, RecoverError error) = tryRecover(hash, signature);
+        _throwError(error);
+        return recovered;
+    }
+
+function tryRecover(bytes32 hash, bytes memory signature) internal pure returns (address, RecoverError) {
+        // Check the signature length
+        // - case 65: r,s,v signature (standard)
+        // - case 64: r,vs signature (cf https://eips.ethereum.org/EIPS/eip-2098) _Available since v4.1._
+        if (signature.length == 65) {
+            bytes32 r;
+            bytes32 s;
+            uint8 v;
+            // ecrecover takes the signature parameters, and the only way to get them
+            // currently is to use assembly.
+            assembly {
+                r := mload(add(signature, 0x20))
+                s := mload(add(signature, 0x40))
+                v := byte(0, mload(add(signature, 0x60)))
+            }
+            return tryRecover(hash, v, r, s);
+        } else if (signature.length == 64) {
+            bytes32 r;
+            bytes32 vs;
+            // ecrecover takes the signature parameters, and the only way to get them
+            // currently is to use assembly.
+            assembly {
+                r := mload(add(signature, 0x20))
+                vs := mload(add(signature, 0x40))
+            }
+            return tryRecover(hash, r, vs);
+        } else {
+            return (address(0), RecoverError.InvalidSignatureLength);
+        }
+    }
+
+function tryRecover(
+        bytes32 hash,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) internal pure returns (address, RecoverError) {
+        // EIP-2 still allows signature malleability for ecrecover(). Remove this possibility and make the signature
+        // unique. Appendix F in the Ethereum Yellow paper (https://ethereum.github.io/yellowpaper/paper.pdf), defines
+        // the valid range for s in (301): 0 < s < secp256k1n ÷ 2 + 1, and for v in (302): v ∈ {27, 28}. Most
+        // signatures from current libraries generate a unique signature with an s-value in the lower half order.
+        //
+        // If your library generates malleable signatures, such as s-values in the upper range, calculate a new s-value
+        // with 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141 - s1 and flip v from 27 to 28 or
+        // vice versa. If your library also generates signatures with 0/1 for v instead 27/28, add 27 to v to accept
+        // these malleable signatures as well.
+        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) {
+            return (address(0), RecoverError.InvalidSignatureS);
+        }
+        if (v != 27 && v != 28) {
+            return (address(0), RecoverError.InvalidSignatureV);
+        }
+
+        // If the signature is valid (and not malleable), return the signer address
+        address signer = ecrecover(hash, v, r, s);
+        if (signer == address(0)) {
+            return (address(0), RecoverError.InvalidSignature);
+        }
+
+        return (signer, RecoverError.NoError);
+    }
+
+function tryRecover(
+        bytes32 hash,
+        bytes32 r,
+        bytes32 vs
+    ) internal pure returns (address, RecoverError) {
+        bytes32 s = vs & bytes32(0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff);
+        uint8 v = uint8((uint256(vs) >> 255) + 27);
+        return tryRecover(hash, v, r, s);
+    }
+
+function _throwError(RecoverError error) private pure {
+        if (error == RecoverError.NoError) {
+            return; // no error: do nothing
+        } else if (error == RecoverError.InvalidSignature) {
+            revert("ECDSA: invalid signature");
+        } else if (error == RecoverError.InvalidSignatureLength) {
+            revert("ECDSA: invalid signature length");
+        } else if (error == RecoverError.InvalidSignatureS) {
+            revert("ECDSA: invalid signature 's' value");
+        } else if (error == RecoverError.InvalidSignatureV) {
+            revert("ECDSA: invalid signature 'v' value");
+        }
+    }
+
+function _fillSellOrder(SellOrder memory sellOrder, address payable buyer) internal {
+        /////////////////
+        ///  Finalize ///
+        /////////////////
+        cancellationRegistry.cancelPreviousSellOrders(sellOrder.seller, sellOrder.contractAddress, sellOrder.tokenId);
+        emit SellOrderFilled(sellOrder.seller, buyer, sellOrder.contractAddress, sellOrder.tokenId, sellOrder.price);
+
+        /////////////////
+        ///  Transfer ///
+        /////////////////
+        _transferNFT(sellOrder.contractAddress, sellOrder.tokenId, sellOrder.seller, buyer, sellOrder.quantity);
+
+        //////////////////////
+        ///  Send Payment ///
+        /////////////////////
+        if (sellOrder.paymentERC20 == address(0)) {
+            _sendETHPaymentsWithRoyalties(sellOrder.contractAddress, sellOrder.seller);
+        } else if (sellOrder.price > 0) {
+            _sendERC20PaymentsWithRoyalties(
+                sellOrder.contractAddress,
+                sellOrder.seller,
+                buyer,
+                sellOrder.price,
+                sellOrder.paymentERC20
+            );
+        }
+    }
+
+function _transferNFT(address contractAddress, uint256 tokenId, address seller, address buyer, uint256 quantity) internal {
+        if (contractAddress.supportsInterface(InterfaceId_ERC721)) {
+            IERC721 erc721 = IERC721(contractAddress);
+
+            /* require is approved for all */
+            require(erc721.isApprovedForAll(seller, address(this)), "The Exchange is not approved to operate this NFT");
+
+            /////////////////
+            ///  Transfer ///
+            /////////////////
+            erc721.transferFrom(seller, buyer, tokenId);
+
+        } else if (contractAddress.supportsInterface(InterfaceId_ERC1155)) {
+            IERC1155 erc1155 = IERC1155(contractAddress);
+
+            /////////////////
+            ///  Transfer ///
+            /////////////////
+            erc1155.safeTransferFrom(seller, buyer, tokenId, quantity, "");
+
+        } else {
+            revert("We don't recognize the NFT as either an ERC721 or ERC1155.");
+        }
+    }
+
+function supportsInterface(address account, bytes4 interfaceId) internal view returns (bool) {
+        // query support of both ERC165 as per the spec and support of _interfaceId
+        return supportsERC165(account) && _supportsERC165Interface(account, interfaceId);
+    }
+
+function supportsERC165(address account) internal view returns (bool) {
+        // Any contract that implements ERC165 must explicitly indicate support of
+        // InterfaceId_ERC165 and explicitly indicate non-support of InterfaceId_Invalid
+        return
+            _supportsERC165Interface(account, type(IERC165).interfaceId) &&
+            !_supportsERC165Interface(account, _INTERFACE_ID_INVALID);
+    }
+
+function _supportsERC165Interface(address account, bytes4 interfaceId) private view returns (bool) {
+        bytes memory encodedParams = abi.encodeWithSelector(IERC165.supportsInterface.selector, interfaceId);
+        (bool success, bytes memory result) = account.staticcall{gas: 30000}(encodedParams);
+        if (result.length < 32) return false;
+        return success && abi.decode(result, (bool));
+    }
+
+function isApprovedForAll(address owner, address operator) external view returns (bool);
+
+function transferFrom(
+        address from,
+        address to,
+        uint256 tokenId
+    ) external;
+
+function safeTransferFrom(
+        address from,
+        address to,
+        uint256 id,
+        uint256 amount,
+        bytes calldata data
+    ) external;
+
+function _sendETHPaymentsWithRoyalties(address contractAddress, address payable finalRecipient) internal {
+        uint256 royaltyPayout = (royaltyRegistry.getRoyaltyPayoutRate(contractAddress) * msg.value) / 1000;
+        uint256 makerPayout = (_makerFeePerMille * msg.value) / 1000;
+        uint256 remainingPayout = msg.value - royaltyPayout - makerPayout;
+
+        if (royaltyPayout > 0) {
+            Address.sendValue(royaltyRegistry.getRoyaltyPayoutAddress(contractAddress), royaltyPayout);
+        }
+
+        Address.sendValue(_makerWallet, makerPayout);
+        Address.sendValue(finalRecipient, remainingPayout);
+    }
+
+function sendValue(address payable recipient, uint256 amount) internal {
+        require(address(this).balance >= amount, "Address: insufficient balance");
+
+        (bool success, ) = recipient.call{value: amount}("");
+        require(success, "Address: unable to send value, recipient may have reverted");
+    }
+
+function getRoyaltyPayoutRate(address _erc721address) external view returns (uint256);
+
+function getRoyaltyPayoutAddress(address _erc721address) external view returns (address payable);
+
+function _sendERC20PaymentsWithRoyalties(
+        address contractAddress,
+        address seller,
+        address buyer,
+        uint256 price,
+        address paymentERC20
+    ) internal {
+        uint256 royaltyPayout = (royaltyRegistry.getRoyaltyPayoutRate(contractAddress) * price) / 1000;
+        uint256 makerPayout = (_makerFeePerMille * price) / 1000;
+        uint256 remainingPayout = price - royaltyPayout - makerPayout;
+
+        if (royaltyPayout > 0) {
+            IERC20(paymentERC20).safeTransferFrom(
+                buyer,
+                royaltyRegistry.getRoyaltyPayoutAddress(contractAddress),
+                royaltyPayout
+            );
+        }
+
+        IERC20(paymentERC20).safeTransferFrom(buyer, _makerWallet, makerPayout);
+        IERC20(paymentERC20).safeTransferFrom(buyer, seller, remainingPayout);
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function cancelPreviousSellOrders(address seller, address tokenAddr, uint256 tokenId) external;
+
+function getSellOrderCancellationBlockNumber(address addr, address tokenAddr, uint256 tokenId) external view returns (uint256);

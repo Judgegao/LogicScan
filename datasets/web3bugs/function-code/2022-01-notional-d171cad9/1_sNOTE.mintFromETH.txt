@@ -1,0 +1,250 @@
+mapping(address => uint256) private _balances;
+
+uint256 private _totalSupply;
+
+struct Checkpoint {
+        uint32 fromBlock;
+        uint224 votes;
+    }
+
+mapping(address => address) private _delegates;
+
+mapping(address => Checkpoint[]) private _checkpoints;
+
+Checkpoint[] private _totalSupplyCheckpoints;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+struct AccountCoolDown {
+        uint32 redeemWindowBegin;
+        uint32 redeemWindowEnd;
+    }
+
+mapping(address => AccountCoolDown) public accountCoolDown;
+
+function mintFromETH() payable external nonReentrant {
+        IAsset[] memory assets = new IAsset[](2);
+        assets[0] = IAsset(address(0));
+        assets[1] = IAsset(address(NOTE));
+        uint256[] memory maxAmountsIn = new uint256[](2);
+        maxAmountsIn[0] = msg.value;
+        maxAmountsIn[1] = 0;
+
+        _mintFromAssets(assets, maxAmountsIn);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function _mintFromAssets(IAsset[] memory assets, uint256[] memory maxAmountsIn) internal {
+        uint256 bptBefore = BALANCER_POOL_TOKEN.balanceOf(address(this));
+        // Set msgValue when joining via ETH
+        uint256 msgValue = assets[0] == IAsset(address(0)) ? maxAmountsIn[0] : 0;
+
+        BALANCER_VAULT.joinPool{value: msgValue}(
+            NOTE_ETH_POOL_ID,
+            address(this),
+            address(this), // sNOTE will receive the BPT
+            IVault.JoinPoolRequest(
+                assets,
+                maxAmountsIn,
+                abi.encode(
+                    IVault.JoinKind.EXACT_TOKENS_IN_FOR_BPT_OUT,
+                    maxAmountsIn,
+                    0 // Accept however much BPT the pool will give us
+                ),
+                false // Don't use internal balances
+            )
+        );
+        uint256 bptAfter = BALANCER_POOL_TOKEN.balanceOf(address(this));
+
+        // Balancer pool token amounts must increase
+        _mint(msg.sender, bptAfter - bptBefore);
+    }
+
+function _mint(address account, uint256 bptAmount) internal override(ERC20Upgradeable, ERC20VotesUpgradeable) {
+        // Cannot mint if a cooldown is already in effect. If an account mints during a cool down period then they will
+        // be able to redeem the tokens immediately, bypassing the cool down.
+        _requireAccountNotInCoolDown(account);
+
+        // Immediately after minting, we need to satisfy the equality:
+        // (sNOTEToMint * bptBalance) / (totalSupply + sNOTEToMint) == bptAmount
+
+        // Rearranging to get sNOTEToMint on one side:
+        // (sNOTEToMint * bptBalance) = (totalSupply + sNOTEToMint) * bptAmount
+        // (sNOTEToMint * bptBalance) = totalSupply * bptAmount + sNOTEToMint * bptAmount
+        // (sNOTEToMint * bptBalance) - (sNOTEToMint * bptAmount) = totalSupply * bptAmount
+        // sNOTEToMint * (bptBalance - bptAmount) = totalSupply * bptAmount
+        // sNOTEToMint = (totalSupply * bptAmount) / (bptBalance - bptAmount)
+
+        // NOTE: at this point the BPT has already been transferred into the sNOTE contract, so this
+        // bptBalance amount includes bptAmount.
+        uint256 bptBalance = BALANCER_POOL_TOKEN.balanceOf(address(this));
+        uint256 _totalSupply = totalSupply();
+        uint256 sNOTEToMint;
+        if (_totalSupply == 0) {
+            sNOTEToMint = bptAmount;
+        } else {
+            sNOTEToMint = (_totalSupply * bptAmount) / (bptBalance - bptAmount);
+        }
+
+        // Handles event emission, balance update and total supply update
+        super._mint(account, sNOTEToMint);
+    }
+
+function _requireAccountNotInCoolDown(address account) internal view {
+        AccountCoolDown memory coolDown = accountCoolDown[account];
+        // An account is in cool down if the redeem window has begun and the window end has not
+        // passed yet.
+        bool isInCoolDown = (0 < coolDown.redeemWindowBegin && block.timestamp < coolDown.redeemWindowEnd);
+        require(!isInCoolDown, "Account in Cool Down");
+    }
+
+function totalSupply() public view virtual override returns (uint256) {
+        return _totalSupply;
+    }
+
+function _mint(address account, uint256 amount) internal virtual override {
+        super._mint(account, amount);
+        require(totalSupply() <= _maxSupply(), "ERC20Votes: total supply risks overflowing votes");
+
+        _writeCheckpoint(_totalSupplyCheckpoints, _add, amount);
+    }
+
+function _mint(address account, uint256 amount) internal virtual {
+        require(account != address(0), "ERC20: mint to the zero address");
+
+        _beforeTokenTransfer(address(0), account, amount);
+
+        _totalSupply += amount;
+        _balances[account] += amount;
+        emit Transfer(address(0), account, amount);
+
+        _afterTokenTransfer(address(0), account, amount);
+    }
+
+function _beforeTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal override(ERC20Upgradeable) {
+        // Cannot send or receive tokens if a cool down is in effect or else accounts
+        // can bypass the cool down. It's not clear if sending tokens can be used to bypass
+        // the cool down but we restrict it here anyway, there's no clear use case for sending
+        // sNOTE tokens during a cool down.
+        if (to != address(0)) {
+            // Run these checks only when we are not burning tokens. (OZ ERC20 does not allow transfers
+            // to address(0), to == address(0) only when _burn is called).
+            _requireAccountNotInCoolDown(from);
+            _requireAccountNotInCoolDown(to);
+        }
+
+        super._beforeTokenTransfer(from, to, amount);
+    }
+
+function _beforeTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal override(ERC20Upgradeable, ERC20VotesUpgradeable) {
+        // Moves sNOTE checkpoints
+        super._afterTokenTransfer(from, to, amount);
+    }
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual override {
+        super._afterTokenTransfer(from, to, amount);
+
+        _moveVotingPower(delegates(from), delegates(to), amount);
+    }
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function delegates(address account) public view virtual returns (address) {
+        return _delegates[account];
+    }
+
+function _moveVotingPower(
+        address src,
+        address dst,
+        uint256 amount
+    ) private {
+        if (src != dst && amount > 0) {
+            if (src != address(0)) {
+                (uint256 oldWeight, uint256 newWeight) = _writeCheckpoint(_checkpoints[src], _subtract, amount);
+                emit DelegateVotesChanged(src, oldWeight, newWeight);
+            }
+
+            if (dst != address(0)) {
+                (uint256 oldWeight, uint256 newWeight) = _writeCheckpoint(_checkpoints[dst], _add, amount);
+                emit DelegateVotesChanged(dst, oldWeight, newWeight);
+            }
+        }
+    }
+
+function _writeCheckpoint(
+        Checkpoint[] storage ckpts,
+        function(uint256, uint256) view returns (uint256) op,
+        uint256 delta
+    ) private returns (uint256 oldWeight, uint256 newWeight) {
+        uint256 pos = ckpts.length;
+        oldWeight = pos == 0 ? 0 : ckpts[pos - 1].votes;
+        newWeight = op(oldWeight, delta);
+
+        if (pos > 0 && ckpts[pos - 1].fromBlock == block.number) {
+            ckpts[pos - 1].votes = SafeCastUpgradeable.toUint224(newWeight);
+        } else {
+            ckpts.push(Checkpoint({fromBlock: SafeCastUpgradeable.toUint32(block.number), votes: SafeCastUpgradeable.toUint224(newWeight)}));
+        }
+    }
+
+function toUint224(uint256 value) internal pure returns (uint224) {
+        require(value <= type(uint224).max, "SafeCast: value doesn't fit in 224 bits");
+        return uint224(value);
+    }
+
+function toUint32(uint256 value) internal pure returns (uint32) {
+        require(value <= type(uint32).max, "SafeCast: value doesn't fit in 32 bits");
+        return uint32(value);
+    }
+
+function _maxSupply() internal view virtual returns (uint224) {
+        return type(uint224).max;
+    }
+
+function balanceOf(address account) public view virtual override returns (uint256);
+
+function joinPool(
+        bytes32 poolId,
+        address sender,
+        address recipient,
+        JoinPoolRequest memory request
+    ) external payable;

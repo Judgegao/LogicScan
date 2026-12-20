@@ -1,0 +1,23 @@
+address public owner;
+
+string public name;
+
+string public symbol;
+
+function setNameSymbol(string memory _name, string memory _symbol) public onlyOwner {
+        _setNameSymbol(_name, _symbol);
+    }
+
+modifier onlyOwner() virtual {
+        if (msg.sender != owner) revert("unauthorized");
+
+        _;
+    }
+
+function _setNameSymbol(
+        string memory _name,
+        string memory _symbol
+    ) internal {
+        name = _name;
+        symbol = _symbol;
+    }

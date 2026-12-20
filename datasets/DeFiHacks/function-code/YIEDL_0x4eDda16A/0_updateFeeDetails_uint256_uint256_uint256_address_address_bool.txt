@@ -1,0 +1,72 @@
+struct RoleData {
+        mapping(address account => bool) hasRole;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 role => RoleData) private _roles;
+
+bytes32 public constant OPERATOR = keccak256('OPERATOR');
+
+enum FeeType { DEPOSIT, REDEEM, ROTATION }
+
+address payable public feeRecipient;
+
+mapping (FeeType => uint256) public feePercentages;
+
+address public feeAsset;
+
+bool public useUniswap;
+
+uint256 constant MAX_FEE_PERCENTAGE = 10 * UNIT / 100;
+
+function updateFeeDetails(
+        uint256 newDepositFeePercentage,
+        uint256 newRedeemFeePercentage,
+        uint256 newRotationFeePercentage,
+        address payable newFeeRecipient,
+        address newFeeAsset,
+        bool useUniswapFlag
+    )
+    external onlyRole(OPERATOR)
+    {
+        require(
+             (newDepositFeePercentage <= MAX_FEE_PERCENTAGE) &&
+                (newRedeemFeePercentage <= MAX_FEE_PERCENTAGE) &&
+                (newRotationFeePercentage <= MAX_FEE_PERCENTAGE),
+            "mf"
+        );
+        require(newFeeRecipient != address(0), "z4");
+        require(newFeeAsset.code.length > 0, "fa");
+        feePercentages[FeeType.DEPOSIT] = newDepositFeePercentage;
+        feePercentages[FeeType.REDEEM] = newRedeemFeePercentage;
+        feePercentages[FeeType.ROTATION] = newRotationFeePercentage;
+        feeRecipient = newFeeRecipient;
+        feeAsset = newFeeAsset;
+        useUniswap = useUniswapFlag;
+        emit FeeDetailsUpdated(
+            newDepositFeePercentage, newRedeemFeePercentage, newRotationFeePercentage,
+            newFeeRecipient, newFeeAsset);
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role);
+        _;
+    }
+
+function _checkRole(bytes32 role) internal view virtual {
+        _checkRole(role, _msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view virtual {
+        if (!hasRole(role, account)) {
+            revert AccessControlUnauthorizedAccount(account, role);
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view virtual returns (bool) {
+        return _roles[role].hasRole[account];
+    }

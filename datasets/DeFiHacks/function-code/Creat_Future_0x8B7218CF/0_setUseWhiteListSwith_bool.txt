@@ -1,0 +1,12 @@
+address public _owner;
+
+bool public useWhiteListSwith = true;
+
+function setUseWhiteListSwith(bool isIn) external onlyOwner {
+        useWhiteListSwith = isIn;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

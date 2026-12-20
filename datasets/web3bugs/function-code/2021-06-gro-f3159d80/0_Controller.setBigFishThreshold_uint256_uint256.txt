@@ -1,0 +1,21 @@
+address private _owner;
+
+uint256 public bigFishThreshold = 100;
+
+uint256 public bigFishAbsoluteThreshold = 0;
+
+function setBigFishThreshold(uint256 _percent, uint256 _absolute) external onlyOwner {
+        require(_percent > 0, "_whaleLimit is 0");
+        bigFishThreshold = _percent;
+        bigFishAbsoluteThreshold = _absolute;
+        emit LogNewBigFishThreshold(_percent, _absolute);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

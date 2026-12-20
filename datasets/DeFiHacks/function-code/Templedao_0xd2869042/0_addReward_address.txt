@@ -1,0 +1,32 @@
+address private _owner;
+
+address[] public rewardTokens;
+
+mapping(address => Reward) public rewardData;
+
+struct Reward {
+        uint40 periodFinish;
+        uint216 rewardRate;  // The reward amount (1e18) per total reward duration
+        uint40 lastUpdateTime;
+        uint216 rewardPerTokenStored;
+    }
+
+function addReward(address _rewardToken) external onlyOwner {
+        require(rewardData[_rewardToken].lastUpdateTime == 0, "exists");
+        rewardTokens.push(_rewardToken);
+        rewardData[_rewardToken].lastUpdateTime = uint40(block.timestamp);
+        rewardData[_rewardToken].periodFinish = uint40(block.timestamp);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

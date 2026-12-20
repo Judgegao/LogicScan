@@ -1,0 +1,21 @@
+address private _owner;
+
+mapping(address => bool) isGuardian;
+
+function setIsGuardian(address addr, bool _isGuardian) public virtual onlyOwner {
+        isGuardian[addr] = _isGuardian;
+        emit SetIsGuardian(addr, _isGuardian);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

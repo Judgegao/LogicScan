@@ -1,0 +1,63 @@
+enum TokenType {UnderlyingToken, cToken, cETH, Ether, NonMintable}
+
+struct Token {
+    address tokenAddress;
+    bool hasTransferFee;
+    int256 decimals;
+    TokenType tokenType;
+}
+
+function notionalCallback(
+        address sender,
+        address account,
+        bytes calldata callbackData
+    ) external returns (uint256) {
+        require(sender == address(this), "Unauthorized callback");
+
+        (
+            address cTokenBorrow,
+            uint256 cTokenRepayAmount,
+            uint16[] memory notionalV2CollateralIds,
+            uint256[] memory notionalV2CollateralAmounts
+        ) = abi.decode(callbackData, (address, uint256, uint16[], uint256[]));
+
+        // Transfer in the underlying amount that was borrowed
+        address underlyingToken = CTokenInterface(cTokenBorrow).underlying();
+        bool success = IERC20(underlyingToken).transferFrom(account, address(this), cTokenRepayAmount);
+        require(success, "Transfer of repayment failed");
+
+        // Use the amount transferred to repay the borrow
+        uint code = CErc20Interface(cTokenBorrow).repayBorrowBehalf(account, cTokenRepayAmount);
+        require(code == 0, "Repay borrow behalf failed");
+
+        for (uint256 i; i < notionalV2CollateralIds.length; i++) {
+            (Token memory assetToken, /* */) = NotionalV2.getCurrency(notionalV2CollateralIds[i]);
+            // Transfer the collateral to this contract so we can deposit it
+            success = CTokenInterface(assetToken.tokenAddress).transferFrom(account, address(this), notionalV2CollateralAmounts[i]);
+            require(success, "cToken transfer failed");
+
+            // Deposit the cToken into the account's portfolio, no free collateral check is triggered here
+            NotionalV2.depositAssetToken(account, notionalV2CollateralIds[i], notionalV2CollateralAmounts[i]);
+        }
+
+        // When this exits a free collateral check will be triggered
+    }
+
+function underlying() external view returns (address);
+
+function transferFrom(address sender, address recipient, uint256 amount) external returns (bool);
+
+function repayBorrowBehalf(address borrower, uint repayAmount) external returns (uint);
+
+function getCurrency(uint16 currencyId)
+        external
+        view
+        returns (Token memory assetToken, Token memory underlyingToken);
+
+function transferFrom(address src, address dst, uint amount) external returns (bool);
+
+function depositAssetToken(
+        address account,
+        uint16 currencyId,
+        uint256 amountExternalPrecision
+    ) external returns (uint256);

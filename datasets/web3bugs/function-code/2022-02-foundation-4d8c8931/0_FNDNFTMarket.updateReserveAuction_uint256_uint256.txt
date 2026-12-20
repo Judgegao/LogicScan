@@ -1,0 +1,44 @@
+struct ReserveAuction {
+    /// @notice The address of the NFT contract.
+    address nftContract;
+    /// @notice The id of the NFT.
+    uint256 tokenId;
+    /// @notice The owner of the NFT which listed it in auction.
+    address payable seller;
+    /// @notice The duration for this auction.
+    uint256 duration;
+    /// @notice The extension window for this auction.
+    uint256 extensionDuration;
+    /// @notice The time at which this auction will not accept any new bids.
+    /// @dev This is `0` until the first bid is placed.
+    uint256 endTime;
+    /// @notice The current highest bidder in this auction.
+    /// @dev This is `address(0)` until the first bid is placed.
+    address payable bidder;
+    /// @notice The latest price of the NFT in this auction.
+    /// @dev This is set to the reserve price, and then to the highest bid once the auction has started.
+    uint256 amount;
+  }
+
+mapping(uint256 => ReserveAuction) private auctionIdToAuction;
+
+function updateReserveAuction(uint256 auctionId, uint256 reservePrice) external onlyValidAuctionConfig(reservePrice) {
+    ReserveAuction storage auction = auctionIdToAuction[auctionId];
+    if (auction.seller != msg.sender) {
+      revert NFTMarketReserveAuction_Only_Owner_Can_Update_Auction(auction.seller);
+    } else if (auction.endTime != 0) {
+      revert NFTMarketReserveAuction_Cannot_Update_Auction_In_Progress();
+    }
+
+    // Update the current reserve price.
+    auction.amount = reservePrice;
+
+    emit ReserveAuctionUpdated(auctionId, reservePrice);
+  }
+
+modifier onlyValidAuctionConfig(uint256 reservePrice) {
+    if (reservePrice == 0) {
+      revert NFTMarketReserveAuction_Must_Set_Non_Zero_Reserve_Price();
+    }
+    _;
+  }

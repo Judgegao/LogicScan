@@ -1,0 +1,29 @@
+address private _owner;
+
+bool public approvedAffilliatesOnly = true;
+
+function changeApprovedAffilliatesOnly() external onlyOwner {
+        approvedAffilliatesOnly = !approvedAffilliatesOnly;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner()
+        public
+        view
+        override(IRCFactory, Ownable)
+        returns (address)
+    {
+        return Ownable.owner();
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }

@@ -1,0 +1,20 @@
+bool private _initializing;
+
+StakingUtils.AutoCompundConfiguration autoConfig;
+
+struct AutoCompundConfiguration {
+        uint256 performaceFee;
+        uint256 compundReward;
+    }
+
+function __AutocompundStaking_init_unchained(StakingUtils.AutoCompundConfiguration memory _autoConfig)
+        public
+        onlyInitializing
+    {
+        autoConfig = _autoConfig;
+    }
+
+modifier onlyInitializing() {
+        require(_initializing, "Initializable: contract is not initializing");
+        _;
+    }

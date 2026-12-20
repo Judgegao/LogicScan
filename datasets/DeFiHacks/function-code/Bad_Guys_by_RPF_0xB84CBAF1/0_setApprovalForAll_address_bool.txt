@@ -1,0 +1,15 @@
+mapping(address => mapping(address => bool)) private _operatorApprovals;
+
+function setApprovalForAll(address operator, bool approved)
+        public
+        override
+    {
+        if (operator == _msgSender()) revert ApproveToCaller();
+
+        _operatorApprovals[_msgSender()][operator] = approved;
+        emit ApprovalForAll(_msgSender(), operator, approved);
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

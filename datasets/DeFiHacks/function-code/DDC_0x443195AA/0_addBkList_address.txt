@@ -1,0 +1,62 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping(bytes32 => uint256) _indexes;
+    }
+
+struct AddressSet {
+        Set _inner;
+    }
+
+EnumerableSet.AddressSet private bkList;
+
+EnumerableSet.AddressSet private weList;
+
+mapping(address => bool) public isManager;
+
+function addBkList(address[] memory _address) public virtual onlyManager {
+        _addBkList(_address);
+    }
+
+modifier onlyManager() {
+        require(isManager[_msgSender()], "Not manager");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _addBkList(address[] memory _address) internal virtual {
+        for (uint i = 0; i < _address.length; i++) {
+            require(!weList.contains(_address[i]), "address is wl");
+            bkList.add(_address[i]);
+        }
+        emit AddBkList(_address);
+    }
+
+function contains(AddressSet storage set, address value) internal view returns (bool) {
+        return _contains(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._indexes[value] != 0;
+    }
+
+function add(AddressSet storage set, address value) internal returns (bool) {
+        return _add(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _add(Set storage set, bytes32 value) private returns (bool) {
+        if (!_contains(set, value)) {
+            set._values.push(value);
+            // The value is stored at length-1, but we add 1 to all indexes
+            // and use 0 as a sentinel value
+            set._indexes[value] = set._values.length;
+            return true;
+        } else {
+            return false;
+        }
+    }

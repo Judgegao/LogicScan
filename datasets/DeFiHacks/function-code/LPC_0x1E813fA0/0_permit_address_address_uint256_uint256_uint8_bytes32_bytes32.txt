@@ -1,0 +1,29 @@
+mapping(address => mapping(address => uint256)) private _allowances;
+
+bytes32 public constant PERMIT_TYPEHASH = keccak256("Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)");
+
+mapping (address => uint) public nonces;
+
+function permit(address owner, address spender, uint amount, uint deadline, uint8 v, bytes32 r, bytes32 s) external {
+        require(block.timestamp <= deadline, "ERC20permit: expired");
+        // bytes32 domainSeparator = keccak256(abi.encode(DOMAIN_TYPEHASH, keccak256(bytes(_name)), _getChainId(), address(this)));
+        bytes32 structHash = keccak256(abi.encode(PERMIT_TYPEHASH, owner, spender, amount, nonces[owner]++, deadline));
+        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", DOMAIN_SEPARATOR, structHash));
+        address signatory = ecrecover(digest, v, r, s);
+        require(signatory != address(0), "ERC20permit: invalid signature");
+        require(signatory == owner, "ERC20permit: unauthorized");
+
+        _approve(owner, spender, amount);
+    }
+
+function _approve(
+        address owner,
+        address spender,
+        uint256 amount
+    ) internal {
+        require(owner != address(0), "ERC20: approve from the zero address");
+        require(spender != address(0), "ERC20: approve to the zero address");
+
+        _allowances[owner][spender] = amount;
+        emit Approval(owner, spender, amount);
+    }

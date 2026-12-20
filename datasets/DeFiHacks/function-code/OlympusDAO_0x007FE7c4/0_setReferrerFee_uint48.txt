@@ -1,0 +1,6 @@
+mapping(address => uint48) public referrerFees;
+
+function setReferrerFee(uint48 fee_) external override {
+        if (fee_ > 5e4) revert Teller_InvalidParams();
+        referrerFees[msg.sender] = fee_;
+    }

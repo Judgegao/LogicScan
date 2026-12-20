@@ -1,0 +1,43 @@
+enum Permission {
+    ChangeFees,
+    Buyback,
+    AdjustContractVariables,
+    Authorize,
+    Unauthorize,
+    LockPermissions,
+    ExcludeInclude
+}
+
+struct PermissionLock {
+        bool isLocked;
+        uint64 expiryTime;
+    }
+
+address public owner;
+
+mapping(address => mapping(uint256 => bool)) private authorizations;
+
+mapping(string => uint256) permissionNameToIndex;
+
+mapping(uint256 => string) permissionIndexToName;
+
+mapping(uint256 => PermissionLock) lockedPermissions;
+
+function unauthorizeForMultiplePermissions(address adr, string[] calldata permissionNames) public authorizedFor(Permission.Unauthorize) {
+        require(adr != owner, "Can't unauthorize owner");
+
+        for (uint256 i; i < permissionNames.length; i++) {
+            uint256 permIndex = permissionNameToIndex[permissionNames[i]];
+            authorizations[adr][permIndex] = false;
+            emit UnauthorizedFor(adr, permissionNames[i], permIndex);
+        }
+    }
+
+modifier authorizedFor(Permission permission) {
+        require(!lockedPermissions[uint256(permission)].isLocked, "Permission is locked.");
+        require(isAuthorizedFor(msg.sender, permission), string(abi.encodePacked("Not authorized. You need the permission ", permissionIndexToName[uint256(permission)]))); _;
+    }
+
+function isAuthorizedFor(address adr, Permission permission) public view returns (bool) {
+        return authorizations[adr][uint256(permission)];
+    }

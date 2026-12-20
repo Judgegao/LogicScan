@@ -1,0 +1,10 @@
+mapping (address => uint256) public _numNFTPerAddress;
+
+mapping (uint256 => uint256) public _owners;
+
+function _burn(address from, address owner, uint256 id) public {
+        require(from == owner, "not owner");
+        _owners[id] = 2**160; // cannot mint it again
+        _numNFTPerAddress[from]--;
+        emit Transfer(from, address(0), id);
+    }

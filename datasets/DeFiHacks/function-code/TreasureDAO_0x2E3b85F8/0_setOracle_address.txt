@@ -1,0 +1,21 @@
+address private _owner;
+
+address public oracle;
+
+function setOracle(address _oracle) public onlyOwner {
+        oracle = _oracle;
+        emit UpdateOracle(_oracle);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

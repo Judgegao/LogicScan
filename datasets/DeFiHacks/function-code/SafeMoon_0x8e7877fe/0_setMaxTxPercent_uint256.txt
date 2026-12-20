@@ -1,0 +1,34 @@
+address private _owner;
+
+uint256 private _tTotal;
+
+uint256 public _maxTxAmount;
+
+function setMaxTxPercent(uint256 maxTxPercent) external onlyOwner {
+        _maxTxAmount = _tTotal.mul(maxTxPercent).div(10**4);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        if (a == 0) return 0;
+        uint256 c = a * b;
+        require(c / a == b, "SafeMath: multiplication overflow");
+        return c;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        require(b > 0, "SafeMath: division by zero");
+        return a / b;
+    }

@@ -1,0 +1,22 @@
+address public admin;
+
+uint256 public floatPercentage;
+
+function changeFloatPercentage(uint256 newFloatPercentage) external onlyAdmin {
+    _changeFloatPercentage(newFloatPercentage);
+    emit FloatPercentageUpdated(newFloatPercentage);
+  }
+
+modifier onlyAdmin() {
+    onlyAdminModifierLogic();
+    _;
+  }
+
+function onlyAdminModifierLogic() internal virtual {
+    require(msg.sender == admin, "not admin");
+  }
+
+function _changeFloatPercentage(uint256 newFloatPercentage) internal virtual {
+    require(newFloatPercentage <= 1e18 && newFloatPercentage > 0); // less than or equal to 100% and greater than 0%
+    floatPercentage = newFloatPercentage;
+  }

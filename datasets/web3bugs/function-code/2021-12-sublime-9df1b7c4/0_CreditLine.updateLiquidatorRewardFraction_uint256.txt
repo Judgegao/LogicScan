@@ -1,0 +1,26 @@
+address private _owner;
+
+uint256 public liquidatorRewardFraction;
+
+function updateLiquidatorRewardFraction(uint256 _rewardFraction) external onlyOwner {
+        _updateLiquidatorRewardFraction(_rewardFraction);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function _updateLiquidatorRewardFraction(uint256 _rewardFraction) internal {
+        require(_rewardFraction <= 10**30, 'Fraction has to be less than 1');
+        liquidatorRewardFraction = _rewardFraction;
+        emit LiquidationRewardFractionUpdated(_rewardFraction);
+    }

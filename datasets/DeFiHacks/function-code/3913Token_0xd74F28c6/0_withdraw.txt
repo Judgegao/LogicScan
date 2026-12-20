@@ -1,0 +1,51 @@
+mapping(address => uint256) _depositTotal;
+
+mapping(address => mapping(address => uint256)) _deposits;
+
+mapping(address => mapping(address => uint256)) internal _dividendTemp;
+
+mapping(address => mapping(address => uint256)) internal _dividendIndex;
+
+mapping(address => uint256) internal _diviendTime;
+
+address internal _v2Pair_usdt;
+
+address internal _v2Pair_9419;
+
+function withdraw() public {
+    address uid = msg.sender;
+    require(hasWithdraw(uid), "no LP");
+
+    address[] memory pairList = new address[](2);
+    pairList[0] = _v2Pair_usdt;
+    pairList[1] = _v2Pair_9419;
+
+    _diviendTime[uid] = 0;
+    for (uint256 i = 0; i < pairList.length; i++) {
+      address pair = pairList[i];
+      uint256 amount = _deposits[uid][pair];
+      if (amount > 0) {
+        _deposits[uid][pair] = 0;
+        _dividendIndex[uid][pair] = 0;
+        _dividendTemp[uid][pair] = 0;
+        _depositTotal[pair] -= amount;
+        IBEP20(pair).transfer(uid, amount);
+      }
+    }
+  }
+
+function hasWithdraw(address uid) public view returns (bool) {
+    return _deposits[uid][_v2Pair_usdt].add(_deposits[uid][_v2Pair_9419]) > 0;
+  }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+    uint256 c = a + b;
+    require(c >= a, "SafeMath: addition overflow");
+
+    return c;
+  }
+
+function transfer(
+    address recipient,
+    uint256 amount
+  ) external virtual returns (bool);

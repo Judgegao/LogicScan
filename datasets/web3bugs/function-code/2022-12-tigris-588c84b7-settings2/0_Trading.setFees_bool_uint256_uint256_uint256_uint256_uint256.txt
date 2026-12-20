@@ -1,0 +1,76 @@
+address private _owner;
+
+uint constant private DIVISION_CONSTANT = 1e10;
+
+struct Fees {
+        uint daoFees;
+        uint burnFees;
+        uint referralFees;
+        uint botFees;
+    }
+
+Fees public openFees = Fees(
+        0,
+        0,
+        0,
+        0
+    );
+
+Fees public closeFees = Fees(
+        0,
+        0,
+        0,
+        0
+    );
+
+uint public vaultFundingPercent;
+
+mapping(address => bool) private _isTrustedForwarder;
+
+function setFees(bool _open, uint _daoFees, uint _burnFees, uint _referralFees, uint _botFees, uint _percent) external onlyOwner {
+        unchecked {
+            require(_daoFees >= _botFees+_referralFees*2);
+            if (_open) {
+                openFees.daoFees = _daoFees;
+                openFees.burnFees = _burnFees;
+                openFees.referralFees = _referralFees;
+                openFees.botFees = _botFees;
+            } else {
+                closeFees.daoFees = _daoFees;
+                closeFees.burnFees = _burnFees;
+                closeFees.referralFees = _referralFees;
+                closeFees.botFees = _botFees;                
+            }
+            require(_percent <= DIVISION_CONSTANT);
+            vaultFundingPercent = _percent;
+        }
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual override returns (address sender) {
+        if (_isTrustedForwarder[msg.sender]) {
+            // The assembly code is more direct than the Solidity version using `abi.decode`.
+            /// @solidity memory-safe-assembly
+            assembly {
+                sender := shr(96, calldataload(sub(calldatasize(), 20)))
+            }
+        } else {
+            return super._msgSender();
+        }
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

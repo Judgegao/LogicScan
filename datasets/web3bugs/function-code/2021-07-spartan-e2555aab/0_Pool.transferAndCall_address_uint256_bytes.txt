@@ -1,0 +1,18 @@
+mapping(address => uint) private _balances;
+
+function transferAndCall(address recipient, uint amount, bytes calldata data) external returns (bool) {
+      _transfer(msg.sender, recipient, amount);
+      iBEP677(recipient).onTokenTransfer(address(this), amount, msg.sender, data); // Amount is passed thru to recipient 
+      return true;
+    }
+
+function _transfer(address sender, address recipient, uint256 amount) internal virtual {
+        require(sender != address(0), "!sender");
+        uint256 senderBalance = _balances[sender];
+        require(senderBalance >= amount, "!balance");
+        _balances[sender] -= amount;
+        _balances[recipient] += amount;
+        emit Transfer(sender, recipient, amount);
+    }
+
+function onTokenTransfer(address token, uint amount, address member,bytes calldata data) external;

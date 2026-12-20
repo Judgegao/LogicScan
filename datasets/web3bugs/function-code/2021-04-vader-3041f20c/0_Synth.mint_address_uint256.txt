@@ -1,0 +1,17 @@
+address public FACTORY;
+
+uint public override totalSupply;
+
+mapping(address => uint) private _balances;
+
+function mint(address account, uint amount) external virtual onlyFACTORY {
+        require(account != address(0), "recipient");
+        totalSupply += amount;
+        _balances[account] += amount;
+        emit Transfer(address(0), account, amount);
+    }
+
+modifier onlyFACTORY() {
+        require(msg.sender == FACTORY, "!FACTORY");
+        _;
+    }

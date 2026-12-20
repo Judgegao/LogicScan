@@ -1,0 +1,20 @@
+address public factory;
+
+IOwnership public ownership;
+
+function setFactory(address _factory) external override onlyOwner {
+        require(_factory != address(0), "ERROR: ZERO_ADDRESS");
+
+        factory = _factory;
+        emit FactorySet(_factory);
+    }
+
+modifier onlyOwner() {
+        require(
+            ownership.owner() == msg.sender,
+            "Restricted: caller is not allowed to operate"
+        );
+        _;
+    }
+
+function owner() external view returns (address);

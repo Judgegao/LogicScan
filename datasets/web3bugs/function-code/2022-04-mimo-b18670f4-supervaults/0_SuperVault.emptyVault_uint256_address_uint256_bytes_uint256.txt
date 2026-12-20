@@ -1,0 +1,82 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes32 public constant DEFAULT_ADMIN_ROLE = 0x00;
+
+IAddressProvider public a;
+
+IGovernanceAddressProvider public ga;
+
+IPool public lendingPool;
+
+function emptyVault(
+    uint256 vaultId,
+    address collateralType,
+    uint256 repayAmount, // Amount, in collateral type, needed to borrow to repay current vault debt
+    bytes calldata dexTxData,
+    uint dexIndex 
+  ) external onlyOwner {
+    // Flashloan collateral and swap for par to repay any outstanding vault debt
+    bytes memory emptyVaultParams = abi.encode(vaultId, dexTxData, dexIndex);
+    bytes memory params = abi.encode(Operation.EMPTY, emptyVaultParams);
+    takeFlashLoan(collateralType, repayAmount, params);
+
+    checkAndSendMIMO();
+
+    // Send remaining par, mimo, and collateral back to the owner
+    require(IERC20(a.stablex()).transfer(msg.sender, IERC20(a.stablex()).balanceOf(address(this))));
+    checkAndSendMIMO();
+
+    IERC20 collateral = IERC20(collateralType);
+    collateral.transfer(msg.sender, collateral.balanceOf(address(this)));
+  }
+
+modifier onlyOwner() {
+    require(hasRole(DEFAULT_ADMIN_ROLE, msg.sender), "SV001");
+    _;
+  }
+
+function hasRole(bytes32 role, address account) public view virtual override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function takeFlashLoan(
+    address asset,
+    uint256 amount,
+    bytes memory params
+  ) internal {
+    uint8 referralCode;
+    address[] memory assets = new address[](1);
+    uint256[] memory amounts = new uint256[](1);
+    uint256[] memory modes = new uint256[](1);
+    (assets[0], amounts[0]) = (asset, amount);
+    lendingPool.flashLoan(address(this), assets, amounts, modes, address(this), params, referralCode);
+  }
+
+function flashLoan(
+    address receiverAddress,
+    address[] calldata assets,
+    uint256[] calldata amounts,
+    uint256[] calldata interestRateModes,
+    address onBehalfOf,
+    bytes calldata params,
+    uint16 referralCode
+  ) external;
+
+function checkAndSendMIMO() internal {
+    if (ga.mimo().balanceOf(address(this)) > 0) {
+      require(ga.mimo().transfer(msg.sender, ga.mimo().balanceOf(address(this))));
+    }
+  }
+
+function mimo() external view returns (IMIMO);
+
+function balanceOf(address account) external view returns (uint256);
+
+function transfer(address to, uint256 amount) external returns (bool);
+
+function stablex() external view returns (address);

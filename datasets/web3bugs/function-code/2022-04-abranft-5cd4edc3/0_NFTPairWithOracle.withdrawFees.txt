@@ -1,0 +1,19 @@
+IERC20 public asset;
+
+uint256 public feesEarnedShare;
+
+function withdrawFees() public {
+        address to = masterContract.feeTo();
+
+        uint256 _share = feesEarnedShare;
+        if (_share > 0) {
+            bentoBox.transfer(asset, address(this), to, _share);
+            feesEarnedShare = 0;
+        }
+
+        emit LogWithdrawFees(to, _share);
+    }
+
+address public feeTo;
+
+function transfer(IERC20 token, address from, address to, uint256 share) external;

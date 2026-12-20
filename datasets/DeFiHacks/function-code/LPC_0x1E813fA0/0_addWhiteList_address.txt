@@ -1,0 +1,21 @@
+address private _owner;
+
+mapping(address => bool) public isWhiteList;
+
+function addWhiteList(address account) external onlyOwner {
+        require(account != address(0),"account can not be address 0");
+        isWhiteList[account] = true;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,27 @@
+address[] internal vaults;
+
+struct VaultFees {
+        bool active;
+        uint64 mintFee;
+        uint64 randomRedeemFee;
+        uint64 targetRedeemFee;
+        uint64 randomSwapFee;
+        uint64 targetSwapFee;
+    }
+
+mapping(uint256 => VaultFees) private _vaultFees;
+
+address private _owner;
+
+function disableVaultFees(uint256 vaultId) public virtual override {
+        if (msg.sender != owner()) {
+            address vaultAddr = vaults[vaultId];
+            require(msg.sender == vaultAddr, "Not vault");
+        }
+        delete _vaultFees[vaultId];
+        emit DisableVaultFees(vaultId);
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }

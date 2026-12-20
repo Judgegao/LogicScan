@@ -1,0 +1,40 @@
+struct RoleData {
+        mapping(address account => bool) hasRole;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 role => RoleData) private _roles;
+
+IOracleConnector public oracle;
+
+bytes32 public constant ORACLE_MGR = keccak256('ORACLE_MGR');
+
+function updateOracle(address newOracle) external onlyRole(ORACLE_MGR)
+    {
+        require(newOracle.code.length > 0, "oc");
+        oracle = IOracleConnector(newOracle);
+        emit OracleUpdated(newOracle);
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role);
+        _;
+    }
+
+function _checkRole(bytes32 role) internal view virtual {
+        _checkRole(role, _msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view virtual {
+        if (!hasRole(role, account)) {
+            revert AccessControlUnauthorizedAccount(account, role);
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view virtual returns (bool) {
+        return _roles[role].hasRole[account];
+    }

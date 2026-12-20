@@ -1,0 +1,17 @@
+address public owner;
+
+bool public onlyOwnerCanUpdateRegistry;
+
+function restrictRegistryUpdate(bool _onlyOwnerCanUpdateRegistry) public ownerOnly {
+        // change the permission to update the contract-registry
+        onlyOwnerCanUpdateRegistry = _onlyOwnerCanUpdateRegistry;
+    }
+
+modifier ownerOnly {
+        _ownerOnly();
+        _;
+    }
+
+function _ownerOnly() internal view {
+        require(msg.sender == owner, "ERR_ACCESS_DENIED");
+    }

@@ -1,0 +1,14 @@
+mapping(address => bool) public operators;
+
+mapping(address => bool) public isDividendExempt;
+
+function setisDividendExempts(address[] memory account, bool excluded) public onlyOperator {
+        for (uint256 index = 0; index < account.length; index++) {
+            isDividendExempt[account[index]] = excluded;
+        }
+    }
+
+modifier onlyOperator() {
+        require(operators[msg.sender], "Operator: caller is not the operator");
+        _;
+    }

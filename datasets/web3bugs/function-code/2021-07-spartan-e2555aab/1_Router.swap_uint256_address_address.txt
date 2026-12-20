@@ -1,0 +1,179 @@
+address public BASE;
+
+address public WBNB;
+
+uint private maxTrades;
+
+uint private eraLength;
+
+uint public normalAverageFee;
+
+uint private arrayFeeSize;
+
+uint [] private feeArray;
+
+uint private lastMonth;
+
+mapping(address=> uint) public mapAddress_30DayDividends;
+
+mapping(address=> uint) public mapAddress_Past30DayPoolDividends;
+
+function swap(uint256 inputAmount, address fromToken, address toToken) external payable{
+        swapTo(inputAmount, fromToken, toToken, msg.sender);
+    }
+
+function swapTo(uint256 inputAmount, address fromToken, address toToken, address member) public payable{
+        require(fromToken != toToken); // Tokens must not be the same
+        if(fromToken == BASE){
+            buyTo(inputAmount, toToken, member); // Swap SPARTA to TOKEN & tsf to user
+        } else if(toToken == BASE) {
+            sellTo(inputAmount, fromToken, member); // Swap TOKEN to SPARTA & tsf to user
+        } else {
+            address _poolTo = iPOOLFACTORY(_DAO().POOLFACTORY()).getPool(toToken); // Get pool address
+            uint feey = sellTo(inputAmount, fromToken, _poolTo); // Swap TOKEN to SPARTA & tsf to pool
+            address _toToken = toToken;
+            if(toToken == address(0)){_toToken = WBNB;} // Handle BNB -> WBNB
+            (uint _zz, uint _feez) = Pool(_poolTo).swap(_toToken); // Swap SPARTA to TOKEN & tsf to ROUTER
+            uint fee = feey+(_feez); // Get total slip fees
+            getsDividend(_poolTo, fee); // Check for dividend & tsf it to pool
+            _handleTransferOut(toToken, _zz, member); // Transfer TOKEN to user
+        }
+    }
+
+function buyTo(uint amount, address token, address member) public {
+        address _pool = iPOOLFACTORY(_DAO().POOLFACTORY()).getPool(token); // Get the pool address
+        _handleTransferIn(BASE, amount, _pool); // Transfer SPARTA to pool
+        uint fee;
+        if(token != address(0)){
+            (, uint feey) = Pool(_pool).swapTo(token, member); // Swap SPARTA to TOKEN & tsf to user
+            fee = feey;
+        } else {
+            (uint outputAmount, uint feez) = Pool(_pool).swap(WBNB); // Swap SPARTA to WBNB
+            _handleTransferOut(token, outputAmount, member); // Unwrap to BNB & tsf to user
+            fee = feez;
+        }
+        getsDividend(_pool, fee); // Check for dividend & tsf it to pool
+    }
+
+function _DAO() internal view returns(iDAO) {
+        return iBASE(BASE).DAO();
+    }
+
+function DAO() external view returns (iDAO);
+
+function _handleTransferIn(address _token, uint256 _amount, address _pool) internal returns(uint256 actual){
+        if(_amount > 0) {
+            if(_token == address(0)){
+                require((_amount == msg.value));
+                (bool success, ) = payable(WBNB).call{value: _amount}(""); // Wrap BNB
+                require(success, "!send");
+                iBEP20(WBNB).transfer(_pool, _amount); // Transfer WBNB from ROUTER to pool
+                actual = _amount;
+            } else {
+                uint startBal = iBEP20(_token).balanceOf(_pool); // Get prior TOKEN balance of pool
+                iBEP20(_token).transferFrom(msg.sender, _pool, _amount); // Transfer TOKEN to pool
+                actual = iBEP20(_token).balanceOf(_pool)-(startBal); // Get received TOKEN amount
+            }
+        }
+    }
+
+function transfer(address, uint256) external returns (bool);
+
+function balanceOf(address) external view returns (uint256);
+
+function transferFrom(address, address, uint256) external returns (bool);
+
+function _handleTransferOut(address _token, uint256 _amount, address _recipient) internal {
+        if(_amount > 0) {
+            if (_token == address(0)) {
+                iWBNB(WBNB).withdraw(_amount); // Unwrap WBNB to BNB
+                (bool success, ) = payable(_recipient).call{value:_amount}("");  // Send BNB to recipient
+                require(success, "!send");
+            } else {
+                iBEP20(_token).transfer(_recipient, _amount); // Transfer TOKEN to recipient
+            }
+        }
+    }
+
+function withdraw(uint256) external;
+
+function getsDividend(address _pool, uint fee) internal {
+        if(iPOOLFACTORY(_DAO().POOLFACTORY()).isCuratedPool(_pool) == true){
+            addTradeFee(fee); // Add fee to array for avgFee calcs etc
+            addDividend(_pool, fee); // Check and tsf dividend to pool
+        }
+    }
+
+function addTradeFee(uint _fee) internal {
+        uint totalTradeFees = 0;
+        uint arrayFeeLength = feeArray.length;
+        if(arrayFeeLength < arrayFeeSize){
+            feeArray.push(_fee); // Build array until it is == arrayFeeSize
+        } else {
+            addFee(_fee); // If array is required length; shift in place of oldest item
+            for(uint i = 0; i < arrayFeeSize; i++){
+                totalTradeFees = totalTradeFees + feeArray[i]; // NET sum of feeArray
+            }
+        }
+        normalAverageFee = totalTradeFees / arrayFeeSize; // Calc average fee
+    }
+
+function addFee(uint _fee) internal {
+        uint n = feeArray.length; // 20
+        for (uint i = n - 1; i > 0; i--) {
+            feeArray[i] = feeArray[i - 1];
+        }
+        feeArray[0] = _fee;
+    }
+
+function addDividend(address _pool, uint256 _fees) internal {
+        if(!(normalAverageFee == 0)){
+            uint reserve = iBEP20(BASE).balanceOf(_DAO().RESERVE()); // Get SPARTA balance in the RESERVE contract
+            if(!(reserve == 0)){
+                uint dailyAllocation = (reserve / eraLength) / maxTrades; // Calculate max dividend
+                uint numerator = _fees * dailyAllocation;
+                uint feeDividend = numerator / (_fees + normalAverageFee); // Calculate actual dividend
+                revenueDetails(feeDividend, _pool); // Add to revenue metrics
+                iRESERVE(_DAO().RESERVE()).grantFunds(feeDividend, _pool); // Transfer dividend from RESERVE to POOL
+                Pool(_pool).sync(); // Sync the pool balances to attribute the dividend to the existing LPers
+            }
+        }
+    }
+
+function revenueDetails(uint _fees, address _pool) internal {
+        if(lastMonth == 0){
+            lastMonth = block.timestamp;
+        }
+        if(block.timestamp <= lastMonth + 2592000){ // 30 days
+            mapAddress_30DayDividends[_pool] = mapAddress_30DayDividends[_pool] + _fees;
+        } else {
+            lastMonth = block.timestamp;
+            mapAddress_Past30DayPoolDividends[_pool] = mapAddress_30DayDividends[_pool];
+            mapAddress_30DayDividends[_pool] = 0;
+            mapAddress_30DayDividends[_pool] = mapAddress_30DayDividends[_pool] + _fees;
+        }
+    }
+
+function RESERVE() external view returns(address);
+
+function grantFunds(uint, address) external;
+
+function sync() external;
+
+function POOLFACTORY() external view returns(address);
+
+function isCuratedPool(address) external view returns (bool);
+
+function getPool(address) external view returns(address);
+
+function swapTo(address token, address member) public payable returns (uint outputAmount, uint fee);
+
+function swap(address token) external returns (uint outputAmount, uint fee);
+
+function sellTo(uint amount, address token, address member) public payable returns (uint){
+        address _pool = iPOOLFACTORY(_DAO().POOLFACTORY()).getPool(token); // Get pool address
+        _handleTransferIn(token, amount, _pool); // Transfer TOKEN to pool
+        (, uint fee) = Pool(_pool).swapTo(BASE, member); // Swap TOKEN to SPARTA & transfer to user
+        getsDividend(_pool, fee); // Check for dividend & tsf it to pool
+        return fee;
+    }

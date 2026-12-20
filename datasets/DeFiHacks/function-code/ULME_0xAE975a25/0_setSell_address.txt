@@ -1,0 +1,29 @@
+struct Role {
+        mapping (address => bool) bearer;
+    }
+
+Roles.Role private _minters;
+
+address public _sell;
+
+function setSell(address token) public onlyMinter {
+        _sell=token;
+    }
+
+modifier onlyMinter() {
+        require(isMinter(_msgSender()), "MinterRole: caller does not have the Minter role");
+        _;
+    }
+
+function _msgSender() internal view returns (address payable) {
+        return msg.sender;
+    }
+
+function isMinter(address account) public view returns (bool) {
+        return _minters.has(account);
+    }
+
+function has(Role storage role, address account) internal view returns (bool) {
+        require(account != address(0), "Roles: account is the zero address");
+        return role.bearer[account];
+    }

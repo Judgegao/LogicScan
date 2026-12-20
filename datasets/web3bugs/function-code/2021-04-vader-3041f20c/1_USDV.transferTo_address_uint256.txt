@@ -1,0 +1,102 @@
+uint public override totalSupply;
+
+mapping(address => uint) private _balances;
+
+uint public nextEraTime;
+
+uint public blockDelay;
+
+address public VADER;
+
+address public VAULT;
+
+address public ROUTER;
+
+mapping(address => uint) public lastBlock;
+
+function transferTo(address recipient, uint amount) external virtual override returns (bool) {
+        _transfer(tx.origin, recipient, amount);
+        return true;
+    }
+
+function _transfer(address sender, address recipient, uint amount) internal virtual {
+        if(amount > 0){                                     // Due to design, this function may be called with 0
+            require(sender != address(0), "sender");
+            _balances[sender] -= amount;
+            _balances[recipient] += amount;
+            emit Transfer(sender, recipient, amount);
+            _checkIncentives();
+        }
+    }
+
+function _checkIncentives() private {
+        if (block.timestamp >= nextEraTime && emitting()) {                 // If new Era
+            nextEraTime = block.timestamp + iVADER(VADER).secondsPerEra(); 
+            uint _balance = iERC20(VADER).balanceOf(address(this));         // Get spare VADER
+            if(_balance > 4){
+                uint _USDVShare = _balance/2;                                   // Get 50%
+                _convert(address(this), _USDVShare);                            // Convert it
+                if(balanceOf(address(this)) > 2){
+                    _transfer(address(this), ROUTER, balanceOf(address(this)) / 2);              // Send half USDV to ROUTER
+                    _transfer(address(this), VAULT, balanceOf(address(this)));                   // Send rest to VAULT
+                }
+                iERC20(VADER).transfer(ROUTER, iERC20(VADER).balanceOf(address(this))/2);   // Send half VADER to ROUTER
+                iERC20(VADER).transfer(VAULT, iERC20(VADER).balanceOf(address(this)));      // Send rest to VAULT
+            }
+        }
+    }
+
+function emitting() public view returns(bool){
+        return iVADER(VADER).emitting();
+    }
+
+function emitting() external view returns (bool);
+
+function _convert(address _member, uint amount) internal flashProof returns(uint _convertAmount){
+        if(minting()){
+            lastBlock[tx.origin] = block.number;                    // Record first
+            iERC20(VADER).burn(amount);
+            _convertAmount = iROUTER(ROUTER).getUSDVAmount(amount); // Critical pricing functionality
+            _mint(_member, _convertAmount);
+        }
+    }
+
+function minting() public view returns(bool){
+        return iVADER(VADER).minting();
+    }
+
+function minting() external view returns (bool);
+
+function _mint(address account, uint amount) internal virtual {
+        if(amount > 0){                                     // Due to design, this function may be called with 0
+            require(account != address(0), "recipient");
+            totalSupply += amount;
+            _balances[account] += amount;
+            emit Transfer(address(0), account, amount);
+        }
+    }
+
+modifier flashProof() {
+        require(isMature(), "No flash");
+        _;
+    }
+
+function isMature() public view returns(bool isMatured){
+        if(lastBlock[tx.origin] + blockDelay <= block.number){ // Stops an EOA doing a flash attack in same block
+            return true;
+        }
+    }
+
+function burn(uint) external;
+
+function getUSDVAmount(uint vaderAmount) external view returns (uint USDVAmount);
+
+function balanceOf(address account) public view override returns (uint) {
+        return _balances[account];
+    }
+
+function secondsPerEra() external view returns (uint);
+
+function balanceOf(address account) external view returns (uint);
+
+function transfer(address, uint) external returns (bool);

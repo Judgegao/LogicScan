@@ -1,0 +1,30 @@
+address private _owner;
+
+address internal _oldOwner;
+
+uint256 internal lastOwnershipTransfer;
+
+function renounceOwnership() public virtual onlyOwner {
+        _transferOwnership(address(0));
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _transferOwnership(address newOwner) internal virtual {
+        address oldOwner_ = _owner;
+        _oldOwner = oldOwner_;
+        _owner = newOwner;
+        lastOwnershipTransfer = block.timestamp;
+        emit OwnershipTransferred(oldOwner_, newOwner);
+    }

@@ -1,0 +1,15 @@
+address public owner;
+
+function transferOwnership(address _owner) public virtual onlyOwner {
+        if (_owner == address(0)) revert("invalid owner");
+
+        owner = _owner;
+
+        emit OwnershipTransferred(msg.sender, _owner);
+    }
+
+modifier onlyOwner() virtual {
+        if (msg.sender != owner) revert("unauthorized");
+
+        _;
+    }

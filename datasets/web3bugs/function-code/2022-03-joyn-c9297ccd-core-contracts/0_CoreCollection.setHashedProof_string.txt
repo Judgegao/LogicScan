@@ -1,0 +1,26 @@
+address private _owner;
+
+string public HASHED_PROOF = "";
+
+function setHashedProof(string calldata _proof) external onlyOwner {
+        require(
+            bytes(HASHED_PROOF).length == 0,
+            "CoreCollection: Hashed Proof is set"
+        );
+
+        HASHED_PROOF = _proof;
+        emit NewHashedProof(_proof);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

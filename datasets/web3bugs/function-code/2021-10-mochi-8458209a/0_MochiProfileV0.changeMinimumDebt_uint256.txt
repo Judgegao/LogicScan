@@ -1,0 +1,12 @@
+uint256 public override minimumDebt;
+
+function changeMinimumDebt(uint256 _debt) external override onlyGov {
+        minimumDebt = _debt;
+    }
+
+modifier onlyGov() {
+        require(msg.sender == engine.governance(), "!gov");
+        _;
+    }
+
+function governance() external view returns (address);

@@ -1,0 +1,20 @@
+address private _owner;
+
+address payable _makerWallet;
+
+function setMakerWallet(address payable _newMakerWallet) external onlyOwner {
+        _makerWallet = _newMakerWallet;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

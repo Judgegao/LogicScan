@@ -1,0 +1,80 @@
+IVRFNFTRandomDraw.Settings public settings;
+
+IVRFNFTRandomDraw.CurrentRequest public request;
+
+struct CurrentRequest {
+        /// @notice current chainlink request id
+        uint256 currentChainlinkRequestId;
+        /// @notice current chosen random number
+        uint256 currentChosenTokenId;
+        /// @notice has chosen a random number (in case random number = 0(in case random number = 0)(in case random number = 0)(in case random number = 0)(in case random number = 0)(in case random number = 0)(in case random number = 0)(in case random number = 0)(in case random number = 0))
+        bool hasChosenRandomNumber;
+        /// @notice time lock (block.timestamp) that a re-draw can be issued
+        uint256 drawTimelock;
+    }
+
+struct Settings {
+        /// @notice Token Contract to put up for raffle
+        address token;
+        /// @notice Token ID to put up for raffle
+        uint256 tokenId;
+        /// @notice Token that each (sequential) ID has a entry in the raffle.
+        address drawingToken;
+        /// @notice Start token ID for the drawing (if totalSupply = 20 but the first token is 5 (5-25), setting this to 5 would fix the ordering)
+        uint256 drawingTokenStartId;
+        /// @notice End token ID for the drawing (exclusive) (token ids 0 - 9 would be 10 in this field)
+        uint256 drawingTokenEndId;
+        /// @notice Draw buffer time – time until a re-drawing can occur if the selected user cannot or does not claim the NFT.
+        uint256 drawBufferTime;
+        /// @notice block.timestamp that the admin can recover the NFT (as a safety fallback)
+        uint256 recoverTimelock;
+        /// @notice Chainlink gas keyhash
+        bytes32 keyHash;
+        /// @notice Chainlink subscription id
+        uint64 subscriptionId;
+    }
+
+function winnerClaimNFT() external {
+        // Assume (potential) winner calls this fn, cache.
+        address user = msg.sender;
+
+        // Check if this user has indeed won.
+        if (!hasUserWon(user)) {
+            revert USER_HAS_NOT_WON();
+        }
+
+        // Emit a celebratory event
+        emit WinnerSentNFT(
+            user,
+            address(settings.token),
+            settings.tokenId,
+            settings
+        );
+
+        // Transfer token to the winter.
+        IERC721EnumerableUpgradeable(settings.token).transferFrom(
+            address(this),
+            msg.sender,
+            settings.tokenId
+        );
+    }
+
+function hasUserWon(address user) public view returns (bool) {
+        if (!request.hasChosenRandomNumber) {
+            revert NEEDS_TO_HAVE_CHOSEN_A_NUMBER();
+        }
+
+        return
+            user ==
+            IERC721EnumerableUpgradeable(settings.drawingToken).ownerOf(
+                request.currentChosenTokenId
+            );
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function transferFrom(
+        address from,
+        address to,
+        uint256 tokenId
+    ) external;

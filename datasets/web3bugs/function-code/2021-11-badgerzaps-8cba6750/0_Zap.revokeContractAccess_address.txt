@@ -1,0 +1,16 @@
+address public governance;
+
+mapping (address => bool) public approved;
+
+function revokeContractAccess(address account) external onlyGovernance {
+        _revokeContractAccess(account);
+    }
+
+modifier onlyGovernance() {
+        require(governance == msg.sender, "NOT_OWNER");
+        _;
+    }
+
+function _revokeContractAccess(address account) internal {
+        approved[account] = false;
+    }

@@ -1,0 +1,187 @@
+struct Promotion {
+        address creator;
+        address ticket;
+        IERC20 token;
+        uint216 tokensPerEpoch;
+        uint32 startTimestamp;
+        uint32 epochDuration;
+        uint8 numberOfEpochs;
+    }
+
+mapping(uint256 => Promotion) internal _promotions;
+
+mapping(uint256 => mapping(address => uint256)) internal _claimedEpochs;
+
+function claimRewards(
+        address _user,
+        uint256 _promotionId,
+        uint256[] calldata _epochIds
+    ) external override returns (uint256) {
+        Promotion memory _promotion = _getPromotion(_promotionId);
+
+        uint256 _rewardsAmount;
+        uint256 _userClaimedEpochs = _claimedEpochs[_promotionId][_user];
+
+        for (uint256 index = 0; index < _epochIds.length; index++) {
+            uint256 _epochId = _epochIds[index];
+
+            require(
+                !_isClaimedEpoch(_userClaimedEpochs, _epochId),
+                "TwabRewards/rewards-already-claimed"
+            );
+
+            _rewardsAmount += _calculateRewardAmount(_user, _promotion, _epochId);
+            _userClaimedEpochs = _updateClaimedEpoch(_userClaimedEpochs, _epochId);
+        }
+
+        _claimedEpochs[_promotionId][_user] = _userClaimedEpochs;
+
+        _promotion.token.safeTransfer(_user, _rewardsAmount);
+
+        emit RewardsClaimed(_promotionId, _epochIds, _user, _rewardsAmount);
+
+        return _rewardsAmount;
+    }
+
+function _getPromotion(uint256 _promotionId) internal view returns (Promotion memory) {
+        return _promotions[_promotionId];
+    }
+
+function _isClaimedEpoch(uint256 _userClaimedEpochs, uint256 _epochId)
+        internal
+        pure
+        returns (bool)
+    {
+        return (_userClaimedEpochs >> _epochId) & uint256(1) == 1;
+    }
+
+function _calculateRewardAmount(
+        address _user,
+        Promotion memory _promotion,
+        uint256 _epochId
+    ) internal view returns (uint256) {
+        uint256 _epochDuration = _promotion.epochDuration;
+        uint256 _epochStartTimestamp = _promotion.startTimestamp + (_epochDuration * _epochId);
+        uint256 _epochEndTimestamp = _epochStartTimestamp + _epochDuration;
+
+        require(block.timestamp > _epochEndTimestamp, "TwabRewards/epoch-not-over");
+
+        ITicket _ticket = ITicket(_promotion.ticket);
+
+        uint256 _averageBalance = _ticket.getAverageBalanceBetween(
+            _user,
+            uint64(_epochStartTimestamp),
+            uint64(_epochEndTimestamp)
+        );
+
+        uint64[] memory _epochStartTimestamps = new uint64[](1);
+        _epochStartTimestamps[0] = uint64(_epochStartTimestamp);
+
+        uint64[] memory _epochEndTimestamps = new uint64[](1);
+        _epochEndTimestamps[0] = uint64(_epochEndTimestamp);
+
+        uint256[] memory _averageTotalSupplies = _ticket.getAverageTotalSuppliesBetween(
+            _epochStartTimestamps,
+            _epochEndTimestamps
+        );
+
+        if (_averageTotalSupplies[0] > 0) {
+            return (_promotion.tokensPerEpoch * _averageBalance) / _averageTotalSupplies[0];
+        }
+
+        return 0;
+    }
+
+function getAverageBalanceBetween(
+        address user,
+        uint64 startTime,
+        uint64 endTime
+    ) external view returns (uint256);
+
+function getAverageTotalSuppliesBetween(
+        uint64[] calldata startTimes,
+        uint64[] calldata endTimes
+    ) external view returns (uint256[] memory);
+
+function _updateClaimedEpoch(uint256 _userClaimedEpochs, uint256 _epochId)
+        internal
+        pure
+        returns (uint256)
+    {
+        return _userClaimedEpochs | (uint256(1) << _epochId);
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }

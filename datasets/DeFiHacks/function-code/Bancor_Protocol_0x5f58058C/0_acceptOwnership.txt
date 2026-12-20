@@ -1,0 +1,10 @@
+address public owner;
+
+address public newOwner;
+
+function acceptOwnership() public {
+        require(msg.sender == newOwner, "ERR_ACCESS_DENIED");
+        emit OwnerUpdate(owner, newOwner);
+        owner = newOwner;
+        newOwner = address(0);
+    }

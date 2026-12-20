@@ -1,0 +1,401 @@
+row_number,address_url,address,contract_name,compiler,version,balance,txns,setting
+1,https://etherscan.io/address/0x794e0dB814fc11eE5c6988BdDb3858CA89Bdd87F#code,0x794e0dB814fc11eE5c6988BdDb3858CA89Bdd87F,StarMosaic,Solidity(Json),0.8.30,0 ETH,3,Optimization Enabled
+2,https://etherscan.io/address/0x9c6ab946FE58875d899d45051C2616FdEBc1f5d1#code,0x9c6ab946FE58875d899d45051C2616FdEBc1f5d1,Nikito,Solidity(Json),0.8.28,0 ETH,2,-
+3,https://etherscan.io/address/0x5d5565c0B4547798De3165110030b2b7Ec7F3Bc3#code,0x5d5565c0B4547798De3165110030b2b7Ec7F3Bc3,StarHollow,Solidity(Json),0.8.30,0 ETH,2,Optimization Enabled
+4,https://etherscan.io/address/0xfA047A91E1841B166c9479F9dc51c355DB60b2Dc#code,0xfA047A91E1841B166c9479F9dc51c355DB60b2Dc,DfiFeeSwapV3,Solidity(Json),0.8.24,0 ETH,1,Optimization Enabled; Constructor Arguments
+5,https://etherscan.io/address/0xAB3E1Dae90750609581023738DF5EFBC18aAE0b8#code,0xAB3E1Dae90750609581023738DF5EFBC18aAE0b8,EtherSpiral,Solidity(Json),0.8.30,0 ETH,2,Optimization Enabled
+6,https://etherscan.io/address/0x7dD3AB088e5b6F4cd0c366eDaE81C5AC10A6e779#code,0x7dD3AB088e5b6F4cd0c366eDaE81C5AC10A6e779,Timelock,Solidity(Json),0.5.16,0 ETH,1,Optimization Enabled; Constructor Arguments
+7,https://etherscan.io/address/0x788d9c4baf536952ad8d008abbca265fa1124f9e#code,0x788D9c4bAF536952ad8D008ABbca265Fa1124F9e,AltLayerAdapter,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+8,https://etherscan.io/address/0x124a4ee9628680c75343faea175927432c5c164f#code,0x124A4ee9628680c75343faEA175927432C5c164F,FlokiStakingAdapter,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+9,https://etherscan.io/address/0x2f8c355c896fd2cedf85a2bdcf2545a6b2cdfa5b#code,0x2F8C355c896Fd2CeDf85a2Bdcf2545A6b2cdFa5B,CelerAdapter,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+10,https://etherscan.io/address/0x03018407E94cc7E18A084fBb63e5689ca17F9c3F#code,0x03018407E94cc7E18A084fBb63e5689ca17F9c3F,TokenFactory,Solidity(Json),0.8.24,0 ETH,2,Optimization Enabled; Constructor Arguments
+11,https://etherscan.io/address/0x7A182455df63e2d3ac2dAf100f9D6Cb4f56AC044#code,0x7A182455df63e2d3ac2dAf100f9D6Cb4f56AC044,TokenpadHook,Solidity(Json),0.8.24,0 ETH,0,Optimization Enabled; Constructor Arguments
+12,https://etherscan.io/address/0xc0c98face6d31e0501e743b72d247749d6c1770c#code,0xc0C98FaCE6D31E0501E743B72d247749d6C1770c,FluidAdapterExtension,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+13,https://etherscan.io/address/0x02173a3962133a1a49f4a1a056c2afb5e8c99ddd#code,0x02173a3962133a1A49F4a1A056C2afB5e8c99Ddd,FluidAdapter,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+14,https://etherscan.io/address/0x43096dc1f25a640B987E7DBd83A931F8921D6aCb#code,0x43096dc1f25a640B987E7DBd83A931F8921D6aCb,WARI,Solidity(Json),0.8.34,0 ETH,1,Constructor Arguments
+15,https://etherscan.io/address/0x257eA5652423dd5551Fad18438b35Ef422Ddc01c#code,0x257eA5652423dd5551Fad18438b35Ef422Ddc01c,Lock,Solidity(Json),0.8.31,0 ETH,2,Optimization Enabled
+16,https://etherscan.io/address/0xd9d8ab3e28232d12573fb091dde3a0b68b15a7b8#code,0xD9d8Ab3e28232d12573fB091dde3a0b68B15a7B8,sock,Solidity,0.8.23,0 ETH,162,Optimization Enabled
+17,https://etherscan.io/address/0x05a2596939906B481bb4E5a32DEe5b10434cB4B2#code,0x05a2596939906B481bb4E5a32DEe5b10434cB4B2,Token,Solidity(Json),0.8.33,0 ETH,73,-
+18,https://etherscan.io/address/0x197054443e8cb0bbb5f34a72b7c5fd7889de3f6b#code,0x197054443E8Cb0BBb5F34A72B7c5fD7889de3F6B,MultiMorphoCustomStrategyHelper,Solidity(Json),0.8.29,0 ETH,1,Optimization Enabled; Constructor Arguments
+19,https://etherscan.io/address/0x12fd3db5ae10615873a4eadbe4085d0698965139#code,0x12fd3dB5Ae10615873a4eadbE4085d0698965139,AutomateAttention,Solidity(Json),0.8.30,0 . 05 ETH,6,Optimization Enabled; Constructor Arguments
+20,https://etherscan.io/address/0x8C1cE1F5158d11F5a2C6634c294852dd3057a776#code,0x8C1cE1F5158d11F5a2C6634c294852dd3057a776,MemeToken,Solidity(Json),0.8.27,0 ETH,17,Optimization Enabled; Constructor Arguments
+21,https://etherscan.io/address/0x6e8f02f70939ad8fa1497c6b3be5007c9100384e#code,0x6E8F02f70939AD8Fa1497C6b3bE5007c9100384e,Renderer,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+22,https://etherscan.io/address/0xcd84bc27d62e335cea20d1dff70d53f815489e16#code,0xCd84BC27d62e335CEA20d1dfF70d53F815489e16,ArtGenerator,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+23,https://etherscan.io/address/0x368934224d01230de6d6005fce4fe85ab37cee8c#code,0x368934224D01230DE6D6005fce4fe85Ab37CeE8c,ArtGenC,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled
+24,https://etherscan.io/address/0xa181e023e476a759f2423f02d61713db606fb45c#code,0xA181e023E476a759f2423F02D61713Db606Fb45c,ArtGenB,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled
+25,https://etherscan.io/address/0x5f8e7d750e75b44747c058a204d8dea0d18fa5d3#code,0x5F8E7D750E75b44747C058A204D8DEa0D18fA5d3,OnChainLMv2,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+26,https://etherscan.io/address/0x5cec5eda2160e3e28e36ec86770675976be6e66a#code,0x5CEC5EDa2160E3e28e36ec86770675976bE6E66A,sock,Solidity,0.8.23,0 ETH,39,Optimization Enabled
+27,https://etherscan.io/address/0x662CAcFd597bBFdF9d8A4663AC605Dd60602f96b#code,0x662CAcFd597bBFdF9d8A4663AC605Dd60602f96b,MemeToken,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+28,https://etherscan.io/address/0x98eFeE815a6a3b19fA627dd5ae8F064e60e23451#code,0x98eFeE815a6a3b19fA627dd5ae8F064e60e23451,Spice,Solidity,0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+29,https://etherscan.io/address/0x174BAc07Bbeb77b73a38FD3F1e62B76f7a1E937f#code,0x174BAc07Bbeb77b73a38FD3F1e62B76f7a1E937f,Forbidden,Solidity,0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+30,https://etherscan.io/address/0xC5C955c2DB82556Bb7D08814C6d85592B0443a4D#code,0xC5C955c2DB82556Bb7D08814C6d85592B0443a4D,AetheriumXDCIP,Solidity(Json),0.8.20,0 ETH,2,Constructor Arguments
+31,https://etherscan.io/address/0x328a840FD85dF0Caa448e75DDAF3D7CC8A1b6af2#code,0x328a840FD85dF0Caa448e75DDAF3D7CC8A1b6af2,Apparatus,Solidity,0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+32,https://etherscan.io/address/0x22664767c424f724d6be50d32d91c840ce25916f#code,0x22664767C424f724d6BE50d32d91c840ce25916f,SAM,Solidity,0.8.10,0 ETH,16,Constructor Arguments
+33,https://etherscan.io/address/0xcB70A9e846959B1A078065F3867438eA44380c44#code,0xcB70A9e846959B1A078065F3867438eA44380c44,Eden,Solidity,0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+34,https://etherscan.io/address/0x003e1b1bb4ec756177942faaccbf3434beed6dd5#code,0x003e1b1BB4ec756177942faAcCbF3434beED6dd5,fish,Solidity,0.8.26,0 ETH,45,-
+35,https://etherscan.io/address/0x8e4d13a0fa8b74a360bf7fac3ea5e1a62bbddd5c#code,0x8E4D13a0fa8b74a360bf7fAc3EA5E1a62bBddd5C,sock,Solidity,0.8.23,0 ETH,41,Optimization Enabled
+36,https://etherscan.io/address/0xb6b9a817e23657c265badedd3412c71e7d761250#code,0xB6B9A817E23657C265baDedd3412c71e7d761250,DANKSHIB,Solidity,0.8.21,0 ETH,3,-
+37,https://etherscan.io/address/0xdad4ae0ff354e0865bf95489a7c87191fc8bb0af#code,0xdAd4aE0fF354E0865bF95489A7c87191fc8Bb0aF,test,Solidity,0.8.23,0 ETH,8,Optimization Enabled; Constructor Arguments
+38,https://etherscan.io/address/0xc455c76157191679D56AcE356A7d52d0C32A29C4#code,0xc455c76157191679D56AcE356A7d52d0C32A29C4,Contract,Solidity(Json),0.8.23,0 ETH,143,Optimization Enabled
+39,https://etherscan.io/address/0x879B6A0a628dE6Db9CAbf8B51f488a8B3F74E8f8#code,0x879B6A0a628dE6Db9CAbf8B51f488a8B3F74E8f8,MemeToken,Solidity(Json),0.8.27,0 ETH,11,Optimization Enabled; Constructor Arguments
+40,https://etherscan.io/address/0xb0e55733cad988d3c3f0e613ff4d96bfab34b016#code,0xB0e55733caD988D3C3F0E613FF4D96BFab34b016,Token,Solidity,0.8.24,0 ETH,20,Optimization Enabled
+41,https://etherscan.io/address/0x40912d6ddfe2e96db938a183666b339070d6c20d#code,0x40912D6DDfe2e96DB938A183666B339070D6c20d,Token,Solidity,0.8.24,0 ETH,41,Optimization Enabled
+42,https://etherscan.io/address/0x4cD58edC1449Cf54d70701141E251e7AC258d1f5#code,0x4cD58edC1449Cf54d70701141E251e7AC258d1f5,ERC20,Solidity(Json),0.8.34,0 ETH,2,Optimization Enabled; Constructor Arguments
+43,https://etherscan.io/address/0x864f63858536b809395C2aefd96fec372e6236ad#code,0x864f63858536b809395C2aefd96fec372e6236ad,Hahayes,Solidity(Json),0.8.24,0 ETH,86,Optimization Enabled
+44,https://etherscan.io/address/0xfb477e4060141018e84bc0c23777a35ca72581ea#code,0xfb477e4060141018e84Bc0C23777A35Ca72581EA,LighterDepositForwarder,Solidity,0.8.34,0 ETH,1,Constructor Arguments
+45,https://etherscan.io/address/0x0D9592c26bF4A8Ea8E23e99f688384260A28D932#code,0x0D9592c26bF4A8Ea8E23e99f688384260A28D932,MemeToken,Solidity(Json),0.8.27,0 ETH,9,Optimization Enabled; Constructor Arguments
+46,https://etherscan.io/address/0x1405b6f2e1b923c7b5d5585ab9538edb9e297da1#code,0x1405B6F2e1B923c7b5d5585AB9538eDB9e297Da1,ASTEROIDCAT,Solidity,0.8.23,0 ETH,7,-
+47,https://etherscan.io/address/0xBDBea55BcC9FF0533d749C1da9d369E71432f186#code,0xBDBea55BcC9FF0533d749C1da9d369E71432f186,BigBalls,Solidity(Json),0.8.24,0 ETH,1,Optimization Enabled
+48,https://etherscan.io/address/0xe33CDC6d02f9676EFb0456ba2267fd841Fb11608#code,0xe33CDC6d02f9676EFb0456ba2267fd841Fb11608,Contract,Solidity(Json),0.8.24,0 ETH,3,Optimization Enabled
+49,https://etherscan.io/address/0xa0da1fbab2d7a6a33170689ce38a4be2b980070b#code,0xa0DA1fBab2d7a6a33170689cE38a4bE2b980070B,BONE,Solidity,0.8.23,0 ETH,10,Optimization Enabled
+50,https://etherscan.io/address/0xb99d8d50628385c27a35ff73a1e73f62ec721a58#code,0xb99d8d50628385C27A35FF73a1E73F62eC721A58,Token,Solidity,0.8.24,0 ETH,39,Optimization Enabled
+51,https://etherscan.io/address/0x992C014028F095aCE3eE527fB6d2e021ACE7a050#code,0x992C014028F095aCE3eE527fB6d2e021ACE7a050,ERC20StandardToken,Solidity(Json),0.8.30,0 ETH,4,Constructor Arguments
+52,https://etherscan.io/address/0xC747d47bc1AceB102AD6B90839f77D42858dECc2#code,0xC747d47bc1AceB102AD6B90839f77D42858dECc2,CctpBridgeForwarder,Solidity,0.8.34,0 ETH,1,Constructor Arguments
+53,https://etherscan.io/address/0xb0e86cc5199bf2dc67aaf07256fdc32871f45cf7#code,0xb0e86cc5199Bf2dC67aaf07256FdC32871F45cF7,EtherFiDecoderAndSanitizer,Solidity(Json),0.8.21,0 ETH,0,Optimization Enabled
+54,https://etherscan.io/address/0xd90fc0911e85ea5cc625ce7d1f8474e83af6ce99#code,0xD90Fc0911e85eA5cc625ce7D1F8474e83af6ce99,Chip,Solidity,0.8.34,0 ETH,3,Optimization Enabled; Constructor Arguments
+55,https://etherscan.io/address/0x471BCB0286297C18dc61F7Efd343Fa487bb8196b#code,0x471BCB0286297C18dc61F7Efd343Fa487bb8196b,CHAD,Solidity(Json),0.8.24,0 ETH,147,Optimization Enabled
+56,https://etherscan.io/address/0x2bf51540414239306b77041dd7c8ee3cd2c5ae26#code,0x2BF51540414239306b77041dD7C8ee3Cd2c5Ae26,PuffTheMagicDragon,Solidity,0.8.23,0 ETH,28,-
+57,https://etherscan.io/address/0x69860438A87c555849a69b134C631f848dA9b00e#code,0x69860438A87c555849a69b134C631f848dA9b00e,TOKEN,Solidity,0.8.20,0 ETH,167,Optimization Enabled; Constructor Arguments
+58,https://etherscan.io/address/0x10D2573263ABa1cA461eD85D1251Fe125Bd26A02#code,0x10D2573263ABa1cA461eD85D1251Fe125Bd26A02,AOM,Solidity(Json),0.8.34,0 ETH,2,Constructor Arguments
+59,https://etherscan.io/address/0xaa18f45febb143615ad7d3c54f8ef4881287ae60#code,0xAa18F45feBB143615Ad7D3c54f8Ef4881287AE60,meow,Solidity,0.8.26,0 ETH,49,-
+60,https://etherscan.io/address/0x76CC93a7a249075a7B416b462Cda58eca125e4C5#code,0x76CC93a7a249075a7B416b462Cda58eca125e4C5,ETHSecurityBadge,Solidity(Json),0.8.34,0 ETH,1,-
+61,https://etherscan.io/address/0x0128553Bcfa25ECc1D85E4E60aa3784456DA4156#code,0x0128553Bcfa25ECc1D85E4E60aa3784456DA4156,ERC20,Solidity(Json),0.8.34,0 ETH,4,Optimization Enabled; Constructor Arguments
+62,https://etherscan.io/address/0x2fdb2754c20808774e589901e09b2c2a6060cf82#code,0x2fdb2754c20808774e589901e09b2c2a6060cf82,Fountain,Solidity(Json),0.8.30,0 ETH,0,Optimization Enabled; Constructor Arguments
+63,https://etherscan.io/address/0xA5bb6FFa2873cCD312cb2dC5681F1926A5110F85#code,0xA5bb6FFa2873cCD312cb2dC5681F1926A5110F85,TehonoMarketPlaceV10,Solidity(Json),0.8.34,0 ETH,10,-
+64,https://etherscan.io/address/0x30bc5dba1cb6a645e7baa0607bf0494617d150bd#code,0x30BC5DBa1Cb6a645E7bAA0607bf0494617D150Bd,Mutation,Solidity,0.8.28,0 ETH,7,-
+65,https://etherscan.io/address/0xB3EDaBD72D48F2d4c0f5715dF7D34d502b1010e1#code,0xB3EDaBD72D48F2d4c0f5715dF7D34d502b1010e1,KILROY,Solidity(Json),0.8.33,0 ETH,1,-
+66,https://etherscan.io/address/0xb1769b711c958ca9b539c78ea689f056b1061d9d#code,0xb1769b711C958Ca9b539C78ea689f056b1061d9d,Assteroid,Solidity,0.8.25,0 ETH,2,Optimization Enabled
+67,https://etherscan.io/address/0xCc0E7D8CC5e7dcE074d7f219D2e6125839b13808#code,0xCc0E7D8CC5e7dcE074d7f219D2e6125839b13808,KILROY,Solidity(Json),0.8.33,0 ETH,1,-
+68,https://etherscan.io/address/0xdbBDEDbA83c93f6Aa9b79Da59369e4c18E5A6E16#code,0xdbBDEDbA83c93f6Aa9b79Da59369e4c18E5A6E16,Assteroid,Solidity,0.8.25,0 ETH,12,Optimization Enabled
+69,https://etherscan.io/address/0x026B2b67B5Fe4576923D6A787E5a630d5A8F8903#code,0x026B2b67B5Fe4576923D6A787E5a630d5A8F8903,BigBalls,Solidity(Json),0.8.24,0 ETH,15,Optimization Enabled
+70,https://etherscan.io/address/0xd3a458a4b947c19b4beb43175c58bb1c4e6660b7#code,0xD3A458a4B947c19b4BeB43175c58Bb1C4E6660b7,GGWP420690,Solidity,0.8.23,0 ETH,6,Optimization Enabled; Constructor Arguments
+71,https://etherscan.io/address/0x171ea5446f26967cba4d1e21865fc766f4ea26df#code,0x171ea5446F26967cba4d1E21865fc766f4ea26dF,SwaperexUniswapV3FeeWrapper,Solidity(Json),0.8.26,0 ETH,1,Optimization Enabled; Constructor Arguments
+72,https://etherscan.io/address/0xa6c6a69bcef5fb70cd5a2e594a81871c2dfdbabc#code,0xa6C6A69BCEf5Fb70Cd5a2e594a81871C2dFDBabC,AsteroidPrinter,Solidity(Json),0.8.33,0 ETH,50,Optimization Enabled; Constructor Arguments
+73,https://etherscan.io/address/0x6E5355ac9410E6D4A5dd4B0Cb084228Cc1e62e61#code,0x6E5355ac9410E6D4A5dd4B0Cb084228Cc1e62e61,ERC20,Solidity(Json),0.8.34,0 ETH,4,Optimization Enabled; Constructor Arguments
+74,https://etherscan.io/address/0xdccf6426a315128ab0fac5268bd6fd9ae39677d0#code,0xdcCF6426A315128Ab0FAc5268bD6fD9AE39677d0,SimpleToken,Solidity(Json),0.8.24,0 ETH,3,Optimization Enabled; Constructor Arguments
+75,https://etherscan.io/address/0xa7341b4927e6729a2f4e4c06295686f7c65a2a92#code,0xA7341B4927E6729a2F4e4C06295686F7C65A2a92,DividendDistributor,Solidity,0.7.4,0 ETH,0,Constructor Arguments
+76,https://etherscan.io/address/0xefc9a774dd0e178c71fae1b299274da5af6a4d8a#code,0xefC9a774Dd0e178C71fAE1B299274DA5AF6A4d8A,Flerb,Solidity,0.8.25,0 ETH,59,-
+77,https://etherscan.io/address/0x08ee14cdfc21ae06838cfae635629a4f4b3a7be1#code,0x08Ee14cdFC21aE06838cFae635629a4F4b3A7BE1,Token,Solidity,0.8.24,0 ETH,25,Optimization Enabled
+78,https://etherscan.io/address/0x9b4f97f22c417ab00a9e492ae75ae948f40a3cbb#code,0x9B4f97f22C417Ab00a9e492AE75ae948F40A3Cbb,ASTEROIDS,Solidity,0.7.4,0 ETH,180,-
+79,https://etherscan.io/address/0xB5836049781e9f3365533C05864F7E6F376Ee8B2#code,0xB5836049781e9f3365533C05864F7E6F376Ee8B2,OamStakingLocked,Solidity(Json),0.8.24,0 ETH,2,Optimization Enabled; Constructor Arguments
+80,https://etherscan.io/address/0x8e2692b59196f444213A31b21311427D2B4c5C79#code,0x8e2692b59196f444213A31b21311427D2B4c5C79,OlimpusAsteroidToken,Solidity(Json),0.8.24,0 ETH,6,Optimization Enabled; Constructor Arguments
+81,https://etherscan.io/address/0x06B921084edb73f369e3C39Ec2eb5F2516f80C57#code,0x06B921084edb73f369e3C39Ec2eb5F2516f80C57,QuantumStair,Solidity(Json),0.8.30,0 ETH,4,Optimization Enabled
+82,https://etherscan.io/address/0x035edd5d0C506A35951C5E26de4B465787C846AA#code,0x035edd5d0C506A35951C5E26de4B465787C846AA,MemeToken,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+83,https://etherscan.io/address/0xff93d9196F6eb83F5D8c8a63A345324727ceDBF3#code,0xff93d9196F6eb83F5D8c8a63A345324727ceDBF3,SATX,Solidity(Json),0.8.24,0 ETH,10,Optimization Enabled
+84,https://etherscan.io/address/0x0dc511b55bb29af77Ca49F402B1c9708C2d1b70b#code,0x0dc511b55bb29af77Ca49F402B1c9708C2d1b70b,test,Solidity(Json),0.8.23,0 ETH,8,Optimization Enabled; Constructor Arguments
+85,https://etherscan.io/address/0xc4DFf48f84168d3498a5C7487760c178Cb373755#code,0xc4DFf48f84168d3498a5C7487760c178Cb373755,AstroWouf,Solidity(Json),0.8.24,0 ETH,21,Optimization Enabled; Constructor Arguments
+86,https://etherscan.io/address/0xd1763064B51b65416a2158660B38e6Ad43cFe01d#code,0xd1763064B51b65416a2158660B38e6Ad43cFe01d,GROGE,Solidity(Json),0.8.33,0 ETH,1,-
+87,https://etherscan.io/address/0x5B7D5bE0060b72151FdaDa572E580f4e873AEA58#code,0x5B7D5bE0060b72151FdaDa572E580f4e873AEA58,HyperStarling,Solidity(Json),0.8.30,0 ETH,4,Optimization Enabled
+88,https://etherscan.io/address/0xe3dBA262CB6e1fD1d4897E7f6A375a1C875A7cCa#code,0xe3dBA262CB6e1fD1d4897E7f6A375a1C875A7cCa,Contract,Solidity(Json),0.8.24,0 ETH,3,Optimization Enabled
+89,https://etherscan.io/address/0xBd698f12CcEEC7cb4F6a6E77AF51Ba076DDAAB92#code,0xBd698f12CcEEC7cb4F6a6E77AF51Ba076DDAAB92,Contract,Solidity(Json),0.8.24,0 ETH,3,Optimization Enabled
+90,https://etherscan.io/address/0x59a0ecc7ab733ccafabc5eac191ad6612a1bf08d#code,0x59A0ecc7ab733cCAFAbC5EaC191AD6612A1bF08D,ERC4626LendingFacet,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+91,https://etherscan.io/address/0x2d70fd03eeea2dcbe1bba0cc889bea62cf48e4b1#code,0x2D70Fd03EeEa2DcBE1bbA0Cc889bEA62cf48e4b1,YieldBasisLpClaimingFacet,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+92,https://etherscan.io/address/0x595913bf887a9346f0db3ae1baff4f3b61425b46#code,0x595913bF887A9346F0db3AE1BAFF4F3b61425B46,YieldBasisLpFacet,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+93,https://etherscan.io/address/0x4e072662f43da59490203d453da76b7be225573b#code,0x4e072662F43dA59490203d453dA76B7Be225573B,GiveWellFund,Solidity,0.8.30,0 ETH,216,-
+94,https://etherscan.io/address/0x3ec30eDeB6C3e2adC85d6837A2FB1855abf82674#code,0x3ec30eDeB6C3e2adC85d6837A2FB1855abf82674,MorphoVaultV2,Solidity(Json),0.8.25,0 ETH,1,Optimization Enabled
+95,https://etherscan.io/address/0x61CEf5a67ABBBcCe8D7D2283AF09625f757f6Ddb#code,0x61CEf5a67ABBBcCe8D7D2283AF09625f757f6Ddb,ERC4626Vault,Solidity(Json),0.8.25,0 ETH,1,Optimization Enabled
+96,https://etherscan.io/address/0x2eeec88bac1aba4e9f9686518eeaa4103e1f19af#code,0x2eeec88BaC1aba4e9F9686518EeAa4103e1f19Af,PactBridgeFactory,Solidity(Json),0.8.28,0 ETH,3,Optimization Enabled; Constructor Arguments
+97,https://etherscan.io/address/0xBb5848FdE79147A8A4641B0692b33677fB551Ca5#code,0xBb5848FdE79147A8A4641B0692b33677fB551Ca5,Contract,Solidity(Json),0.8.24,0 ETH,3,Optimization Enabled
+98,https://etherscan.io/address/0xb9eaf4a3accb4e748a41b5ede164e2d7c3cd7388#code,0xb9EAf4a3ACCb4E748A41b5EDE164e2d7c3cD7388,PactBridge_CCTP_Near,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled; Constructor Arguments
+99,https://etherscan.io/address/0x0df505dd8d7f8e8da397db487db33762ce62e31c#code,0x0dF505DD8D7F8E8da397dB487Db33762CE62E31c,JDO,Solidity(Json),0.8.17,0 ETH,2,Optimization Enabled
+100,https://etherscan.io/address/0x52ba3c61d6231b5503f6848e9e4064068184b650#code,0x52Ba3C61d6231B5503f6848e9e4064068184b650,test,Solidity,0.8.23,0 . 000181215862389994 ETH,9,Optimization Enabled; Constructor Arguments
+101,https://etherscan.io/address/0x537f729b6673b1eC8E01896B8455d9e107DeBa7C#code,0x537f729b6673b1eC8E01896B8455d9e107DeBa7C,FLORKINU,Solidity(Json),0.8.34,0 ETH,0,-
+102,https://etherscan.io/address/0x1821fF56b775A72205C1bb60d7fB53A163Dcdf7f#code,0x1821fF56b775A72205C1bb60d7fB53A163Dcdf7f,PETALS,Solidity(Json),0.8.24,0 ETH,4,Optimization Enabled
+103,https://etherscan.io/address/0xa58aEc937a23992ee41BC8aC64Dd82fdb3f0e549#code,0xa58aEc937a23992ee41BC8aC64Dd82fdb3f0e549,WrappedHuiCoin,Solidity,0.8.20,0 . 04125537 ETH,503,Optimization Enabled; Constructor Arguments
+104,https://etherscan.io/address/0x830e598236b86bb6d80f4424d88b733dc160c45f#code,0x830e598236b86Bb6d80F4424D88B733DC160c45f,Token,Solidity,0.8.24,0 ETH,18,Optimization Enabled
+105,https://etherscan.io/address/0xadbfd963b0D4d93C63Cfb9c1F58814F5CEDe7fcE#code,0xadbfd963b0D4d93C63Cfb9c1F58814F5CEDe7fcE,MemeToken,Solidity(Json),0.8.27,0 ETH,7,Optimization Enabled; Constructor Arguments
+106,https://etherscan.io/address/0xb4A14498A6d471eE3880367f896894Bc19cD7cc2#code,0xb4A14498A6d471eE3880367f896894Bc19cD7cc2,Interesting,Solidity(Json),0.8.34,0 ETH,2,-
+107,https://etherscan.io/address/0x4d616d10e6b5679bfb0c49a9cdc77719dc987dbf#code,0x4D616D10e6b5679bFb0c49a9CDC77719DC987dbF,Token,Solidity,0.8.24,0 ETH,20,Optimization Enabled
+108,https://etherscan.io/address/0x1bd6fa9405abd732a4c411a20594e6f4862c63ec#code,0x1bD6FA9405AbD732A4c411A20594e6f4862C63eC,Token,Solidity,0.8.24,0 ETH,14,Optimization Enabled
+109,https://etherscan.io/address/0x9856a2c5268b1bee0fead8f21e5267e13c8255e1#code,0x9856A2c5268B1bEE0FeaD8F21e5267e13c8255e1,KururuToken,Solidity(Json),0.8.20,0 ETH,0,Optimization Enabled; Constructor Arguments
+110,https://etherscan.io/address/0xc42fe12ed3EbAA162c16440e64FcDD16071d479b#code,0xc42fe12ed3EbAA162c16440e64FcDD16071d479b,BOJAK,Solidity(Json),0.8.33,0 ETH,1,-
+111,https://etherscan.io/address/0x0E9B64b1fc056730531744dB5AcE19c830b2001f#code,0x0E9B64b1fc056730531744dB5AcE19c830b2001f,CommandAgent,Solidity(Json),0.8.26,0 ETH,22,Optimization Enabled
+112,https://etherscan.io/address/0x65Ca1CB41903118192A3A93B633A8cda414f1068#code,0x65Ca1CB41903118192A3A93B633A8cda414f1068,PUNKS,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+113,https://etherscan.io/address/0x86ac2310C1f344fc50912d8C4234e7bD5B1e2CdD#code,0x86ac2310C1f344fc50912d8C4234e7bD5B1e2CdD,PepeToken,Solidity(Json),0.8.34,0 ETH,1,Constructor Arguments
+114,https://etherscan.io/address/0xDDA309b0B9E85b09375F1f741f399ce3476e8015#code,0xDDA309b0B9E85b09375F1f741f399ce3476e8015,Eggs,Solidity(Json),0.8.34,0 ETH,2,Constructor Arguments
+115,https://etherscan.io/address/0x2fadbfb6b08ef5a268840bc07a7d6792c28b46bb#code,0x2FadbfB6B08Ef5A268840Bc07a7D6792c28b46bB,Token,Solidity,0.8.24,0 ETH,10,Optimization Enabled
+116,https://etherscan.io/address/0xEE15eb824CE6bBa52265265AD108E8eFB45487E3#code,0xEE15eb824CE6bBa52265265AD108E8eFB45487E3,test,Solidity,0.8.23,0 . 000141121426124918 ETH,8,Optimization Enabled; Constructor Arguments
+117,https://etherscan.io/address/0xc9abbad6fd946b88bb7d318e0fb3ce3ff6f6c752#code,0xc9aBBaD6FD946B88bB7d318e0fB3Ce3fF6F6C752,UseLabs_Ticket,Solidity(Json),0.8.24,0 ETH,1,Optimization Enabled; Constructor Arguments
+118,https://etherscan.io/address/0xc077FE713c8646c2acc359fEDa428ecA87e285FF#code,0xc077FE713c8646c2acc359fEDa428ecA87e285FF,SATX,Solidity(Json),0.8.24,0 ETH,13,Optimization Enabled
+119,https://etherscan.io/address/0x8bB5674472d35227C24546CFD782fC71A4758526#code,0x8bB5674472d35227C24546CFD782fC71A4758526,Web3Service,Solidity(Json),0.8.26,0 . 00218083059399288 ETH,2,-
+120,https://etherscan.io/address/0x89fb7cdeee6ee94f31bf2e8b0fe4cd04e37ac04c#code,0x89FB7CDeee6ee94f31bf2E8B0fe4cD04e37Ac04c,ERC20,Solidity,0.8.34,0 ETH,10,Optimization Enabled; Constructor Arguments
+121,https://etherscan.io/address/0xfd0da961e96083b5333425fdb6f0c4735c8a1bc4#code,0xFd0da961E96083b5333425fdb6f0c4735c8a1bC4,ROADSTER,Solidity,0.8.17,0 ETH,15,Optimization Enabled
+122,https://etherscan.io/address/0x2292f6188db27a89c4e741fcc20466ec79f67af0#code,0x2292F6188Db27A89c4e741Fcc20466Ec79F67Af0,Token,Solidity,0.8.24,0 ETH,5,Optimization Enabled
+123,https://etherscan.io/address/0xeF2936D20D2FaC8f95602eeb98a38eCb91F53c50#code,0xeF2936D20D2FaC8f95602eeb98a38eCb91F53c50,GammaBloom,Solidity(Json),0.8.30,0 ETH,4,Optimization Enabled
+124,https://etherscan.io/address/0x139aeb015070cce5bfcda526fed77f9170eb62f4#code,0x139AeB015070cCe5BfcdA526fEd77f9170EB62F4,TaxableERC20,Solidity,0.8.34,0 ETH,30,Optimization Enabled; Constructor Arguments
+125,https://etherscan.io/address/0x616eca2310eb1a0bd620afbf916314f3702dd3b6#code,0x616ecA2310Eb1A0bD620aFBf916314F3702dd3B6,AccountableOpenTerm,Solidity(Json),0.8.27,0 ETH,1,Optimization Enabled
+126,https://etherscan.io/address/0xE0cbD2C0124B63Bc8901c8A64bf48DE112F69c70#code,0xE0cbD2C0124B63Bc8901c8A64bf48DE112F69c70,NODERewardManagementV2,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled
+127,https://etherscan.io/address/0x6637B17Aa151FDfe65E2abcb994E0E639ac3F647#code,0x6637B17Aa151FDfe65E2abcb994E0E639ac3F647,EggsFarmManager,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled; Constructor Arguments
+128,https://etherscan.io/address/0x73Df2B885A1dF210F1b08BD938c6590Ae5703a7f#code,0x73Df2B885A1dF210F1b08BD938c6590Ae5703a7f,IterableMappingV2,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled
+129,https://etherscan.io/address/0x9A0c4BD89d1E3Fd8aA94529A98fd2D60e7420774#code,0x9A0c4BD89d1E3Fd8aA94529A98fd2D60e7420774,Eggs,Solidity(Json),0.8.20,0 ETH,43,Optimization Enabled
+130,https://etherscan.io/address/0x687d28a596af438975f206eca6dd6c91af89164a#code,0x687D28A596aF438975f206eCa6Dd6C91AF89164a,WILLIE,Solidity,0.8.23,0 ETH,34,Optimization Enabled
+131,https://etherscan.io/address/0xD3632611933911a83491120a6997eEc689b4C186#code,0xD3632611933911a83491120a6997eEc689b4C186,WCINUBook,Solidity(Json),0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+132,https://etherscan.io/address/0xe0840d0FCd55C47F14081a0c1D36488957CfE852#code,0xe0840d0FCd55C47F14081a0c1D36488957CfE852,WCINU,Solidity(Json),0.8.34,0 . 1 ETH,4,Optimization Enabled
+133,https://etherscan.io/address/0x9442D60ccB7489B6B378e93F3274578D8a51c47C#code,0x9442D60ccB7489B6B378e93F3274578D8a51c47C,PepeToken,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled; Constructor Arguments
+134,https://etherscan.io/address/0xe3e95e8acbe1d21c680c7e50c825d45d647cd3c6#code,0xe3e95e8ACBE1d21c680C7e50C825D45d647cd3c6,Token,Solidity,0.8.7,0 ETH,45,Optimization Enabled
+135,https://etherscan.io/address/0xddaacc0c9468e69efb9f6a48ec765db0c049a5b0#code,0xddaAcC0C9468e69EFb9F6A48eC765Db0C049A5b0,Token,Solidity,0.8.24,0 ETH,10,Optimization Enabled
+136,https://etherscan.io/address/0xCbaE4053576c32652bFd37D3e8757f5E8Ca2025e#code,0xCbaE4053576c32652bFd37D3e8757f5E8Ca2025e,Contract,Solidity(Json),0.8.24,0 ETH,4,Optimization Enabled
+137,https://etherscan.io/address/0x48fd81ccd1ff24f0baed55a685681a170c3f6726#code,0x48Fd81cCD1FF24F0bAed55A685681A170C3f6726,Token,Solidity,0.8.24,0 ETH,16,Optimization Enabled
+138,https://etherscan.io/address/0xa473f12c181a0de0b32a6f379eef6f4ad7edca4f#code,0xA473F12c181a0de0B32A6F379EEf6f4Ad7edCa4F,Higher,Solidity(Json),0.8.17,0 ETH,0,Optimization Enabled
+139,https://etherscan.io/address/0x4DcC626dE114Ed3C50C0d47159E5E74bE3B888cF#code,0x4DcC626dE114Ed3C50C0d47159E5E74bE3B888cF,ETHGC,Solidity,0.8.23,0 ETH,19,Optimization Enabled
+140,https://etherscan.io/address/0x7e02C41Ec60122629C41Ec4bb0a4df6b5b12Eb06#code,0x7e02C41Ec60122629C41Ec4bb0a4df6b5b12Eb06,Contract,Solidity(Json),0.8.24,0 ETH,3,-
+141,https://etherscan.io/address/0x59b8306ad6441239d9eb2361d2b88e6ec5fcc73d#code,0x59B8306Ad6441239D9eB2361d2b88e6Ec5fcc73D,Token,Solidity,0.8.24,0 ETH,16,Optimization Enabled
+142,https://etherscan.io/address/0xe30ec6cf25dddc79f268ddf34bcb3038909e2111#code,0xE30Ec6cf25dDdC79F268DDf34BCB3038909e2111,Token,Solidity,0.8.24,0 ETH,10,Optimization Enabled
+143,https://etherscan.io/address/0x8d4ee913449ec92994a80078c37fef05da8e02dd#code,0x8d4EE913449ec92994a80078C37fef05da8E02Dd,ZZ100,Solidity,0.8.19,0 ETH,67,-
+144,https://etherscan.io/address/0x6dcabb980b546f179cf62859de4a02870a107484#code,0x6dCaBB980B546f179Cf62859dE4a02870a107484,Token,Solidity,0.8.24,0 ETH,7,Optimization Enabled
+145,https://etherscan.io/address/0x33dc77BBd17354D7adCBF1A6b282A510083f0f1C#code,0x33dc77BBd17354D7adCBF1A6b282A510083f0f1C,AllegraFanClub,Solidity,0.8.17,0 ETH,124,Optimization Enabled
+146,https://etherscan.io/address/0xb3BDb095E018Cd7487b013fcb9F6C503E6C6c3CF#code,0xb3BDb095E018Cd7487b013fcb9F6C503E6C6c3CF,Groupchat,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+147,https://etherscan.io/address/0x096fbd735ccfdfa25366782bbdf30dda8b9960ea#code,0x096FBD735ccFDFa25366782BbdF30dDA8b9960eA,Token,Solidity,0.8.14,0 ETH,12,Optimization Enabled
+148,https://etherscan.io/address/0x7a1F7385A2dcC1AEAe836d5f9465B93EE15C928D#code,0x7a1F7385A2dcC1AEAe836d5f9465B93EE15C928D,MemeToken,Solidity(Json),0.8.27,0 ETH,16,Optimization Enabled; Constructor Arguments
+149,https://etherscan.io/address/0x52f585fce63fdd18d523bc592cf440f50913837b#code,0x52f585fCE63FdD18d523bC592CF440F50913837B,Token,Solidity,0.8.24,0 ETH,12,Optimization Enabled
+150,https://etherscan.io/address/0xe0d17da3d5d21d1eded6f0460c6c28c09dcb9a0d#code,0xe0D17DA3d5d21d1EdED6F0460c6C28C09DCB9A0D,max,Solidity,0.8.18,0 ETH,177,Optimization Enabled
+151,https://etherscan.io/address/0x39733091D1C172d8D2AC649B67B33f3b12055382#code,0x39733091D1C172d8D2AC649B67B33f3b12055382,ALLEGRA,Solidity(Json),0.8.26,0 ETH,134,Optimization Enabled
+152,https://etherscan.io/address/0xf36582b1C8Bea3F03B6B8F587c988e592527689c#code,0xf36582b1C8Bea3F03B6B8F587c988e592527689c,GIVE,Solidity(Json),0.8.23,0 ETH,223,-
+153,https://etherscan.io/address/0x174765935514017D75F3d207982edDD2d0a189B8#code,0x174765935514017D75F3d207982edDD2d0a189B8,MemeToken,Solidity(Json),0.8.27,0 ETH,5,Optimization Enabled; Constructor Arguments
+154,https://etherscan.io/address/0x0603E9052f26b648e2dd7Ae3314FA9DedD3A6B7b#code,0x0603E9052f26b648e2dd7Ae3314FA9DedD3A6B7b,MemeToken,Solidity(Json),0.8.27,0 ETH,4,Optimization Enabled; Constructor Arguments
+155,https://etherscan.io/address/0x9d79C545a7666079F5bF960eA183b6991258b4A3#code,0x9d79C545a7666079F5bF960eA183b6991258b4A3,ASTROUNC,Solidity(Json),0.8.17,0 . 024011829090232842 ETH,16,Optimization Enabled
+156,https://etherscan.io/address/0x18fa477057efe355e343ec2ccee4adb5b2307e54#code,0x18fa477057efE355E343ec2CceE4aDb5b2307E54,Token,Solidity,0.8.24,0 ETH,12,Optimization Enabled
+157,https://etherscan.io/address/0x4abA328E5eeE4959dbdE82cf6547Fb059e434cEa#code,0x4abA328E5eeE4959dbdE82cf6547Fb059e434cEa,Contract,Solidity(Json),0.8.24,0 ETH,10,Optimization Enabled
+158,https://etherscan.io/address/0x9501fCAE40baFe7567c97b1b989C57a617365cD7#code,0x9501fCAE40baFe7567c97b1b989C57a617365cD7,MarkitStaking,Solidity(Json),0.8.26,0 ETH,70,Optimization Enabled; Constructor Arguments
+159,https://etherscan.io/address/0xd523fc649b214402c1ae4aecc090434431d6ce63#code,0xd523fc649b214402C1AE4aEcc090434431d6Ce63,Token,Solidity,0.8.24,0 ETH,35,Optimization Enabled
+160,https://etherscan.io/address/0x122bcb816f86e503fb771fb1057e49656e72f4e7#code,0x122bcb816f86e503fB771FB1057e49656E72f4E7,SS,Solidity(Json),0.8.17,0 ETH,1,Optimization Enabled
+161,https://etherscan.io/address/0x6cb92d3630a10d229450378e93dee1c19a5bdadc#code,0x6cb92D3630a10D229450378E93dEe1c19a5BdadC,GRUG,Solidity,0.8.23,0 ETH,130,Optimization Enabled
+162,https://etherscan.io/address/0xa7931399da60f7731dd6c04036d0C8e92C36225F#code,0xa7931399da60f7731dd6c04036d0C8e92C36225F,RareDegenMarketplace,Solidity(Json),0.8.22,0 ETH,1,Optimization Enabled
+163,https://etherscan.io/address/0xcc65ff8eb605607502465e61373b895869c36a8f#code,0xcc65fF8Eb605607502465E61373B895869C36a8f,WithdrawQueueAssetSpecificFeeModule,Solidity(Json),0.8.21,0 ETH,0,Optimization Enabled; Constructor Arguments
+164,https://etherscan.io/address/0x36fb22ccb4f8007c9f2dac7402d691b15868fcb6#code,0x36Fb22Ccb4F8007c9f2DAc7402D691b15868FcB6,TellerWithMultiAssetSupport,Solidity(Json),0.8.21,0 ETH,11,Optimization Enabled; Constructor Arguments
+165,https://etherscan.io/address/0x8795743f730c59877d9b42a0cc5bb64637dc1e6c#code,0x8795743F730c59877D9B42a0cC5BB64637Dc1E6c,AccountantWithRateProviders,Solidity(Json),0.8.21,0 ETH,11,Optimization Enabled; Constructor Arguments
+166,https://etherscan.io/address/0x43e4cc2a958147c88e2eee7ddc165b567229ff82#code,0x43e4Cc2a958147c88E2eee7DDc165b567229fF82,BoringVault,Solidity(Json),0.8.21,0 ETH,5,Optimization Enabled; Constructor Arguments
+167,https://etherscan.io/address/0x9355fb6b4862a2430bd9da7fdd2e08576ac002d3#code,0x9355fB6b4862A2430Bd9dA7fdd2e08576aC002D3,PORK,Solidity,0.8.17,0 . 260478242771135402 ETH,56,Optimization Enabled
+168,https://etherscan.io/address/0xDcd73E1d65772Bb5d0caCe9720799831271E3139#code,0xDcd73E1d65772Bb5d0caCe9720799831271E3139,Launchpad,Solidity(Json),0.8.26,0 ETH,17,Optimization Enabled; Constructor Arguments
+169,https://etherscan.io/address/0x16c0e66669521a8759cfa784ab2e364fd4bf8e12#code,0x16c0E66669521A8759Cfa784ab2E364Fd4BF8E12,Burn,Solidity(Json),0.8.20,0 ETH,155,Optimization Enabled; Constructor Arguments
+170,https://etherscan.io/address/0x971c36d47be638bbf71ba39778562766014f094f#code,0x971c36D47bE638bbf71ba39778562766014F094F,UniswapV3PositionTvlAdapter,Solidity(Json),0.8.21,0 ETH,0,Optimization Enabled; Constructor Arguments
+171,https://etherscan.io/address/0xCC0840bDa9E3405965B009433E35F378f15D2D74#code,0xCC0840bDa9E3405965B009433E35F378f15D2D74,ERC20,Solidity(Json),0.8.34,0 ETH,4,Optimization Enabled; Constructor Arguments
+172,https://etherscan.io/address/0x12c5fd6dfec3bd1709168b501bf267d657d711ec#code,0x12c5fD6dFec3BD1709168b501BF267d657D711eC,KishuInu009,Solidity(Json),0.8.24,0 ETH,5,Optimization Enabled; Constructor Arguments
+173,https://etherscan.io/address/0xd741d242f7791dadfaee4709aa33824624479f56#code,0xd741d242f7791DadfaEe4709aA33824624479f56,Token,Solidity,0.8.24,0 ETH,12,Optimization Enabled
+174,https://etherscan.io/address/0x1bcafb96be496bbcb6fd8ac27e130c07d8b13611#code,0x1BCAfB96BE496BbcB6fD8aC27e130c07d8b13611,Token,Solidity,0.8.24,0 ETH,14,Optimization Enabled
+175,https://etherscan.io/address/0x47ED52E78e4359A556095B3F45bBea80662dea98#code,0x47ED52E78e4359A556095B3F45bBea80662dea98,GITSPOT,Solidity(Json),0.8.20,0 ETH,4,Optimization Enabled; Constructor Arguments
+176,https://etherscan.io/address/0x549bce7a0456773122213A5A50EbE92a5A37c56F#code,0x549bce7a0456773122213A5A50EbE92a5A37c56F,The_Dash,Solidity(Json),0.8.25,0 ETH,14,Optimization Enabled
+177,https://etherscan.io/address/0x77bfa9f7192118cb76e54d038576126c566ab2eb#code,0x77bFA9f7192118CB76e54D038576126c566Ab2EB,CULT21E8,Solidity,0.8.34,0 ETH,38,-
+178,https://etherscan.io/address/0x06a15568a704f1eb48100a9f033882939e114B20#code,0x06a15568a704f1eb48100a9f033882939e114B20,Launchpad,Solidity(Json),0.8.26,0 ETH,3,Optimization Enabled; Constructor Arguments
+179,https://etherscan.io/address/0xce1b2489203b66f9c8a0405e47673982e1ebd35b#code,0xcE1B2489203B66f9C8A0405E47673982e1EBd35B,AddressLookup,Solidity(Json),0.8.30,0 ETH,2,Optimization Enabled
+180,https://etherscan.io/address/0x5de2118f553e44913d34c60920B6CBC9f5E3C96f#code,0x5de2118f553e44913d34c60920B6CBC9f5E3C96f,UGQIH,Solidity,0.8.25,0 ETH,14,Optimization Enabled
+181,https://etherscan.io/address/0xe822fF59F6A586eba814d283ED320eC4983Fc24f#code,0xe822fF59F6A586eba814d283ED320eC4983Fc24f,Launchpad,Solidity(Json),0.8.26,0 ETH,1,Optimization Enabled; Constructor Arguments
+182,https://etherscan.io/address/0xC897Aad403721D512524E0227bd619A8bd851F34#code,0xC897Aad403721D512524E0227bd619A8bd851F34,MemeToken,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+183,https://etherscan.io/address/0xdec4ab988e80e4cbcd245ab4702705815785ae63#code,0xDeC4ab988e80e4cbCD245ab4702705815785ae63,WCINU,Solidity,0.8.21,0 ETH,44,Optimization Enabled; Constructor Arguments
+184,https://etherscan.io/address/0x02e6eA386b0f64B7000b00a023898B5B6063f3D3#code,0x02e6eA386b0f64B7000b00a023898B5B6063f3D3,MWGA,Solidity(Json),0.8.24,0 ETH,5,Optimization Enabled
+185,https://etherscan.io/address/0xa7899dc64288936bc0704e94c03e3bbdedff5f43#code,0xa7899dC64288936BC0704E94C03e3bBDeDfF5f43,NekoInu416,Solidity(Json),0.8.24,0 ETH,2,Optimization Enabled; Constructor Arguments
+186,https://etherscan.io/address/0x173747ef462e412e28eef4665c819bba20f29709#code,0x173747eF462E412E28Eef4665C819BBA20F29709,cumrocket,Solidity,0.8.34,0 ETH,47,Optimization Enabled
+187,https://etherscan.io/address/0x84f7ae8c8a700b70bee683d441c5884a5c291c19#code,0x84f7AE8C8A700B70bEe683D441c5884a5c291C19,ETHSoilder,Solidity,0.8.34,0 ETH,106,-
+188,https://etherscan.io/address/0x2302E1E1C375A4e4794868767cEB4f91ABd58eBb#code,0x2302E1E1C375A4e4794868767cEB4f91ABd58eBb,Contract,Solidity(Json),0.8.24,0 . 00011 ETH,3,Optimization Enabled
+189,https://etherscan.io/address/0x1c17cc10ddc5b352f7c6c5dda33b07769bff310a#code,0x1C17CC10ddc5B352f7c6C5dDa33B07769bff310a,VUSDArbitrage,Solidity(Json),0.8.30,0 ETH,2,Optimization Enabled; Constructor Arguments
+190,https://etherscan.io/address/0x1622093cc5468af2890404142e33375aeef9e758#code,0x1622093CC5468aF2890404142E33375aEEf9e758,Token,Solidity,0.8.24,0 ETH,12,Optimization Enabled
+191,https://etherscan.io/address/0x68Bd77b84e6aB7AB0bcEfE3cdcA36878C2FB1dF6#code,0x68Bd77b84e6aB7AB0bcEfE3cdcA36878C2FB1dF6,Contract,Solidity(Json),0.8.24,0 ETH,4,Optimization Enabled
+192,https://etherscan.io/address/0x0169d90aff4d87d489b0781e2732d7df34b6d837#code,0x0169d90AFF4D87D489b0781E2732d7Df34B6d837,PolyClaudeTiles,Solidity(Json),0.8.24,0 . 198510654683169568 ETH,47,Optimization Enabled
+193,https://etherscan.io/address/0x807339b9a8d04c83446e626d65b1977648960c3d#code,0x807339b9A8D04C83446E626D65b1977648960c3d,PonziStakingLocked,Solidity(Json),0.8.24,0 ETH,10,Optimization Enabled; Constructor Arguments
+194,https://etherscan.io/address/0xC78Fcbd0E31C7F27dBeBa49ce34bb3d4Ac19eDdB#code,0xC78Fcbd0E31C7F27dBeBa49ce34bb3d4Ac19eDdB,MyToken,Solidity(Json),0.8.20,0 ETH,3,Optimization Enabled; Constructor Arguments
+195,https://etherscan.io/address/0x3c209fe812a5aaa1fab0369c78dedba038f0ecca#code,0x3C209fE812a5AAa1Fab0369c78dEDba038f0eccA,StableAdapter,Solidity(Multi),0.8.26,0 ETH,1,Constructor Arguments
+196,https://etherscan.io/address/0x4eF08096b2f4dfE6e89564670e90a95eC6F1845E#code,0x4eF08096b2f4dfE6e89564670e90a95eC6F1845E,CustomToken,Solidity(Json),0.8.34,0 ETH,1,Constructor Arguments
+197,https://etherscan.io/address/0x6407efA45FB767f594e1e966ECcb621176c58b28#code,0x6407efA45FB767f594e1e966ECcb621176c58b28,MinMaxConstantPriceFeed,Solidity(Json),0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+198,https://etherscan.io/address/0xABa7Db2710d8CC0c18153A920fA39dF5cB026A70#code,0xABa7Db2710d8CC0c18153A920fA39dF5cB026A70,rETHfund,Solidity(Json),0.8.16,0 ETH,224,Optimization Enabled
+199,https://etherscan.io/address/0x7014d051e7b6c333599440a8463a0d7c2ab89cee#code,0x7014d051E7b6C333599440A8463a0d7C2AB89ceE,PonziToken,Solidity(Json),0.8.24,0 ETH,296,Optimization Enabled; Constructor Arguments
+200,https://etherscan.io/address/0x0Fe0c8BD354a584CE48fFf7aE7e9148A8B357756#code,0x0Fe0c8BD354a584CE48fFf7aE7e9148A8B357756,TENTACLE,Solidity(Json),0.8.28,0 ETH,19,-
+201,https://etherscan.io/address/0x9db0532e37d7beabeb17edcb48f0a26d4b6cc5e4#code,0x9DB0532e37D7BeabEb17eDCb48f0a26D4B6cc5E4,TOTRERC,Solidity,0.8.23,0 ETH,59,-
+202,https://etherscan.io/address/0x809d54dF01D0E366a0Bfaa6947d5cF9A3Ea88aEB#code,0x809d54dF01D0E366a0Bfaa6947d5cF9A3Ea88aEB,LaunchToken,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled; Constructor Arguments
+203,https://etherscan.io/address/0xeB3C99550b32c20fD35392E59EF742687a7e7D3a#code,0xeB3C99550b32c20fD35392E59EF742687a7e7D3a,MemeToken,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+204,https://etherscan.io/address/0xD7Ec77d16411a60785ef9961e3496Ec7D6cb874F#code,0xD7Ec77d16411a60785ef9961e3496Ec7D6cb874F,Launchpad,Solidity(Json),0.8.26,0 ETH,3,Optimization Enabled; Constructor Arguments
+205,https://etherscan.io/address/0xA2dcd7bF7fF3C014A855Bf00799ccF07E6C800cc#code,0xA2dcd7bF7fF3C014A855Bf00799ccF07E6C800cc,FeeHook,Solidity(Json),0.8.26,0 . 09463065077251845 ETH,7,Optimization Enabled; Constructor Arguments
+206,https://etherscan.io/address/0x329f7a20eae3eea7d300d85eb300bc4f2caf7d41#code,0x329F7A20EaE3Eea7D300D85EB300bc4f2CaF7d41,ERC4626LendingFacet,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+207,https://etherscan.io/address/0xf64893518633689c97f10d6cf2d9cf49e900e1aa#code,0xf64893518633689c97F10d6cF2d9cF49E900E1Aa,YieldBasisLpClaimingFacet,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+208,https://etherscan.io/address/0x152f1f0468209895bc04d2aa18e988f9aa80fb0a#code,0x152F1F0468209895Bc04d2aA18e988f9Aa80fB0A,Vault,Solidity,0.8.0,0 ETH,1,-
+209,https://etherscan.io/address/0x12ae9b941da833325030f01f39c1d01a01611e67#code,0x12Ae9b941DA833325030f01F39c1d01a01611E67,YieldBasisLpFacet,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+210,https://etherscan.io/address/0xeedc2609393bb20678c35912dc503b582c50de61#code,0xEedc2609393bB20678c35912Dc503B582c50dE61,TH,Solidity(Json),0.8.17,0 ETH,0,Optimization Enabled
+211,https://etherscan.io/address/0x76d8f720df821687a10994f9f60bc17fa75413a4#code,0x76D8F720DF821687A10994f9f60bC17Fa75413a4,ETHSOLDIER,Solidity,0.8.19,0 . 5 ETH,7,-
+212,https://etherscan.io/address/0x6CF1a4802A81bBE77b0E17B65a1A7b5FB5C8Bf7c#code,0x6CF1a4802A81bBE77b0E17B65a1A7b5FB5C8Bf7c,Factory,Solidity(Json),0.8.34,0 ETH,3,Optimization Enabled
+213,https://etherscan.io/address/0xa586eafc64f08ad1cbc96838711c1278977e4060#code,0xa586EafC64f08Ad1cbc96838711c1278977E4060,CERTIF,Solidity(Json),0.8.17,0 ETH,0,Optimization Enabled
+214,https://etherscan.io/address/0x58142bde248c330ee429db825045a3f1ad8a7f32#code,0x58142bDe248C330ee429dB825045a3f1aD8A7F32,Token,Solidity,0.8.24,0 ETH,17,Optimization Enabled
+215,https://etherscan.io/address/0xE46311d68892B7786F79907554Aa31D2ba5a149f#code,0xE46311d68892B7786F79907554Aa31D2ba5a149f,ERC20,Solidity(Json),0.8.34,0 ETH,36,Optimization Enabled; Constructor Arguments
+216,https://etherscan.io/address/0xDd011B663163fE10e4b925b321FB198Dd5ab8958#code,0xDd011B663163fE10e4b925b321FB198Dd5ab8958,Launchpad,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled; Constructor Arguments
+217,https://etherscan.io/address/0x7136fa089601205428DFc18edb5a6766D5973BEA#code,0x7136fa089601205428DFc18edb5a6766D5973BEA,CloakFi,Solidity(Json),0.8.30,0 ETH,128,Optimization Enabled; Constructor Arguments
+218,https://etherscan.io/address/0x0c61701bFaCFcc9Aa37ecdEA61668606365AeAFe#code,0x0c61701bFaCFcc9Aa37ecdEA61668606365AeAFe,Safe7702Executor,Solidity(Json),0.8.34,0 ETH,1,Optimization Enabled
+219,https://etherscan.io/address/0x078b0aff6dbaa6584194daa6c1c737d5Ecb59a9F#code,0x078b0aff6dbaa6584194daa6c1c737d5Ecb59a9F,Contract,Solidity(Json),0.8.24,0 ETH,3,Optimization Enabled
+220,https://etherscan.io/address/0x9f8BE791b0fC2b680cc740eAb4e49A32278d0C87#code,0x9f8BE791b0fC2b680cc740eAb4e49A32278d0C87,MemeToken,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+221,https://etherscan.io/address/0x9d5d407963c65304c642209bb5d059f346d0ce25#code,0x9D5d407963C65304C642209BB5D059f346d0Ce25,HolyCow,Solidity(Json),0.8.24,0 ETH,603,Optimization Enabled; Constructor Arguments
+222,https://etherscan.io/address/0xd39380a7c66ce73aaab963b74f24efbacd9e1cbe#code,0xd39380A7C66cE73AAAb963b74F24eFBaCd9E1CbE,WCT,Solidity,0.8.28,0 ETH,30,Optimization Enabled
+223,https://etherscan.io/address/0x9372107c8f59C81Eaffd73439eBA1c18344131A6#code,0x9372107c8f59C81Eaffd73439eBA1c18344131A6,CLOAK,Solidity(Json),0.8.24,0 ETH,6,Optimization Enabled
+224,https://etherscan.io/address/0xFa11bacCdc38022dbf8795cC94333304C9f22722#code,0xFa11bacCdc38022dbf8795cC94333304C9f22722,HTMLRegistry,Solidity(Json),0.8.34,0 ETH,0,Optimization Enabled
+225,https://etherscan.io/address/0xfc575cefb94f8b10967419f9e900940c85e91768#code,0xfC575CeFb94f8B10967419F9e900940C85E91768,CowFarmV2,Solidity(Json),0.8.24,0 ETH,1,Optimization Enabled; Constructor Arguments
+226,https://etherscan.io/address/0x96079bf2443effefe080ff4ccb9a00b4eb5fdea3#code,0x96079bf2443eFfeFE080fF4Ccb9a00b4Eb5fdeA3,CowFarm,Solidity(Json),0.8.24,0 ETH,4,Optimization Enabled; Constructor Arguments
+227,https://etherscan.io/address/0x907308e92d1013c9814e6c9a0046ccca5cebdb87#code,0x907308e92d1013c9814E6C9A0046CCCA5ceBDb87,Token,Solidity,0.8.24,0 ETH,26,Optimization Enabled
+228,https://etherscan.io/address/0x8a7b1e4cb96b93e9beee77927313779f5ed35f92#code,0x8A7b1E4cB96B93E9bEeE77927313779F5ed35f92,HolyCow,Solidity(Json),0.8.24,0 ETH,6,Optimization Enabled; Constructor Arguments
+229,https://etherscan.io/address/0xbf1941b1E4615736eD1b1BFcf6Ef00eB1174AAAa#code,0xbf1941b1E4615736eD1b1BFcf6Ef00eB1174AAAa,PEKORA,Solidity(Json),0.8.26,0 ETH,79,Optimization Enabled
+230,https://etherscan.io/address/0xC61e1f636EddB2b01288B8A25C784974e3a9eDF4#code,0xC61e1f636EddB2b01288B8A25C784974e3a9eDF4,PetalsFarmETH,Solidity(Json),0.8.34,0 ETH,3,-
+231,https://etherscan.io/address/0xfcfdf284d53df893e825d24be86729de02e0e9ed#code,0xFcfDf284d53dF893E825D24Be86729De02e0e9ed,IpfsAnchor,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled
+232,https://etherscan.io/address/0x28591e2caccb5a8892bf83892f161165024b13b3#code,0x28591e2caCcb5A8892Bf83892F161165024b13b3,SnibbuNFT,Solidity,0.8.24,0 ETH,2,Constructor Arguments
+233,https://etherscan.io/address/0xd83951BE8719e75ED9D2362C1AEBC8734B646b76#code,0xd83951BE8719e75ED9D2362C1AEBC8734B646b76,Launchpad,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled; Constructor Arguments
+234,https://etherscan.io/address/0xce62f2a3f0ab5b5f0f5c71313cde70d96e14de23#code,0xce62f2a3F0aB5B5f0f5c71313CDE70d96E14DE23,FathomLinesV5,Solidity,0.8.34,0 ETH,4545,Optimization Enabled; Constructor Arguments
+235,https://etherscan.io/address/0x01c569357304e80001aa338edb3035c134b34f0b#code,0x01C569357304E80001aA338EDB3035c134b34F0B,ERC20,Solidity,0.8.34,0 ETH,2,Optimization Enabled; Constructor Arguments
+236,https://etherscan.io/address/0xba4ee15e924bc427aeea8113941a43b6cf1b0548#code,0xBA4ee15e924BC427AeEa8113941A43B6Cf1B0548,Kaprekar,Solidity,0.8.34,0 ETH,2,Optimization Enabled
+237,https://etherscan.io/address/0xf8b65993bee7f78ae02af92e4d0b2005e180781e#code,0xF8b65993BEe7f78aE02AF92E4d0B2005e180781E,ETHG,Solidity(Json),0.8.17,0 ETH,1,Optimization Enabled
+238,https://etherscan.io/address/0x4832133b211fbfc5e1a761d16740b7f48d196444#code,0x4832133b211FbFC5e1A761D16740b7F48d196444,NestVault,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled; Constructor Arguments
+239,https://etherscan.io/address/0xdb0880d950ab78b83a42002e647aa14550ac677f#code,0xdB0880D950ab78b83A42002E647AA14550ac677f,StandardERC20,Solidity,0.8.34,0 ETH,6,Optimization Enabled; Constructor Arguments
+240,https://etherscan.io/address/0x95AA864c8c70cd82259c397aF40B627Df2aAb832#code,0x95AA864c8c70cd82259c397aF40B627Df2aAb832,MiniPekka,Solidity(Json),0.8.23,0 ETH,2,Optimization Enabled; Constructor Arguments
+241,https://etherscan.io/address/0x1dDe8568b9D7b8Ce99a77142A6529e4EfD3Dd411#code,0x1dDe8568b9D7b8Ce99a77142A6529e4EfD3Dd411,CLOAK,Solidity(Json),0.8.24,0 ETH,61,Optimization Enabled
+242,https://etherscan.io/address/0x172b25B6F7e80cbddcb52e30756f0449e8a5805F#code,0x172b25B6F7e80cbddcb52e30756f0449e8a5805F,UNCFARMManager,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled; Constructor Arguments
+243,https://etherscan.io/address/0x6F3fDA25D76865f70737a0Af510449310f817286#code,0x6F3fDA25D76865f70737a0Af510449310f817286,UNCFARM,Solidity(Json),0.8.20,0 . 000000006826231279 ETH,56,Optimization Enabled; Constructor Arguments
+244,https://etherscan.io/address/0xB3749511A1bFA7E4616587C719066dE08B79d94B#code,0xB3749511A1bFA7E4616587C719066dE08B79d94B,NODERewardManagementV2,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled
+245,https://etherscan.io/address/0x2228A384037d99748b0e6C265AFDa8422744Fa91#code,0x2228A384037d99748b0e6C265AFDa8422744Fa91,IterableMappingV2,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled
+246,https://etherscan.io/address/0xc7e4254a72169fdf7a2e080462724f2f642daf7e#code,0xC7e4254a72169fdf7a2E080462724f2F642dAF7e,elien,Solidity,0.8.26,0 ETH,532,-
+247,https://etherscan.io/address/0x70675d9cae0560b65cf58e2148a00de2547175a1#code,0x70675D9cAe0560b65CF58E2148a00De2547175A1,bboken,Solidity,0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+248,https://etherscan.io/address/0xa8c06273163F06497b7C67B8869F399253510b28#code,0xa8c06273163F06497b7C67B8869F399253510b28,SSTORE2Extension,Solidity(Json),0.8.17,0 ETH,2,Optimization Enabled; Constructor Arguments
+249,https://etherscan.io/address/0x12908020bdb2252eb2dc8d3b3ec797d40f712447#code,0x12908020Bdb2252eB2dc8d3B3eC797D40f712447,TOKEN,Solidity(Json),0.8.23,0 ETH,55,Constructor Arguments
+250,https://etherscan.io/address/0xc7Cc75DeaAE8dDad1E1A570E23bd38b251C9cC0f#code,0xc7Cc75DeaAE8dDad1E1A570E23bd38b251C9cC0f,AutoCollectorV3,Solidity(Json),0.8.34,0 ETH,1,-
+251,https://etherscan.io/address/0x6698253933Fdac3158f4ed19Fb91eC4e4Ff561BE#code,0x6698253933Fdac3158f4ed19Fb91eC4e4Ff561BE,InterlockToken,Solidity(Json),0.8.20,0 ETH,49,Optimization Enabled; Constructor Arguments
+252,https://etherscan.io/address/0xea146BfE17c886483Aea8c3C10BfD256bB72DBF7#code,0xea146BfE17c886483Aea8c3C10BfD256bB72DBF7,InterlockLogic,Solidity(Json),0.8.20,0 ETH,3,Optimization Enabled; Constructor Arguments
+253,https://etherscan.io/address/0x65dec1a42bbf7b2a10b81fd1f8ba059c8d2f2042#code,0x65DEC1A42bBf7b2a10B81fD1f8ba059C8D2f2042,MOONMAN,Solidity,0.8.23,0 ETH,311,Optimization Enabled; Constructor Arguments
+254,https://etherscan.io/address/0xdc1ae46dc16bfd7841731dd508582ae16610bf36#code,0xDc1Ae46DC16bfd7841731dD508582AE16610BF36,ABC,Solidity,0.8.34,0 ETH,44,-
+255,https://etherscan.io/address/0x4c937c0d0b6660a1f72263220c934f23d864495d#code,0x4C937c0D0b6660a1F72263220c934F23d864495d,AccountantWithRateProviders,Solidity(Json),0.8.21,0 ETH,0,Optimization Enabled; Constructor Arguments
+256,https://etherscan.io/address/0xcf47f0483981806fff1154d9dc777f1846431166#code,0xcf47f0483981806FFf1154d9dc777F1846431166,test,Solidity,0.8.26,0 ETH,4,-
+257,https://etherscan.io/address/0x74756E9072f34186537d3C6b10D4BB69dae81721#code,0x74756E9072f34186537d3C6b10D4BB69dae81721,Sentience,Solidity(Json),0.8.34,0 ETH,48,Optimization Enabled
+258,https://etherscan.io/address/0x65078cfef8f7c07441661393eab6cb93b31db0dd#code,0x65078CfEF8F7c07441661393eaB6cb93B31db0dD,AssetAdapter,Solidity(Json),0.8.30,0 ETH,3,Constructor Arguments
+259,https://etherscan.io/address/0x15Ef518990A991b5D8eBab8373d9a285891dE72a#code,0x15Ef518990A991b5D8eBab8373d9a285891dE72a,FlashUSDTLiquidityBot,Solidity(Json),0.6.6,0 ETH,6,Constructor Arguments
+260,https://etherscan.io/address/0x3476Bffb1584E0Bc4D729Ae2173ba73BF1059D67#code,0x3476Bffb1584E0Bc4D729Ae2173ba73BF1059D67,MemeToken,Solidity(Json),0.8.27,0 ETH,6,Optimization Enabled; Constructor Arguments
+261,https://etherscan.io/address/0x420Ba0CD1b233AB474542e34c9815202156eA420#code,0x420Ba0CD1b233AB474542e34c9815202156eA420,bigbud,Solidity,0.8.23,0 ETH,40,-
+262,https://etherscan.io/address/0x39eb7fc63473df513c45a8273e0732b46fd1d89d#code,0x39Eb7fc63473DF513c45A8273e0732B46fD1D89d,MarkAi,Solidity(Json),0.8.33,0 ETH,42,Optimization Enabled; Constructor Arguments
+263,https://etherscan.io/address/0x270a1970Fe13DDa7D8275cd78ED7AF62963aDEc4#code,0x270a1970Fe13DDa7D8275cd78ED7AF62963aDEc4,CellMates,Solidity(Json),0.8.34,0 ETH,44,Optimization Enabled
+264,https://etherscan.io/address/0x8A0c80C94002230a6955111F4fB3E5d680357dd7#code,0x8A0c80C94002230a6955111F4fB3E5d680357dd7,ERC20,Solidity(Json),0.8.34,0 ETH,6,Optimization Enabled; Constructor Arguments
+265,https://etherscan.io/address/0x3a284627CC19b39A039Cc891fd5D1385465aAabD#code,0x3a284627CC19b39A039Cc891fd5D1385465aAabD,IcoMarketplace,Solidity(Json),0.8.26,0 ETH,1,-
+266,https://etherscan.io/address/0xdf06052f307c8e0ec3bd8cba8e448918905721ec#code,0xDf06052F307C8E0Ec3Bd8CbA8E448918905721ec,ERC1967Proxy,Solidity(Json),0.8.30,0 ETH,17,Optimization Enabled; Constructor Arguments
+267,https://etherscan.io/address/0x65b08e6c7a3d36ab8276845309d4ee6561df4b00#code,0x65b08e6c7a3d36ab8276845309d4ee6561DF4b00,SERUS,Solidity,0.8.19,0 ETH,4,Optimization Enabled; Constructor Arguments
+268,https://etherscan.io/address/0xb90cf339a783006a3718036edf4284fc2d98aca3#code,0xB90Cf339a783006a3718036EDf4284FC2d98acA3,LoanNFT,Solidity(Json),0.8.24,0 ETH,2,Optimization Enabled; Constructor Arguments
+269,https://etherscan.io/address/0x8897451ded810dd4bdaa642f23981bc18822b3b1#code,0x8897451dEd810dD4bDAA642F23981bC18822B3B1,RewardVault,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled
+270,https://etherscan.io/address/0x35b92BBA33469dc8e2E9817d4BFe6Bc7Bf26487e#code,0x35b92BBA33469dc8e2E9817d4BFe6Bc7Bf26487e,MemeToken,Solidity(Json),0.8.27,0 ETH,10,Optimization Enabled; Constructor Arguments
+271,https://etherscan.io/address/0xfc81fee8655a5B51DD66BEb0664b7E1c8303af33#code,0xfc81fee8655a5B51DD66BEb0664b7E1c8303af33,USDT,Solidity(Json),0.8.34,0 ETH,1,Constructor Arguments
+272,https://etherscan.io/address/0xb1aab101762f291f4fd26c80c32d77faea3c6e1a#code,0xb1AaB101762f291F4fD26C80c32d77FAea3c6e1a,PepeToken,Solidity(Json),0.8.34,0 ETH,6,Constructor Arguments
+273,https://etherscan.io/address/0xc122eE72C808fFD530Fb37b1Cfb1ae819196eF32#code,0xc122eE72C808fFD530Fb37b1Cfb1ae819196eF32,MemeToken,Solidity(Json),0.8.27,0 ETH,3,Optimization Enabled; Constructor Arguments
+274,https://etherscan.io/address/0xefd889cc63ddc71306e73fa0d0040160799e6075#code,0xefD889cc63Ddc71306E73FA0d0040160799E6075,RevertingOracle,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+275,https://etherscan.io/address/0x45887cdafa4e511283ff9ba505da9901c8d893c2#code,0x45887cDafa4e511283Ff9BA505dA9901C8D893C2,doggo,Solidity(Json),0.8.34,0 ETH,2,-
+276,https://etherscan.io/address/0x80E265935c31aD60309a6afE6b9e1bfc697B9AD9#code,0x80E265935c31aD60309a6afE6b9e1bfc697B9AD9,Tuna,Solidity(Json),0.8.34,0 ETH,1,Optimization Enabled; Constructor Arguments
+277,https://etherscan.io/address/0x0A2c84D7696da6c1020648A9bb957f6cd103098D#code,0x0A2c84D7696da6c1020648A9bb957f6cd103098D,Contract,Solidity,0.8.23,0 ETH,353,-
+278,https://etherscan.io/address/0xf9a9765522A630758C7EBc2448Da8beC5B14BF59#code,0xf9a9765522A630758C7EBc2448Da8beC5B14BF59,DANK,Solidity(Json),0.8.25,0 ETH,298,-
+279,https://etherscan.io/address/0x62ab270a952a5462fe68aa3a4b894c88303d5e3e#code,0x62AB270a952A5462Fe68Aa3a4B894c88303D5E3E,ETHFaucet,Solidity,0.8.28,0 ETH,27,-
+280,https://etherscan.io/address/0xBF6B418902d8732BCEAEF7e5Eb7aCd3bb9978765#code,0xBF6B418902d8732BCEAEF7e5Eb7aCd3bb9978765,MoonMan,Solidity(Json),0.8.20,0 ETH,8,-
+281,https://etherscan.io/address/0xf4ed254df674ea335bad9894142f0ea99c2deabc#code,0xf4ED254Df674EA335bAD9894142F0ea99C2deabC,AJAK,Solidity,0.8.23,0 ETH,11,Optimization Enabled
+282,https://etherscan.io/address/0x48F9A46BA852B5c22D4153D0534397B59AbfdeF5#code,0x48F9A46BA852B5c22D4153D0534397B59AbfdeF5,AccessControlledOCR2Aggregator,Solidity(Json),0.8.19,0 ETH,7,Optimization Enabled; Constructor Arguments
+283,https://etherscan.io/address/0x2ad41Ce3962be7E5791Bc3046146120CFeA6c606#code,0x2ad41Ce3962be7E5791Bc3046146120CFeA6c606,TheEthereumParty,Solidity,0.8.25,0 ETH,14,Optimization Enabled
+284,https://etherscan.io/address/0xFBdd5E4B397173fF8bE6Fd21bda23539620909fb#code,0xFBdd5E4B397173fF8bE6Fd21bda23539620909fb,Datachain,Solidity,0.8.23,0 ETH,5,Optimization Enabled; Constructor Arguments
+285,https://etherscan.io/address/0xfac5df3e983a32e947c4e53e112080e28de6bac7#code,0xFac5df3E983a32E947c4e53E112080e28de6BAC7,elien,Solidity,0.8.26,0 ETH,99,-
+286,https://etherscan.io/address/0x72BB293D4d14877b03d712275432dbC3cC1C6B8a#code,0x72BB293D4d14877b03d712275432dbC3cC1C6B8a,BulletGame,Solidity(Json),0.8.20,0 ETH,11,Optimization Enabled; Constructor Arguments
+287,https://etherscan.io/address/0xd028488aF1B312FA431f1ccA8a073c6B6d3002A1#code,0xd028488aF1B312FA431f1ccA8a073c6B6d3002A1,BulletToken,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled; Constructor Arguments
+288,https://etherscan.io/address/0x484B3AfCe9E86386402934E1A59Ed7E8972BaaEc#code,0x484B3AfCe9E86386402934E1A59Ed7E8972BaaEc,Contract,Solidity(Json),0.8.23,0 ETH,8,Optimization Enabled
+289,https://etherscan.io/address/0xae9f4c581551177f4eec76c32a72aaa991e570c8#code,0xae9F4C581551177F4eEC76C32a72aaa991e570c8,FanbaseTransaction,Solidity(Json),0.8.24,0 ETH,9,Optimization Enabled; Constructor Arguments
+290,https://etherscan.io/address/0x78B51528967998bf7B7299B14c26D889563090bE#code,0x78B51528967998bf7B7299B14c26D889563090bE,BULGE,Solidity(Json),0.8.25,0 ETH,13,Optimization Enabled
+291,https://etherscan.io/address/0xb94E323a59DFC8A2810241F381D8a623cDE59ded#code,0xb94E323a59DFC8A2810241F381D8a623cDE59ded,ASS,Solidity(Json),0.8.26,0 ETH,119,Optimization Enabled
+292,https://etherscan.io/address/0x924cC808389F0385dBe3F0248796147D85635338#code,0x924cC808389F0385dBe3F0248796147D85635338,DROPCore,Solidity(Json),0.8.24,0 ETH,2,Optimization Enabled; Constructor Arguments
+293,https://etherscan.io/address/0x7407Ce28F054feD76EacbE43b9F993639cE62816#code,0x7407Ce28F054feD76EacbE43b9F993639cE62816,TCATI,Solidity,0.8.26,0 ETH,41,Optimization Enabled
+294,https://etherscan.io/address/0x279a316Bf75B08D634ee36279dD29bC284c88d84#code,0x279a316Bf75B08D634ee36279dD29bC284c88d84,ASS,Solidity(Json),0.8.19,0 ETH,7,Optimization Enabled
+295,https://etherscan.io/address/0xd702F8b5C66e76AaA85D9b05605025eaE1361025#code,0xd702F8b5C66e76AaA85D9b05605025eaE1361025,ethd,Solidity(Json),0.8.24,0 ETH,21,-
+296,https://etherscan.io/address/0xF159C30F7298EBFcDF7a18c5c297D2433c7A7143#code,0xF159C30F7298EBFcDF7a18c5c297D2433c7A7143,TOKEN,Solidity,0.8.23,0 ETH,317,Optimization Enabled
+297,https://etherscan.io/address/0x4fbf35575934431acf3b06b627176983f24c59c5#code,0x4FbF35575934431acf3B06b627176983f24C59C5,Contract,Solidity,0.8.23,0 ETH,134,-
+298,https://etherscan.io/address/0x01d0cdd7f1184d4c9323c0ff747153db16ff8f71#code,0x01D0cdD7F1184D4C9323C0FF747153db16ff8F71,DANK,Solidity,0.8.25,0 ETH,19,-
+299,https://etherscan.io/address/0x66126E2034fD135A3Dc9D9B4247Cc470feFEc24e#code,0x66126E2034fD135A3Dc9D9B4247Cc470feFEc24e,UP,Solidity(Json),0.8.28,0 ETH,43,Optimization Enabled
+300,https://etherscan.io/address/0x83c1f9c75986a0f67bae5155b8cd7fb62eb59b19#code,0x83C1f9C75986A0f67bae5155B8cD7FB62Eb59b19,TOKEN,Solidity,0.8.34,0 ETH,50,-
+301,https://etherscan.io/address/0x16af22243b5cd4e659bc05416bd87235b2e9fdbd#code,0x16Af22243b5Cd4E659Bc05416bD87235b2E9fDbd,AYBABTU,Solidity,0.8.23,0 ETH,23,-
+302,https://etherscan.io/address/0xd8b036d9831a68acd58feb77c77d7d74c5536652#code,0xD8B036d9831A68aCD58feb77c77D7D74C5536652,Smudge,Solidity(Json),0.8.23,0 ETH,17,Optimization Enabled; Constructor Arguments
+303,https://etherscan.io/address/0x6B01D3B2Df0b12A45A3Ba53ECa252336Ce7e2F0c#code,0x6B01D3B2Df0b12A45A3Ba53ECa252336Ce7e2F0c,Contract,Solidity(Json),0.8.23,0 ETH,85,-
+304,https://etherscan.io/address/0xF7B708F165b5068278671D2a9f92D12D93AB9320#code,0xF7B708F165b5068278671D2a9f92D12D93AB9320,BABYASTEROID,Solidity(Json),0.8.24,0 . 234169774881814026 ETH,36,Optimization Enabled; Constructor Arguments
+305,https://etherscan.io/address/0xa2a097aeb66d8cc74b6624f183d0d997749156b2#code,0xa2a097AeB66D8cc74b6624f183D0D997749156B2,TokenManager,Solidity,0.8.21,0 ETH,1,Optimization Enabled; Constructor Arguments
+306,https://etherscan.io/address/0x5e90a85837c4588a1a6107b8c620342d3a57fd53#code,0x5e90A85837C4588A1A6107b8c620342D3A57fD53,BLOB,Solidity,0.8.23,0 ETH,1092,-
+307,https://etherscan.io/address/0x2D95Afca2Ee30D7a27231416b6EA2F419287FFD4#code,0x2D95Afca2Ee30D7a27231416b6EA2F419287FFD4,PBUTT,Solidity,0.8.20,0 ETH,61,-
+308,https://etherscan.io/address/0x41ffE3Ee72dae313964D4F76Df868FFcba0c1417#code,0x41ffE3Ee72dae313964D4F76Df868FFcba0c1417,come_to_play,Solidity,0.8.19,6 . 000000000007 ETH,2,Optimization Enabled; Constructor Arguments
+309,https://etherscan.io/address/0xbd6e1de787737cb4bb4a175dcca5f36b51315be0#code,0xbD6E1De787737cB4bB4a175dcCa5F36B51315be0,ERC20,Solidity,0.8.20,0 ETH,1,Constructor Arguments
+310,https://etherscan.io/address/0xe3b76db5356f4087bf328f46c67bc7b6016ad78c#code,0xe3b76dB5356F4087Bf328F46c67Bc7b6016aD78C,PopShibaBurnToken,Solidity(Json),0.8.20,0 ETH,3,Optimization Enabled; Constructor Arguments
+311,https://etherscan.io/address/0x61b8a8b4e5f9e521dda002b7522aee53a4ddf9ad#code,0x61B8a8B4E5F9e521dDA002b7522aEE53A4DDF9AD,AYBABTU,Solidity,0.8.23,0 ETH,5,-
+312,https://etherscan.io/address/0x64dfd1021bed74b63d04b99ce3a33c82ba2396a9#code,0x64Dfd1021Bed74b63D04B99ce3a33c82Ba2396a9,TOKEN,Solidity,0.8.34,0 ETH,4,-
+313,https://etherscan.io/address/0x38523EAFbb9B1DC72BD2b4DAe55E55681485fB9A#code,0x38523EAFbb9B1DC72BD2b4DAe55E55681485fB9A,GameVault,Solidity(Json),0.8.28,0 ETH,8,Constructor Arguments
+314,https://etherscan.io/address/0x9a80B48F7E500fCd80fC1AF9e52d8D2F5488a0BC#code,0x9a80B48F7E500fCd80fC1AF9e52d8D2F5488a0BC,PlayToken,Solidity(Json),0.8.28,0 ETH,4,-
+315,https://etherscan.io/address/0xd6664d2ACCb369BB33CeDe6C573922fB5CC1Ea24#code,0xd6664d2ACCb369BB33CeDe6C573922fB5CC1Ea24,ExperimentVault,Solidity(Json),0.8.28,0 . 507 ETH,4,Constructor Arguments
+316,https://etherscan.io/address/0x70378fD6a8Da041fddA38460394D53178cfC175b#code,0x70378fD6a8Da041fddA38460394D53178cfC175b,CredToken,Solidity(Json),0.8.28,0 ETH,1,-
+317,https://etherscan.io/address/0x8D73912897dec7d0671a149C4792653Fed6Dd77A#code,0x8D73912897dec7d0671a149C4792653Fed6Dd77A,MyToken,Solidity(Json),0.8.20,0 ETH,1,Constructor Arguments
+318,https://etherscan.io/address/0xa14cAB35CB15318aE2D24aFc80e90f81E60Fa91F#code,0xa14cAB35CB15318aE2D24aFc80e90f81E60Fa91F,MintNFT,Solidity(Json),0.8.23,0 ETH,3,Optimization Enabled; Constructor Arguments
+319,https://etherscan.io/address/0xb77199fd9ff8c75a1e5f76842ce94dd0e2f11fce#code,0xB77199FD9fF8C75A1E5F76842Ce94dd0e2F11FCe,EDTNS,Solidity(Json),0.8.17,0 ETH,0,Optimization Enabled
+320,https://etherscan.io/address/0x93659534193858120f470924f7ef6e0662fef094#code,0x93659534193858120F470924f7Ef6e0662fef094,TOKEN,Solidity,0.8.34,0 ETH,1,-
+321,https://etherscan.io/address/0xcf4260994fcf8f55f58a281d93ce06d31ecca623#code,0xcF4260994fCF8F55F58A281D93ce06D31eCCA623,APCB,Solidity(Json),0.8.17,0 ETH,2,Optimization Enabled
+322,https://etherscan.io/address/0xc44ee1834Fc58BaA67Be86d4fe9D04330a9e7751#code,0xc44ee1834Fc58BaA67Be86d4fe9D04330a9e7751,MerkleDistributor,Solidity(Json),0.8.16,0 ETH,4,Optimization Enabled; Constructor Arguments
+323,https://etherscan.io/address/0xFA45131EE2b45a9ebC4BD43EfdA700D65e3f31ac#code,0xFA45131EE2b45a9ebC4BD43EfdA700D65e3f31ac,rETHfund,Solidity(Json),0.8.16,0 ETH,10,Optimization Enabled
+324,https://etherscan.io/address/0x173290bfeeea5adb970f6fd3bc044b700c765953#code,0x173290bFEEEa5adb970f6FD3BC044B700c765953,BANNER,Solidity,0.8.23,0 ETH,587,Optimization Enabled
+325,https://etherscan.io/address/0x12536c36f50b482f8E9ac4FAcF70495861B3232d#code,0x12536c36f50b482f8E9ac4FAcF70495861B3232d,Contract,Solidity,0.8.23,0 ETH,5,-
+326,https://etherscan.io/address/0xc3d6c1b5fa33e8da040b3de2176e808d2313dada#code,0xC3D6C1B5fa33E8DA040b3DE2176e808d2313DaDA,TOKEN,Solidity,0.8.34,0 ETH,4,-
+327,https://etherscan.io/address/0x636c29Ecb3968fA8Ec1AB3E092488293989775E4#code,0x636c29Ecb3968fA8Ec1AB3E092488293989775E4,VRFConsumer,Solidity(Json),0.8.28,0 ETH,0,Optimization Enabled; Constructor Arguments
+328,https://etherscan.io/address/0x5281b665cd8e787cf237c9b1fc0b24abefda1027#code,0x5281b665cD8E787CF237C9B1FC0b24ABefDA1027,Berd,Solidity,0.8.23,0 ETH,74,-
+329,https://etherscan.io/address/0xf518ee3c3e1744886c4ce711615e43b3986b7ecf#code,0xf518eE3c3E1744886C4Ce711615e43b3986b7EcF,TOKEN,Solidity,0.8.34,0 ETH,3,-
+330,https://etherscan.io/address/0x531Eb3B06fc6B4808e6a3D57ba48Dee1Be6b4172#code,0x531Eb3B06fc6B4808e6a3D57ba48Dee1Be6b4172,Astereum,Solidity,0.8.25,0 ETH,41,Optimization Enabled
+331,https://etherscan.io/address/0x6cc245415993136f0e98558fcf12a520d0fdbf09#code,0x6CC245415993136f0e98558fcf12A520D0FdBF09,Berd,Solidity,0.8.23,0 ETH,1,-
+332,https://etherscan.io/address/0xf6faa34e9561684edc1db0f1ed0bbcaa811b2bec#code,0xF6faA34E9561684eDC1Db0f1Ed0BbCaa811b2bec,Golieth,Solidity,0.8.34,0 ETH,4,-
+333,https://etherscan.io/address/0xf1a1ba35b7b431e3b62219726363b95c3f15725e#code,0xF1a1bA35b7b431E3b62219726363B95C3f15725E,MAPLEOG,Solidity,0.8.34,0 ETH,285,Optimization Enabled
+334,https://etherscan.io/address/0xae60BF5903671f8d5EB111AA56B98Af8A974AF90#code,0xae60BF5903671f8d5EB111AA56B98Af8A974AF90,MoonMan,Solidity,0.8.30,0 ETH,1,Optimization Enabled
+335,https://etherscan.io/address/0x6cb225bc9daf1e0bec48718c57a4842666785e8d#code,0x6cb225BC9Daf1E0beC48718C57a4842666785e8d,earthcoin,Solidity,0.8.23,0 ETH,238,Optimization Enabled
+336,https://etherscan.io/address/0x22DD7b06d6D2b5c24Fb14f297eC83FB96cEc99A3#code,0x22DD7b06d6D2b5c24Fb14f297eC83FB96cEc99A3,PixelClash,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+337,https://etherscan.io/address/0x6197b429fA99456f94d938e1BE3bf913D82Cc9B2#code,0x6197b429fA99456f94d938e1BE3bf913D82Cc9B2,ArenaMethods,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+338,https://etherscan.io/address/0x951Da16f70B4549B5F10018608F64BfcEd24FE00#code,0x951Da16f70B4549B5F10018608F64BfcEd24FE00,UBKLoanManager,Solidity(Json),0.8.21,0 ETH,1,Optimization Enabled; Constructor Arguments
+339,https://etherscan.io/address/0xb10e35243a995e8d7bf651a397bc2ecc92e78ca0#code,0xb10E35243A995E8D7bf651a397bc2ecC92E78ca0,NEONR,Solidity,0.8.34,0 ETH,2,Optimization Enabled
+340,https://etherscan.io/address/0x76B0F204A72983Dc0A279CEDDE4747593e8Af55b#code,0x76B0F204A72983Dc0A279CEDDE4747593e8Af55b,AIFRUITS,Solidity(Json),0.8.26,0 ETH,455,Optimization Enabled
+341,https://etherscan.io/address/0xf06db1e5b97886c846dcac4960784af3d0885d34#code,0xf06DB1E5B97886C846dcaC4960784AF3d0885d34,AURA,Solidity,0.8.23,0 ETH,17,Optimization Enabled
+342,https://etherscan.io/address/0x069C12a65939C506658A4a15d0D969dbD1D01fb6#code,0x069C12a65939C506658A4a15d0D969dbD1D01fb6,XToken,Solidity(Json),0.8.20,0 ETH,2,Constructor Arguments
+343,https://etherscan.io/address/0x8268aC462c2F72D523b7A784Da5bFA1453CEb748#code,0x8268aC462c2F72D523b7A784Da5bFA1453CEb748,AetheriumXDCIP,Solidity(Json),0.8.20,0 ETH,4,Constructor Arguments
+344,https://etherscan.io/address/0x1D7d0bA3aB90B5D46CBFE10C3252B59BDc1049B6#code,0x1D7d0bA3aB90B5D46CBFE10C3252B59BDc1049B6,UBKLiquidityPool,Solidity(Json),0.8.21,0 ETH,2,Optimization Enabled; Constructor Arguments
+345,https://etherscan.io/address/0xF3533b98e6EA64b668D08da0fd322A670c0b0661#code,0xF3533b98e6EA64b668D08da0fd322A670c0b0661,tokenERC20,Solidity(Json),0.8.30,0 ETH,12,Optimization Enabled; Constructor Arguments
+346,https://etherscan.io/address/0x8ad3b187642274615cd4cbf8c418e3a96ad6a130#code,0x8Ad3b187642274615cD4CBF8C418e3A96Ad6A130,BungeeComposer,Solidity(Json),0.8.27,0 ETH,1,Constructor Arguments
+347,https://etherscan.io/address/0x0250a7e63fbd33e36e3f19bd7be413d9c436472e#code,0x0250A7e63FBD33e36e3F19bD7BE413D9C436472e,TOKEN,Solidity,0.8.34,0 ETH,21,-
+348,https://etherscan.io/address/0x1e29a06cd71d477cb3188d677a47fd7517a9981f#code,0x1E29a06CD71D477cB3188d677A47fD7517a9981f,FlokiStakingAdapter,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled
+349,https://etherscan.io/address/0xb31f6b7a384257627d7c1920ddfed70a0d95e411#code,0xB31f6B7a384257627D7C1920ddFed70A0d95E411,USDT,Solidity,0.8.20,0 ETH,3,-
+350,https://etherscan.io/address/0xca71f64bBfFd60658B65BA147B0EF295C052219b#code,0xca71f64bBfFd60658B65BA147B0EF295C052219b,WORK,Solidity,0.8.25,0 ETH,16,-
+351,https://etherscan.io/address/0xE76010697f23e4Ea5F42Bd3338b128Debf5B5126#code,0xE76010697f23e4Ea5F42Bd3338b128Debf5B5126,LiquidNFTSwapContract,Solidity(Json),0.8.20,0 ETH,3,Optimization Enabled; Constructor Arguments
+352,https://etherscan.io/address/0x711f50c9d21Ad185bD76D91d60ED609E497e1B03#code,0x711f50c9d21Ad185bD76D91d60ED609E497e1B03,Marketplace,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled
+353,https://etherscan.io/address/0x83A9fE8faA00EeaaB23b3A15905Be39921E89345#code,0x83A9fE8faA00EeaaB23b3A15905Be39921E89345,LiquidNFTMarketplace,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled
+354,https://etherscan.io/address/0x37fFbB6241F60912Ac496A1D2FF13d1817dFD4f8#code,0x37fFbB6241F60912Ac496A1D2FF13d1817dFD4f8,PartnersFeesSplitterContract,Solidity(Json),0.8.20,0 ETH,0,Optimization Enabled
+355,https://etherscan.io/address/0x0053811ae545986D635F60690D00E0ac22ACB6C5#code,0x0053811ae545986D635F60690D00E0ac22ACB6C5,NFTRewardSplitter,Solidity(Json),0.8.20,0 ETH,0,Optimization Enabled
+356,https://etherscan.io/address/0x581bAd8BC9a73E279062f96e9Ba8073013b4b6cB#code,0x581bAd8BC9a73E279062f96e9Ba8073013b4b6cB,FeeVault,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled; Constructor Arguments
+357,https://etherscan.io/address/0x2A4Ac05e9418593Ef3c0E41E9e69f46218db4000#code,0x2A4Ac05e9418593Ef3c0E41E9e69f46218db4000,LiquidVaultMinter,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled; Constructor Arguments
+358,https://etherscan.io/address/0x0FCE42F19e6401A79D661DF13ba84DD65FA7E6D8#code,0x0FCE42F19e6401A79D661DF13ba84DD65FA7E6D8,LiquidNFTGenerator,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled; Constructor Arguments
+359,https://etherscan.io/address/0x994A20FB21f4cB336d0ba7425EA8166E0D59b0e4#code,0x994A20FB21f4cB336d0ba7425EA8166E0D59b0e4,LiquidNFT,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled; Constructor Arguments
+360,https://etherscan.io/address/0x1a72C63E8A7D2594DD9f3E62538175370194Aa2b#code,0x1a72C63E8A7D2594DD9f3E62538175370194Aa2b,LiquidNFTsDepositVault,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled
+361,https://etherscan.io/address/0xb807647bD5840b2E15b3780E272e2875C36560B0#code,0xb807647bD5840b2E15b3780E272e2875C36560B0,Database,Solidity(Json),0.8.20,0 ETH,5,Optimization Enabled; Constructor Arguments
+362,https://etherscan.io/address/0xEf69eBf8AE0e744C498f12378Bc9d553D4512C80#code,0xEf69eBf8AE0e744C498f12378Bc9d553D4512C80,TransparentUpgradeableProxy,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled; Constructor Arguments
+363,https://etherscan.io/address/0x86818F645ef063EDA81B4d9e9D9Cf119F6D49B1c#code,0x86818F645ef063EDA81B4d9e9D9Cf119F6D49B1c,UBKUtilityInterestRateModel,Solidity(Json),0.8.21,0 ETH,2,Optimization Enabled; Constructor Arguments
+364,https://etherscan.io/address/0x6198d94251C473d1fa3bCe46Bd4559852a48A016#code,0x6198d94251C473d1fa3bCe46Bd4559852a48A016,LiquidVault,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled
+365,https://etherscan.io/address/0x8Db0Eb5C40cFf06FA3cBDb7010c7d063E91D7177#code,0x8Db0Eb5C40cFf06FA3cBDb7010c7d063E91D7177,PlatformFeeSplitter,Solidity(Json),0.8.20,0 ETH,2,Optimization Enabled; Constructor Arguments
+366,https://etherscan.io/address/0x6AFe605E057C8B8ED34a611d39C408036c1Ee85A#code,0x6AFe605E057C8B8ED34a611d39C408036c1Ee85A,Doge,Solidity,0.8.20,0 ETH,2,Optimization Enabled
+367,https://etherscan.io/address/0xb9756216ce27e6f08931885cF90F1db81F8a6666#code,0xb9756216ce27e6f08931885cF90F1db81F8a6666,ASTRODOGE,Solidity(Json),0.8.14,0 ETH,1208,Optimization Enabled
+368,https://etherscan.io/address/0x1226937b188b55475bd7d3fda4a50dc1cc768489#code,0x1226937b188B55475bd7d3fDa4a50dC1cc768489,EthReader,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled
+369,https://etherscan.io/address/0x6330E93e87cC4bF9242fb50B3eC1D0a6e6C5D9c2#code,0x6330E93e87cC4bF9242fb50B3eC1D0a6e6C5D9c2,Ussuri,Solidity(Json),0.8.25,0 ETH,1,-
+370,https://etherscan.io/address/0x4197785B014A17f7172fa27bE6851AAd802646DF#code,0x4197785B014A17f7172fa27bE6851AAd802646DF,UBKTreasury,Solidity(Json),0.8.21,0 ETH,1,Optimization Enabled; Constructor Arguments
+371,https://etherscan.io/address/0x5db97896F4c48aB324769D1B9DB72c41764468E8#code,0x5db97896F4c48aB324769D1B9DB72c41764468E8,UBKRiskEngine,Solidity(Json),0.8.21,0 ETH,1,Optimization Enabled; Constructor Arguments
+372,https://etherscan.io/address/0xD45C8d6BFfAd11379996c3729b73F53202DFA55A#code,0xD45C8d6BFfAd11379996c3729b73F53202DFA55A,UBKLiquidationsEngine,Solidity(Json),0.8.21,0 ETH,1,Optimization Enabled; Constructor Arguments
+373,https://etherscan.io/address/0x789366E55b3260181AF67fBe5D2b98d895AF8D67#code,0x789366E55b3260181AF67fBe5D2b98d895AF8D67,Contract,Solidity(Json),0.8.23,0 ETH,32,Optimization Enabled
+374,https://etherscan.io/address/0x297207f5264e6447a4D0320A43A8d3716cCD0110#code,0x297207f5264e6447a4D0320A43A8d3716cCD0110,UBKCollateralVault,Solidity(Json),0.8.21,0 ETH,1,Optimization Enabled; Constructor Arguments
+375,https://etherscan.io/address/0xa9351D37EFc5523057D63c87bAfb1A4e01a66F56#code,0xa9351D37EFc5523057D63c87bAfb1A4e01a66F56,SCUBA,Solidity(Json),0.8.26,0 ETH,865,Optimization Enabled
+376,https://etherscan.io/address/0x0f01427967BF95aD8Cfc1327b53Fe49eE2102b09#code,0x0f01427967BF95aD8Cfc1327b53Fe49eE2102b09,FlashUSDT,Solidity(Json),0.8.34,0 ETH,2,-
+377,https://etherscan.io/address/0x967a51a9628285b94e5cef437bfd2a6bef1a0d2d#code,0x967A51A9628285B94e5CEF437bfd2a6beF1a0d2d,ScribeOffboarder,Solidity(Json),0.8.16,0 ETH,3,Optimization Enabled; Constructor Arguments
+378,https://etherscan.io/address/0x744EaA81544E940F054AC1931025f1B6D26f2FDE#code,0x744EaA81544E940F054AC1931025f1B6D26f2FDE,DefiLlamaTVL,Solidity(Json),0.8.34,0 ETH,1,Constructor Arguments
+379,https://etherscan.io/address/0xe951ddb8C41E0c22F1082E3256de9022edCc2EC7#code,0xe951ddb8C41E0c22F1082E3256de9022edCc2EC7,ChineseAsteroidShiba,Solidity(Json),0.8.25,0 ETH,93,-
+380,https://etherscan.io/address/0x6f046EC24c8D98b08255257f1b44baB8D7f79142#code,0x6f046EC24c8D98b08255257f1b44baB8D7f79142,PoolInfo,Solidity,0.8.34,0 ETH,1,Constructor Arguments
+381,https://etherscan.io/address/0xee28aB94280AC9c0001CCdb898D34832fB1A97Ea#code,0xee28aB94280AC9c0001CCdb898D34832fB1A97Ea,UBKServiceRegistry,Solidity(Json),0.8.21,0 ETH,2,Optimization Enabled; Constructor Arguments
+382,https://etherscan.io/address/0x12Aa2c5E58d1A65ac8D093F2a783e2C69B351222#code,0x12Aa2c5E58d1A65ac8D093F2a783e2C69B351222,ASTRODOGE,Solidity(Json),0.8.14,0 ETH,4,Optimization Enabled
+383,https://etherscan.io/address/0x48B2CbE2ea3fbecF49404B72DC2dc8009D2dE952#code,0x48B2CbE2ea3fbecF49404B72DC2dc8009D2dE952,GrokArena,Solidity(Json),0.8.20,0 ETH,1,Optimization Enabled; Constructor Arguments
+384,https://etherscan.io/address/0xA840bE00BC1DE2E06B7F64851Fed7464E53C869e#code,0xA840bE00BC1DE2E06B7F64851Fed7464E53C869e,Governance,Solidity(Json),0.8.26,0 ETH,1,Optimization Enabled; Constructor Arguments
+385,https://etherscan.io/address/0x4de1cc789D0F9Fe5eD7443557a4b326Dad4Aac66#code,0x4de1cc789D0F9Fe5eD7443557a4b326Dad4Aac66,Vesting,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled
+386,https://etherscan.io/address/0x51Fc3004C7912cE99D24e2F395207E468ba0BbF5#code,0x51Fc3004C7912cE99D24e2F395207E468ba0BbF5,StorageIssuer,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled
+387,https://etherscan.io/address/0xfFFdBF1A3E1A740a93DBc03A837752Ae6C8B530D#code,0xfFFdBF1A3E1A740a93DBc03A837752Ae6C8B530D,RDAO,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled; Constructor Arguments
+388,https://etherscan.io/address/0x0CacDF7cC712C55F890C3E5DA82094F11C4594f2#code,0x0CacDF7cC712C55F890C3E5DA82094F11C4594f2,MultisigMintManager,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled
+389,https://etherscan.io/address/0x21359f2e107D2Cd1d0a1c4be2CC07bb532E13B16#code,0x21359f2e107D2Cd1d0a1c4be2CC07bb532E13B16,MultisigIssuer,Solidity(Json),0.8.26,0 ETH,1,Optimization Enabled
+390,https://etherscan.io/address/0xDeb12D6Ac51575CB15DCE5A6e00CECeDD2E43A58#code,0xDeb12D6Ac51575CB15DCE5A6e00CECeDD2E43A58,MultisigAdmin,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled
+391,https://etherscan.io/address/0x5174Eade917a4222D0AE76b006ce9DADD9d3f5E5#code,0x5174Eade917a4222D0AE76b006ce9DADD9d3f5E5,MultisigAccessControl,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled
+392,https://etherscan.io/address/0x3378e0c5b5fD277755e914025CD42D1D6FaD2FeE#code,0x3378e0c5b5fD277755e914025CD42D1D6FaD2FeE,Factory,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled
+393,https://etherscan.io/address/0xb9226244e3cC691Bf60d2498b3018EF30e39d7ee#code,0xb9226244e3cC691Bf60d2498b3018EF30e39d7ee,AccessManager,Solidity(Json),0.8.26,0 ETH,2,Optimization Enabled
+394,https://etherscan.io/address/0x09124a25756223Eb7A523A0377cc83Dc8D22e1bE#code,0x09124a25756223Eb7A523A0377cc83Dc8D22e1bE,AdmiralsQuarters,Solidity(Json),0.8.28,0 ETH,1,Optimization Enabled; Constructor Arguments
+395,https://etherscan.io/address/0xcbd0a0bb3ae79e65fe775496445f8df9f770ff8b#code,0xCbD0a0BB3Ae79e65fE775496445F8DF9F770FF8b,EthReader,Solidity(Json),0.8.30,0 ETH,1,Optimization Enabled
+396,https://etherscan.io/address/0xf78098605a69720BEfEE6e07C70FF6D6c3D99d32#code,0xf78098605a69720BEfEE6e07C70FF6D6c3D99d32,SoulBoundNFTCosigned,Solidity(Json),0.8.23,0 ETH,1,Optimization Enabled
+397,https://etherscan.io/address/0x267e13c34095aad1551dc8f45320d0e0337fdb07#code,0x267e13c34095aaD1551dc8f45320d0e0337fDB07,CrosschainKeeper,Solidity(Json),0.8.29,0 ETH,1,Optimization Enabled
+398,https://etherscan.io/address/0xf8FD36cbF0fCBf3E09291d0f716F13B8062f3CF6#code,0xf8FD36cbF0fCBf3E09291d0f716F13B8062f3CF6,PinnedBeaconProxy,Solidity(Json),0.8.25,1 . 002 ETH,0,Optimization Enabled; Constructor Arguments
+399,https://etherscan.io/address/0x524e3cec6b6fed875ea6db73243ec01a015eb248#code,0x524e3cec6b6FED875Ea6dB73243ec01a015EB248,YearnVaultManager,Solidity(Json),0.8.29,0 ETH,1,Optimization Enabled
+400,https://etherscan.io/address/0x9443659de7919aa66e9a98c3c4036eb58910ec74#code,0x9443659De7919AA66e9A98c3c4036Eb58910eC74,LightKeeper,Solidity(Json),0.8.29,0 ETH,1,Optimization Enabled

@@ -1,0 +1,18 @@
+bool private _paused;
+
+address public pauseGuardian;
+
+function unpause() public onlyGuardian whenPaused {
+        _paused = false;
+        emit Unpaused(msg.sender);
+    }
+
+modifier onlyGuardian() {
+        require(pauseGuardian == msg.sender, "Controller: caller does not have the guardian role");
+        _;
+    }
+
+modifier whenPaused() {
+        require(_paused, "Controller: not paused");
+        _;
+    }

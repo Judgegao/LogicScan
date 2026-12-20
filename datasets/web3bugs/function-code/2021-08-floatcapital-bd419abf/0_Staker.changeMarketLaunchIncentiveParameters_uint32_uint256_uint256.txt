@@ -1,0 +1,35 @@
+address public admin;
+
+mapping(uint32 => uint256) public marketLaunchIncentive_period;
+
+mapping(uint32 => uint256) public marketLaunchIncentive_multipliers;
+
+function changeMarketLaunchIncentiveParameters(
+    uint32 marketIndex,
+    uint256 period,
+    uint256 initialMultiplier
+  ) external onlyAdmin {
+    _changeMarketLaunchIncentiveParameters(marketIndex, period, initialMultiplier);
+
+    emit MarketLaunchIncentiveParametersChanges(marketIndex, period, initialMultiplier);
+  }
+
+modifier onlyAdmin() {
+    onlyAdminModifierLogic();
+    _;
+  }
+
+function onlyAdminModifierLogic() internal virtual {
+    require(msg.sender == admin, "not admin");
+  }
+
+function _changeMarketLaunchIncentiveParameters(
+    uint32 marketIndex,
+    uint256 period,
+    uint256 initialMultiplier
+  ) internal virtual {
+    require(initialMultiplier >= 1e18, "marketLaunchIncentiveMultiplier must be >= 1e18");
+
+    marketLaunchIncentive_period[marketIndex] = period;
+    marketLaunchIncentive_multipliers[marketIndex] = initialMultiplier;
+  }

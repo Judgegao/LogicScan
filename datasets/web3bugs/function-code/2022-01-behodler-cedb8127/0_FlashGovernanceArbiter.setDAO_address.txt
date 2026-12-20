@@ -1,0 +1,13 @@
+FlashGovernanceArbiterLike internal flashGoverner;
+
+bool public configured;
+
+address public DAO;
+
+function setDAO(address dao) public {
+    require(DAO == address(0) || msg.sender == DAO || !configured, "EK");
+    DAO = dao;
+    flashGoverner = FlashGovernanceArbiterLike(LimboDAOLike(dao).getFlashGoverner());
+  }
+
+function getFlashGoverner() external view virtual returns (address);

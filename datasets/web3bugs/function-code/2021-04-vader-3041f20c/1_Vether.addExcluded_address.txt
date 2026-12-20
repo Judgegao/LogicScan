@@ -1,0 +1,5 @@
+mapping(address=>bool) public mapAddress_Excluded;
+
+function addExcluded(address excluded) public {
+        mapAddress_Excluded[excluded] = true;
+    }

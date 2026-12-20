@@ -1,0 +1,42 @@
+address private _owner;
+
+struct Times {
+        uint32 periodFinish;
+        uint32 rewardsDuration;
+        uint32 lastUpdateTime;
+        uint96 totalRewardsSupply;
+    }
+
+Times public timeData;
+
+bool public stopped;
+
+function setRewardsDuration(uint256 _rewardsDuration) external whenActive onlyOwner {
+        require(_rewardsDuration != 0, "empty _rewardsDuration");
+
+        require(
+            block.timestamp > timeData.periodFinish,
+            "Previous period must be complete before changing the duration"
+        );
+
+        timeData.rewardsDuration = uint32(_rewardsDuration);
+        emit RewardsDurationUpdated(_rewardsDuration);
+    }
+
+modifier whenActive() {
+        require(!stopped, "farming is stopped");
+        _;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

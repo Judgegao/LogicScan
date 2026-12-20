@@ -1,0 +1,81 @@
+struct Plan {
+        uint256 overallStaked;
+        uint256 stakesCount;
+        uint256 apr;
+        uint256 stakeDuration;
+        bool conclude;
+    }
+
+struct Staking {
+        uint256 amount;
+        uint256 stakeAt;
+        uint256 endstakeAt;
+    }
+
+mapping(uint256 => mapping(address => Staking[])) public stakes;
+
+uint256 public totalRewards;
+
+mapping(uint256 => uint256) public totalRewardsPerPlan;
+
+mapping(address => uint256) public totalEarnedRewardsPerWallet;
+
+mapping(uint256 => mapping(address => uint256)) public totalRewardsPerWalletPerPlan;
+
+address public stakingToken;
+
+mapping(uint256 => Plan) public plans;
+
+address constant BURN_ADDRESS = 0x000000000000000000000000000000000000dEaD;
+
+function claimEarned(uint256 _stakingId, uint256 _burnRate) public override {
+        require(_burnRate == 10 || _burnRate == 25 || _burnRate == 40, "Invalid burn rate");
+
+        uint256 _earned = 0;
+        Plan storage plan = plans[_stakingId];
+
+        require(stakes[_stakingId][msg.sender].length > 0, "No stakes found");
+
+        for (uint256 i = 0; i < stakes[_stakingId][msg.sender].length; i++) {
+            Staking storage _staking = stakes[_stakingId][msg.sender][i];
+            _earned = _earned.add(
+                _staking
+                    .amount
+                    .mul(plan.apr)
+                    .div(10000)
+            );
+
+            totalRewards = totalRewards.add(_earned);
+            totalRewardsPerPlan[_stakingId] = totalRewardsPerPlan[_stakingId].add(_earned);
+
+            totalRewardsPerWalletPerPlan[_stakingId][msg.sender] = totalRewardsPerWalletPerPlan[_stakingId][msg.sender].add(_earned);
+
+            totalEarnedRewardsPerWallet[msg.sender] += _earned;
+        
+            _staking.stakeAt = block.timestamp;
+        }
+
+        require(_earned > 0, "There is no amount to claim");
+
+        uint256 burnAmount = _earned.mul(_burnRate).div(100);
+        IERC20(stakingToken).transfer(BURN_ADDRESS, burnAmount);
+        IERC20(stakingToken).transfer(msg.sender, _earned.sub(burnAmount));
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a * b;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a / b;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a + b;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a - b;
+    }
+
+function transfer(address to, uint256 amount) external returns (bool);

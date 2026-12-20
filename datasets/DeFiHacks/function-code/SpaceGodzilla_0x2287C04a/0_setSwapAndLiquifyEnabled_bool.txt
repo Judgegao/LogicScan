@@ -1,0 +1,16 @@
+address _owner;
+
+bool public swapAndLiquifyEnabled = true;
+
+function setSwapAndLiquifyEnabled(bool _enabled) public onlyOwner {
+        swapAndLiquifyEnabled = _enabled;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender() , "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

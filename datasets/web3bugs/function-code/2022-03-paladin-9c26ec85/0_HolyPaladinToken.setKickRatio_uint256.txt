@@ -1,0 +1,21 @@
+uint256 public kickRatioPerWeek = 1000;
+
+address private _owner;
+
+function setKickRatio(uint256 newKickRatioPerWeek) external onlyOwner {
+        if(newKickRatioPerWeek == 0 || newKickRatioPerWeek > 5000) revert IncorrectParameters();
+        kickRatioPerWeek = newKickRatioPerWeek;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

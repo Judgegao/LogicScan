@@ -1,0 +1,27 @@
+address private _nftAddress;
+
+mapping(bytes32=>uint256) public erc20Approvals;
+
+function approveTransferERC20(address token, address delegate, uint256 amount) external onlyOwner {
+      erc20Approvals[keccak256(abi.encodePacked(delegate, token))] = amount;
+    }
+
+modifier onlyOwner() {
+        require(owner() == msg.sender, "OwnableERC721: caller is not the owner");
+        _;
+    }
+
+function owner()
+        public
+        view
+        override(IUniversalVault, OwnableERC721)
+        returns (address ownerAddress)
+    {
+        return OwnableERC721.owner();
+    }
+
+function owner() public view virtual returns (address ownerAddress) {
+        return IERC721(_nftAddress).ownerOf(uint256(address(this)));
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);

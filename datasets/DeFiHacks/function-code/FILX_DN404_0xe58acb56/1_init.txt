@@ -1,0 +1,22 @@
+IERC20 public token;
+
+address public owner;
+
+uint256 public periods;
+
+uint256 public interval;
+
+function init(
+        IERC20 initToken,
+        uint256 initPeriods,
+        uint256 initInterval
+    ) public {
+        token = initToken;
+        periods = initPeriods;
+        interval = initInterval;
+        owner = _msgSender();
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

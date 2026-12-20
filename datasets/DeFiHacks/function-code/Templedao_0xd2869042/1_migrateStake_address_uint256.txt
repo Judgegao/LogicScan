@@ -1,0 +1,81 @@
+uint256 private _totalSupply;
+
+address[] public rewardTokens;
+
+mapping(address => uint256) private _balances;
+
+mapping(address => Reward) public rewardData;
+
+mapping(address => mapping(address => uint256)) public claimableRewards;
+
+mapping(address => mapping(address => uint256)) public userRewardPerTokenPaid;
+
+struct Reward {
+        uint40 periodFinish;
+        uint216 rewardRate;  // The reward amount (1e18) per total reward duration
+        uint40 lastUpdateTime;
+        uint216 rewardPerTokenStored;
+    }
+
+function migrateStake(address oldStaking, uint256 amount) external {
+        StaxLPStaking(oldStaking).migrateWithdraw(msg.sender, amount);
+        _applyStake(msg.sender, amount);
+    }
+
+function _applyStake(address _for, uint256 _amount) internal updateReward(_for) {
+        _totalSupply += _amount;
+        _balances[_for] += _amount;
+        emit Staked(_for, _amount);
+    }
+
+modifier updateReward(address _account) {
+        {
+            // stack too deep
+            for (uint256 i = 0; i < rewardTokens.length; i++) {
+                address token = rewardTokens[i];
+                rewardData[token].rewardPerTokenStored = uint216(_rewardPerToken(token));
+                rewardData[token].lastUpdateTime = uint40(_lastTimeRewardApplicable(rewardData[token].periodFinish));
+                if (_account != address(0)) {
+                    claimableRewards[_account][token] = _earned(_account, token, _balances[_account]);
+                    userRewardPerTokenPaid[_account][token] = uint256(rewardData[token].rewardPerTokenStored);
+                }
+            }
+        }
+        _;
+    }
+
+function _rewardPerToken(address _rewardsToken) internal view returns (uint256) {
+        if (totalSupply() == 0) {
+            return rewardData[_rewardsToken].rewardPerTokenStored;
+        }
+
+        return
+            rewardData[_rewardsToken].rewardPerTokenStored +
+            (((_lastTimeRewardApplicable(rewardData[_rewardsToken].periodFinish) -
+                rewardData[_rewardsToken].lastUpdateTime) *
+                rewardData[_rewardsToken].rewardRate * 1e18)
+                / totalSupply());
+    }
+
+function totalSupply() public view returns (uint256) {
+        return _totalSupply;
+    }
+
+function _lastTimeRewardApplicable(uint256 _finishTime) internal view returns (uint256) {
+        if (_finishTime < block.timestamp) {
+            return _finishTime;
+        }
+        return block.timestamp;
+    }
+
+function _earned(
+        address _account,
+        address _rewardsToken,
+        uint256 _balance
+    ) internal view returns (uint256) {
+        return
+            (_balance * (_rewardPerToken(_rewardsToken) - userRewardPerTokenPaid[_account][_rewardsToken])) / 1e18 +
+            claimableRewards[_account][_rewardsToken];
+    }
+
+function migrateWithdraw(address staker, uint256 amount) external onlyMigrator;

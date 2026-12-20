@@ -1,0 +1,5 @@
+uint256 public rewardPerDay;
+
+function changeRewardPerNode(uint256 _rewardPerDay) external {        
+        rewardPerDay = _rewardPerDay;
+    }

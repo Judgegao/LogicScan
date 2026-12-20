@@ -1,0 +1,144 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping(bytes32 => uint256) _indexes;
+    }
+
+struct UintSet {
+        Set _inner;
+    }
+
+mapping(address => uint256) private _balances;
+
+mapping(ActionType => TradingOperationConfig) private configMaps;
+
+IOracle public oracle;
+
+InsuredConfig[] public insuredConfigs;
+
+enum ActionType {
+        Buy, //0
+        Sell, //1
+        AddLiquid, //2
+        RemoveLiquid, //3
+        Transfer, //4
+        SellReduce//5 Handle the sales repurchase function in the pool, and rebate liquidity.
+    }
+
+struct FeeConfig {
+        uint256 feeRatio;
+        bool needHandle; // 0-transfer to target; 1-transfer target and handle
+        address feeHandler;
+    }
+
+struct InsuredConfig{
+        uint32 start;
+        uint32 end;
+        uint ratio;
+    }
+
+struct TradingOperationConfig {
+        ActionType actionType;
+        uint256 totalFeeRatio;
+        mapping(uint256 => FeeConfig) handleConfig;
+        EnumerableSet.UintSet rewardTypeSet;
+    }
+
+function handleDeductFee(ActionType actionType, uint256 feeAmount, address from,address user) external override {
+        distributeFee(actionType, feeAmount, from,user);
+    }
+
+function distributeFee(ActionType actionType, uint feeAmount, address from, address user) internal {
+        // console.log("from is:",from);
+        // console.log("_balances[from],feeAmount is:",_balances[from],feeAmount);
+        _balances[from] = _balances[from].sub(feeAmount);
+        TradingOperationConfig storage operatingConfig = configMaps[actionType];
+        uint len = operatingConfig.rewardTypeSet.length();
+        uint256 totalFeeRatio = operatingConfig.totalFeeRatio;
+        for (uint index = 0; index < len; index++) {
+            uint feeType = operatingConfig.rewardTypeSet.at(index);
+            FeeConfig storage feeConfig = operatingConfig.handleConfig[feeType];
+            uint256 feeRatio = feeConfig.feeRatio;
+
+            //If it is a reflow casting pool, the number of amounts will change due to the impact on the fluidity. is processed last.
+            if (feeType == uint(ITokenAFeeHandler.FeeType.reflowRatio) 
+                || feeType == uint(ITokenAFeeHandler.FeeType.repurchaseDestroy)) {
+                uint amountOfAFee = (feeRatio * feeAmount) / totalFeeRatio;
+                
+                _balances[address(feeConfig.feeHandler)] += amountOfAFee;
+                emit FeeDeduct(user,address(this),amountOfAFee, actionType, FeeType(feeType));
+                emit Transfer(from, feeConfig.feeHandler, amountOfAFee);
+                // this.transferFrom(address(this), feeConfig.feeHandler, amountOfAFee);
+                continue;
+            }
+
+            // If it is a sell operation and a destroy operation. 
+            // Then it is necessary to judge whether the insured mechanism is effective. 
+            // If it is effective, the rate of destruction needs to be increased.
+            if (
+                feeType == uint(ITokenAFeeHandler.FeeType.destroyRatio) &&
+                actionType == ITokenAFeeHandler.ActionType.Sell
+            ) {
+                uint insuredRatio = this.getInsuredConfigRatio();
+                if (insuredRatio > 0) {
+                    feeRatio += insuredRatio;
+                    totalFeeRatio += insuredRatio;
+                }
+            }
+            if (feeRatio > 0) {
+                uint amountOfAFee = (feeRatio * feeAmount) / totalFeeRatio;
+                // super._transfer(address(this), feeConfig.feeHandler, amountOfAFee);
+                _balances[address(feeConfig.feeHandler)] += amountOfAFee;
+                emit FeeDeduct(user,address(this),amountOfAFee, actionType, FeeType(feeType));
+                emit Transfer(from, feeConfig.feeHandler, amountOfAFee);
+                if (feeConfig.needHandle) {
+                    IFeeHandler(feeConfig.feeHandler).handleFee( address(this), amountOfAFee );
+                }
+            }
+        }
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a - b;
+    }
+
+function length(UintSet storage set) internal view returns (uint256) {
+        return _length(set._inner);
+    }
+
+function _length(Set storage set) private view returns (uint256) {
+        return set._values.length;
+    }
+
+function at(UintSet storage set, uint256 index) internal view returns (uint256) {
+        return uint256(_at(set._inner, index));
+    }
+
+function _at(Set storage set, uint256 index) private view returns (bytes32) {
+        return set._values[index];
+    }
+
+function getInsuredConfigRatio() external view returns(uint256 ratio) {
+        if (address(oracle) == address(0)) {
+            return 0;
+        }
+        uint256 priceChangeRatio = oracle.getPriceChangeRatio();
+        if (priceChangeRatio > 0) {
+            for (uint256 index = 0; index < insuredConfigs.length; index++) {
+                InsuredConfig memory config = insuredConfigs[index];
+                if (
+                    priceChangeRatio >= config.start &&
+                    priceChangeRatio < config.end
+                ) {
+                    ratio = config.ratio;
+                    return ratio;
+                }
+            }
+        }
+    }
+
+function getPriceChangeRatio() external view returns (uint256 priceChangeRatio);
+
+function handleFee(address tokenAddress, uint256 amount) external returns (bool);

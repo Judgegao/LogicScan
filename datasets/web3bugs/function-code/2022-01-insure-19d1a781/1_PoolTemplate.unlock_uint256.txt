@@ -1,0 +1,39 @@
+IParameters public parameters;
+
+uint256 public override lockedAmount;
+
+enum MarketStatus {
+        Trading,
+        Payingout
+    }
+
+MarketStatus public marketStatus;
+
+struct Insurance {
+        uint256 id; //each insuance has their own id
+        uint256 startTime; //timestamp of starttime
+        uint256 endTime; //timestamp of endtime
+        uint256 amount; //insured amount
+        bytes32 target; //target id in bytes32
+        address insured; //the address holds the right to get insured
+        bool status; //true if insurance is not expired or redeemed
+    }
+
+mapping(uint256 => Insurance) public insurances;
+
+function unlock(uint256 _id) public {
+        require(
+            insurances[_id].status == true &&
+                marketStatus == MarketStatus.Trading &&
+                insurances[_id].endTime + parameters.getGrace(msg.sender) <
+                block.timestamp,
+            "ERROR: UNLOCK_BAD_COINDITIONS"
+        );
+        insurances[_id].status == false;
+
+        lockedAmount = lockedAmount - insurances[_id].amount;
+
+        emit Unlocked(_id, insurances[_id].amount);
+    }
+
+function getGrace(address _target) external view virtual returns (uint256);

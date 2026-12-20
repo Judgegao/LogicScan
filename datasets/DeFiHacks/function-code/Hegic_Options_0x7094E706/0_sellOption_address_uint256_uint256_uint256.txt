@@ -1,0 +1,268 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes16 private constant _HEX_SYMBOLS = "0123456789abcdef";
+
+enum OptionState {Invalid, Active, Exercised, Expired}
+
+struct Option {
+        OptionState state; // 8
+        uint112 strike; // 120
+        uint120 amount; // 128
+        uint120 lockedAmount; // 108
+        uint40 expired; // 40
+        uint120 premium; // 108
+    }
+
+bytes32 public constant SELLER_ROLE = keccak256("SELLER_ROLE");
+
+IPriceCalculator public override pricer;
+
+uint256 public maxUtilizationRate = 100;
+
+uint256 public override collateralizationRatio = 20;
+
+uint256 public override lockedAmount;
+
+uint256 public override totalBalance = 0;
+
+ISettlementFeeRecipient public settlementFeeRecipient;
+
+mapping(uint256 => Option) public override options;
+
+IERC20 public override token;
+
+function sellOption(
+        address holder,
+        uint256 period,
+        uint256 amount,
+        uint256 strike
+    ) external override onlyRole(SELLER_ROLE) returns (uint256 id) {
+        if (strike == 0) strike = _currentPrice();
+        uint256 balance = totalBalance;
+        uint256 amountToBeLocked = _calculateLockedAmount(amount);
+
+        require(period >= 1 days, "Pool Error: The period is too short");
+        require(period <= 90 days, "Pool Error: The period is too long");
+        require(
+            (lockedAmount + amountToBeLocked) * 100 <=
+                balance * maxUtilizationRate,
+            "Pool Error: The amount is too large"
+        );
+
+        (uint256 settlementFee, uint256 premium) =
+            _calculateTotalPremium(period, amount, strike);
+        //
+        // uint256 hedgedPremiumTotal = (premium * hedgedBalance) / balance;
+        // uint256 hedgeFee = (hedgedPremiumTotal * hedgeFeeRate) / 100;
+        // uint256 hedgePremium = hedgedPremiumTotal - hedgeFee;
+        // uint256 unhedgePremium = premium - hedgedPremiumTotal;
+
+        lockedAmount += amountToBeLocked;
+
+        id = optionsManager.createOptionFor(holder);
+        options[id] = Option(
+            OptionState.Active,
+            uint112(strike),
+            uint120(amount),
+            uint120(amountToBeLocked),
+            uint40(block.timestamp + period),
+            uint120(premium)
+        );
+
+        token.safeTransferFrom(
+            _msgSender(),
+            address(this),
+            premium + settlementFee
+        );
+        if (settlementFee > 0) {
+            token.safeTransfer(address(settlementFeeRecipient), settlementFee);
+            settlementFeeRecipient.distributeUnrealizedRewards();
+        }
+        emit Acquired(id, settlementFee, premium);
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role, _msgSender());
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view {
+        if (!hasRole(role, account)) {
+            revert(
+                string(
+                    abi.encodePacked(
+                        "AccessControl: account ",
+                        Strings.toHexString(uint160(account), 20),
+                        " is missing role ",
+                        Strings.toHexString(uint256(role), 32)
+                    )
+                )
+            );
+        }
+    }
+
+function _currentPrice() internal view returns (uint256 price) {
+        (, int256 latestPrice, , , ) = priceProvider.latestRoundData();
+        price = uint256(latestPrice);
+    }
+
+function latestRoundData()
+    external
+    view
+    returns (
+      uint80 roundId,
+      int256 answer,
+      uint256 startedAt,
+      uint256 updatedAt,
+      uint80 answeredInRound
+    );
+
+function _calculateLockedAmount(uint256 amount)
+        internal
+        view
+        override
+        returns (uint256)
+    {
+        uint256 priceDecimals = 10**priceProvider.decimals();
+        return
+            (amount *
+                collateralizationRatio *
+                _currentPrice() *
+                TokenDecimals) /
+            SpotDecimals /
+            priceDecimals /
+            100;
+    }
+
+function decimals() external view returns (uint8);
+
+function _calculateTotalPremium(
+        uint256 period,
+        uint256 amount,
+        uint256 strike
+    ) internal view virtual returns (uint256 settlementFee, uint256 premium) {
+        (settlementFee, premium) = pricer.calculateTotalPremium(
+            period,
+            amount,
+            strike
+        );
+    }
+
+function calculateTotalPremium(
+        uint256 period,
+        uint256 amount,
+        uint256 strike
+    ) external view returns (uint256 settlementFee, uint256 premium);
+
+function hasRole(bytes32 role, address account) public view override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function toHexString(uint256 value, uint256 length) internal pure returns (string memory) {
+        bytes memory buffer = new bytes(2 * length + 2);
+        buffer[0] = "0";
+        buffer[1] = "x";
+        for (uint256 i = 2 * length + 1; i > 1; --i) {
+            buffer[i] = _HEX_SYMBOLS[value & 0xf];
+            value >>= 4;
+        }
+        require(value == 0, "Strings: hex length insufficient");
+        return string(buffer);
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function _verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) private pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function createOptionFor(address holder) external returns (uint256);
+
+function distributeUnrealizedRewards() external;

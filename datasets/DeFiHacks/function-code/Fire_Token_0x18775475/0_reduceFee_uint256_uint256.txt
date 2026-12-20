@@ -1,0 +1,19 @@
+address private _owner;
+
+uint256 private _finalBuyTax=3;
+
+uint256 private _finalSellTax=3;
+
+function reduceFee(uint256 _newBuyFee,uint256 _newSellFee) external onlyOwner{
+            _finalBuyTax=_newBuyFee;
+            _finalSellTax=_newSellFee;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

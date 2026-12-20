@@ -1,0 +1,22 @@
+address private _owner;
+
+address public override borrowTicketContract;
+
+function setBorrowTicketContract(address _contract) external onlyOwner {
+        require(borrowTicketContract == address(0), 'NFTLoanFacilitator: already set');
+
+        borrowTicketContract = _contract;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

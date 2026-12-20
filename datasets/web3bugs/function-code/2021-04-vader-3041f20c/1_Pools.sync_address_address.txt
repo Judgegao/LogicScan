@@ -1,0 +1,38 @@
+uint public pooledVADER;
+
+uint public pooledUSDV;
+
+address public VADER;
+
+address public USDV;
+
+mapping(address => uint) public mapToken_baseAmount;
+
+mapping(address => uint) public mapToken_tokenAmount;
+
+function sync(address token, address pool) external {
+        uint _actualInput = getAddedAmount(token, pool);
+        if (token == VADER || token == USDV){
+            mapToken_baseAmount[pool] += _actualInput;
+        } else {
+            mapToken_tokenAmount[pool] += _actualInput;
+        // } else if(isSynth()){
+        //     //burnSynth && deleteUnits
+        }
+        emit Sync(token, pool, _actualInput);
+    }
+
+function getAddedAmount(address _token, address _pool) internal returns(uint addedAmount) {
+        uint _balance = iERC20(_token).balanceOf(address(this));
+        if(_token == VADER && _pool != VADER){  // Want to know added VADER
+            addedAmount = _balance - pooledVADER;
+            pooledVADER = pooledVADER + addedAmount;
+        } else if(_token == USDV) {             // Want to know added USDV
+            addedAmount = _balance - pooledUSDV;
+            pooledUSDV = pooledUSDV + addedAmount;
+        } else {                                // Want to know added Asset/Anchor
+            addedAmount = _balance - mapToken_tokenAmount[_pool];
+        }
+    }
+
+function balanceOf(address account) external view returns (uint);

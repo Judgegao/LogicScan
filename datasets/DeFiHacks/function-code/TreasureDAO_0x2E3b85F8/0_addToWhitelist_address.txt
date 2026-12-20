@@ -1,0 +1,22 @@
+address private _owner;
+
+mapping(address => bool) public nftWhitelist;
+
+function addToWhitelist(address _nft) external onlyOwner {
+        require(!nftWhitelist[_nft], "nft already whitelisted");
+        nftWhitelist[_nft] = true;
+        emit NftWhitelistAdd(_nft);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

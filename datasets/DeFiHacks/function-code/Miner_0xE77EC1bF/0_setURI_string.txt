@@ -1,0 +1,30 @@
+address private _owner;
+
+string private _uri;
+
+function setURI(string memory newuri) external onlyOwner {
+        _setURI(newuri);
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        if (owner() != _msgSender()) {
+            revert OwnableUnauthorizedAccount(_msgSender());
+        }
+    }
+
+function _setURI(string memory newuri) internal virtual {
+        _uri = newuri;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

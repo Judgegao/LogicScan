@@ -1,0 +1,28 @@
+enum AssetClass {
+    Invalid,
+    Stable,
+    Alpha,
+    Gamma,
+    Delta,
+    Zeta,
+    Sigma,
+    Revoked
+}
+
+mapping(address => AssetClass) internal _assetClass;
+
+function changeAssetClass(
+        address[] calldata _assets,
+        AssetClass[] calldata _classes
+    ) external override onlyGov {
+        for (uint256 i = 0; i < _assets.length; i++) {
+            _assetClass[_assets[i]] = _classes[i];
+        }
+    }
+
+modifier onlyGov() {
+        require(msg.sender == engine.governance(), "!gov");
+        _;
+    }
+
+function governance() external view returns (address);

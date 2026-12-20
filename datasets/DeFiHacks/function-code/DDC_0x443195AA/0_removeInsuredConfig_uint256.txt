@@ -1,0 +1,24 @@
+mapping(address => bool) public isManager;
+
+InsuredConfig[] public insuredConfigs;
+
+struct InsuredConfig{
+        uint32 start;
+        uint32 end;
+        uint ratio;
+    }
+
+function removeInsuredConfig(uint256 index) external onlyManager {
+        require(index < insuredConfigs.length, "I");
+        insuredConfigs[index] = insuredConfigs[insuredConfigs.length - 1];
+        insuredConfigs.pop();
+    }
+
+modifier onlyManager() {
+        require(isManager[_msgSender()], "Not manager");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,16 @@
+address private _contract_owner;
+
+function transferOwnership(address newOwner) public onlyOwner {
+        _transferOwnership(newOwner);
+    }
+
+modifier onlyOwner() {
+        require(_contract_owner == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }
+
+function _transferOwnership(address newOwner) internal {
+        require(newOwner != address(0), "Ownable: new owner is the zero address");
+        emit OwnershipTransferred(_contract_owner, newOwner);
+        _contract_owner = newOwner;
+    }

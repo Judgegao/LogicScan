@@ -1,0 +1,159 @@
+mapping(address => uint256) private _balances;
+
+address public usdtAddress;
+
+address public uniswapV2Pair;
+
+address public uniswapV2Router;
+
+address public marketingAddress;
+
+uint256 sellFee;
+
+uint256 sellMarketingFee;
+
+function sell(uint256 amount) public returns(uint256){
+        super._transfer(msg.sender, address(this), amount);
+        //撤池子 退给用户U
+        uint256 balanceNF = this.balanceOf(uniswapV2Pair);
+        uint256 pairTotalSupply = IERC20(uniswapV2Pair).totalSupply();
+        uint256 needLiquidity = amount * pairTotalSupply / balanceNF;
+        
+        uint256 beforeU = IERC20(usdtAddress).balanceOf(address(this));
+        removeLiquidity(needLiquidity,amount * 90 / 100,0);
+        uint256 afterU = IERC20(usdtAddress).balanceOf(address(this));
+        uint256 outU =  afterU - beforeU;
+
+        IERC20(usdtAddress).safeTransfer(msg.sender, outU * sellFee / 100);
+         //营销
+        IERC20(usdtAddress).safeTransfer(marketingAddress,outU * sellMarketingFee / 100);
+        emit SellNF(msg.sender,amount,outU);
+        return outU * sellFee / 100;  
+    }
+
+function _transfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {
+        require(from != address(0), "ERC20: transfer from the zero address");
+        require(to != address(0), "ERC20: transfer to the zero address");
+
+        _beforeTokenTransfer(from, to, amount);
+
+        uint256 fromBalance = _balances[from];
+        require(fromBalance >= amount, "ERC20: transfer amount exceeds balance");
+        unchecked {
+            _balances[from] = fromBalance - amount;
+        }
+        _balances[to] += amount;
+
+        emit Transfer(from, to, amount);
+
+        _afterTokenTransfer(from, to, amount);
+    }
+
+function _beforeTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function removeLiquidity(uint256 liquidity,uint256 amountAMin,uint256 amountBMin) private{
+        IPancakeRouter(uniswapV2Router).removeLiquidity(address(this), usdtAddress, liquidity, amountAMin, amountBMin, address(this), block.timestamp);
+    }
+
+function removeLiquidity(
+        address tokenA,
+        address tokenB,
+        uint liquidity,
+        uint amountAMin,
+        uint amountBMin,
+        address to,
+        uint deadline
+    ) external returns (uint amountA, uint amountB);
+
+function balanceOf(address account) public view virtual override returns (uint256) {
+        return _balances[account];
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function totalSupply() external view returns (uint256);
+
+function balanceOf(address account) external view returns (uint256);

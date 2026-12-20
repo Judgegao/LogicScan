@@ -1,0 +1,64 @@
+uint public pooledVADER;
+
+uint public pooledUSDV;
+
+address public VADER;
+
+address public USDV;
+
+address public FACTORY;
+
+mapping(address => uint) public mapToken_Units;
+
+mapping(address => mapping(address => uint)) public mapTokenMember_Units;
+
+mapping(address => uint) public mapToken_baseAmount;
+
+mapping(address => uint) public mapToken_tokenAmount;
+
+function mintSynth(address base, address token, address member) external returns (uint outputAmount) {
+        require(iFACTORY(FACTORY).isSynth(getSynth(token)), "!synth");
+        uint _actualInputBase = getAddedAmount(base, token);                    // Get input
+        uint _synthUnits = iUTILS(UTILS()).calcSynthUnits(_actualInputBase, mapToken_baseAmount[token], mapToken_Units[token]);     // Get Units
+        outputAmount = iUTILS(UTILS()).calcSwapOutput(_actualInputBase, mapToken_baseAmount[token], mapToken_tokenAmount[token]);   // Get output
+        mapTokenMember_Units[token][address(this)] += _synthUnits;                  // Add units for self
+        mapToken_Units[token] += _synthUnits;                                       // Add supply
+        mapToken_baseAmount[token] += _actualInputBase;                             // Add BASE 
+        emit AddLiquidity(member, base, _actualInputBase, token, 0, _synthUnits);   // Add Liquidity Event
+        iFACTORY(FACTORY).mintSynth(getSynth(token), member, outputAmount);         // Ask factory to mint to member
+    }
+
+function getSynth(address token) public view returns (address) {
+        return iFACTORY(FACTORY).getSynth(token);
+    }
+
+function getSynth(address) external view returns (address);
+
+function getAddedAmount(address _token, address _pool) internal returns(uint addedAmount) {
+        uint _balance = iERC20(_token).balanceOf(address(this));
+        if(_token == VADER && _pool != VADER){  // Want to know added VADER
+            addedAmount = _balance - pooledVADER;
+            pooledVADER = pooledVADER + addedAmount;
+        } else if(_token == USDV) {             // Want to know added USDV
+            addedAmount = _balance - pooledUSDV;
+            pooledUSDV = pooledUSDV + addedAmount;
+        } else {                                // Want to know added Asset/Anchor
+            addedAmount = _balance - mapToken_tokenAmount[_pool];
+        }
+    }
+
+function balanceOf(address account) external view returns (uint);
+
+function UTILS() public view returns(address){
+        return iVADER(VADER).UTILS();
+    }
+
+function UTILS() external view returns (address);
+
+function isSynth(address) external view returns (bool);
+
+function calcSynthUnits(uint b, uint B, uint P) external view returns (uint);
+
+function calcSwapOutput(uint x, uint X, uint Y) external pure returns (uint);
+
+function mintSynth(address, address, uint) external returns(bool);

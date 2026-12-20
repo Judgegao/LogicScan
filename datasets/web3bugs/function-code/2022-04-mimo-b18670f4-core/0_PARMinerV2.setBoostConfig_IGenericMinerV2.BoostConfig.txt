@@ -1,0 +1,32 @@
+IGovernanceAddressProvider internal _a;
+
+BoostConfig internal _boostConfig;
+
+struct BoostConfig {
+    uint256 a;
+    uint256 b;
+    uint256 c;
+    uint256 d;
+    uint256 e;
+    uint256 maxBoost;
+  }
+
+function setBoostConfig(BoostConfig memory newBoostConfig) external onlyManager {
+    require(newBoostConfig.a >= 1 && newBoostConfig.d > 0 && newBoostConfig.maxBoost >= 1, "LM004");
+    _boostConfig = newBoostConfig;
+
+    emit BoostConfigSet(_boostConfig);
+  }
+
+modifier onlyManager {
+    require(_a.parallel().controller().hasRole(_a.parallel().controller().MANAGER_ROLE(), msg.sender), "LM010");
+    _;
+  }
+
+function parallel() external view returns (IAddressProvider);
+
+function controller() external view returns (IAccessController);
+
+function MANAGER_ROLE() external view returns (bytes32);
+
+function hasRole(bytes32 role, address account) external view returns (bool);

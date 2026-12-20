@@ -1,0 +1,59 @@
+address public BASE;
+
+address public WBNB;
+
+function removeLiquiditySingle(uint units, bool toBase, address token) external{
+        address _pool = iPOOLFACTORY(_DAO().POOLFACTORY()).getPool(token); // Get pool address
+        require(iPOOLFACTORY(_DAO().POOLFACTORY()).isPool(_pool) == true); // Pool must be valid
+        address _member = msg.sender; // Get user's address
+        iBEP20(_pool).transferFrom(_member, _pool, units); // Transfer LPs to pool
+        Pool(_pool).remove(); // Remove liquidity & tsf to ROUTER
+        address _token = token; // Get token address
+        if(token == address(0)){_token = WBNB;} // Handle BNB -> WBNB
+        if(toBase){
+            iBEP20(_token).transfer(_pool, iBEP20(_token).balanceOf(address(this))); // Transfer TOKEN to pool
+            Pool(_pool).swapTo(BASE, _member); // Swap TOKEN for SPARTA & tsf to user
+        } else {
+            iBEP20(BASE).transfer(_pool, iBEP20(BASE).balanceOf(address(this))); // Transfer SPARTA to pool
+            Pool(_pool).swap(_token); // Swap SPARTA for TOKEN & transfer to ROUTER
+            _handleTransferOut(token, iBEP20(_token).balanceOf(address(this)), _member); // Send TOKEN to user
+        } 
+    }
+
+function _DAO() internal view returns(iDAO) {
+        return iBASE(BASE).DAO();
+    }
+
+function DAO() external view returns (iDAO);
+
+function _handleTransferOut(address _token, uint256 _amount, address _recipient) internal {
+        if(_amount > 0) {
+            if (_token == address(0)) {
+                iWBNB(WBNB).withdraw(_amount); // Unwrap WBNB to BNB
+                (bool success, ) = payable(_recipient).call{value:_amount}("");  // Send BNB to recipient
+                require(success, "!send");
+            } else {
+                iBEP20(_token).transfer(_recipient, _amount); // Transfer TOKEN to recipient
+            }
+        }
+    }
+
+function withdraw(uint256) external;
+
+function transfer(address, uint256) external returns (bool);
+
+function POOLFACTORY() external view returns(address);
+
+function getPool(address) external view returns(address);
+
+function isPool(address) external returns (bool);
+
+function transferFrom(address, address, uint256) external returns (bool);
+
+function remove() external returns (uint outputBase, uint outputToken);
+
+function balanceOf(address) external view returns (uint256);
+
+function swapTo(address token, address member) public payable returns (uint outputAmount, uint fee);
+
+function swap(address token) external returns (uint outputAmount, uint fee);

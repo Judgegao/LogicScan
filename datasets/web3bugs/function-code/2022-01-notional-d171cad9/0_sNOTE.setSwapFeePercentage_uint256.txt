@@ -1,0 +1,12 @@
+address public owner;
+
+function setSwapFeePercentage(uint256 swapFeePercentage) external onlyOwner {
+        IWeightedPool(address(BALANCER_POOL_TOKEN)).setSwapFeePercentage(swapFeePercentage);
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == owner, "Ownable: caller is not the owner");
+        _;
+    }
+
+function setSwapFeePercentage(uint256 swapFeePercentage) external;

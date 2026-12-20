@@ -1,0 +1,43 @@
+struct CreditLineConstants {
+        address lender;
+        address borrower;
+        uint256 borrowLimit;
+        uint256 idealCollateralRatio;
+        uint256 borrowRate;
+        address borrowAsset;
+        address collateralAsset;
+        bool autoLiquidation;
+        bool requestByLender;
+    }
+
+mapping(uint256 => mapping(address => uint256)) public collateralShareInStrategy;
+
+mapping(uint256 => CreditLineConstants) public creditLineConstants;
+
+address public strategyRegistry;
+
+function calculateTotalCollateralTokens(uint256 _id) public returns (uint256 _amount) {
+        address _collateralAsset = creditLineConstants[_id].collateralAsset;
+        address[] memory _strategyList = IStrategyRegistry(strategyRegistry).getStrategies();
+        uint256 _liquidityShares;
+        for (uint256 index = 0; index < _strategyList.length; index++) {
+            if (_strategyList[index] == address(0)) {
+                continue;
+            }
+            _liquidityShares = collateralShareInStrategy[_id][_strategyList[index]];
+            uint256 _tokenInStrategy = _liquidityShares;
+            _tokenInStrategy = IYield(_strategyList[index]).getTokensForShares(_liquidityShares, _collateralAsset);
+
+            _amount = _amount.add(_tokenInStrategy);
+        }
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+        return c;
+    }
+
+function getStrategies() external view returns (address[] memory);
+
+function getTokensForShares(uint256 shares, address asset) external returns (uint256 amount);

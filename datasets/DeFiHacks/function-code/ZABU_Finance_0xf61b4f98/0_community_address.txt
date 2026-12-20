@@ -1,0 +1,12 @@
+address public devAddr;
+
+address public communityAddr;
+
+function community(address _communityAddr) public onlyDev {
+        communityAddr = _communityAddr;
+    }
+
+modifier onlyDev() {
+        require(msg.sender == devAddr);
+        _;
+    }

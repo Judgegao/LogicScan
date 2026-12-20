@@ -1,0 +1,46 @@
+uint256 public numberOfCards;
+
+States public override state;
+
+IRCTreasury public treasury;
+
+mapping(address => uint256) public rentCollectedPerUser;
+
+mapping(uint256 => uint256) public rentCollectedPerCard;
+
+uint256 public totalRentCollected;
+
+enum States {CLOSED, OPEN, LOCKED, WITHDRAW}
+
+function sponsor(address _sponsorAddress, uint256 _amount)
+        external
+        override
+    {
+        _sponsor(_sponsorAddress, _amount);
+    }
+
+function _sponsor(address _sponsorAddress, uint256 _amount) internal {
+        _checkNotState(States.LOCKED);
+        _checkNotState(States.WITHDRAW);
+        require(_amount > 0, "Must send something");
+        // send tokens to the Treasury
+        require(treasury.sponsor(_sponsorAddress, _amount));
+        totalRentCollected = totalRentCollected + _amount;
+        // just so user can get it back if invalid outcome
+        rentCollectedPerUser[_sponsorAddress] =
+            rentCollectedPerUser[_sponsorAddress] +
+            _amount;
+        // allocate equally to each card, in case card specific affiliates
+        for (uint256 i = 0; i < numberOfCards; i++) {
+            rentCollectedPerCard[i] =
+                rentCollectedPerCard[i] +
+                (_amount / numberOfCards);
+        }
+        emit LogSponsor(_sponsorAddress, _amount);
+    }
+
+function _checkNotState(States currentState) internal view {
+        require(state != currentState, "Incorrect state");
+    }
+
+function sponsor(address _sponsor, uint256 _amount) external returns (bool);

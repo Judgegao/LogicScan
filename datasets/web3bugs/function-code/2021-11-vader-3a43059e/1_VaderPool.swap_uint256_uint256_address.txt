@@ -1,0 +1,285 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+uint256 public priceNativeCumulativeLast;
+
+uint256 public priceForeignCumulativeLast;
+
+uint112 private _reserveNative;
+
+uint112 private _reserveForeign;
+
+uint32 private _blockTimestampLast;
+
+uint224 constant Q112 = 2**112;
+
+function swap(
+        uint256 nativeAmountIn,
+        uint256 foreignAmountIn,
+        address to
+    ) public override nonReentrant validateGas returns (uint256) {
+        require(
+            (nativeAmountIn > 0 && foreignAmountIn == 0) ||
+                (nativeAmountIn == 0 && foreignAmountIn > 0),
+            "BasePool::swap: Only One-Sided Swaps Supported"
+        );
+        (uint112 nativeReserve, uint112 foreignReserve, ) = getReserves(); // gas savings
+
+        uint256 nativeBalance;
+        uint256 foreignBalance;
+        uint256 nativeAmountOut;
+        uint256 foreignAmountOut;
+        {
+            // scope for _token{0,1}, avoids stack too deep errors
+            IERC20 _nativeAsset = nativeAsset;
+            IERC20 _foreignAsset = foreignAsset;
+            nativeBalance = _nativeAsset.balanceOf(address(this));
+            foreignBalance = _foreignAsset.balanceOf(address(this));
+
+            require(
+                to != address(_nativeAsset) && to != address(_foreignAsset),
+                "BasePool::swap: Invalid Receiver"
+            );
+
+            if (foreignAmountIn > 0) {
+                require(
+                    foreignAmountIn <= foreignBalance - foreignReserve,
+                    "BasePool::swap: Insufficient Tokens Provided"
+                );
+                require(
+                    foreignAmountIn <= foreignReserve,
+                    "BasePool::swap: Unfavourable Trade"
+                );
+
+                nativeAmountOut = VaderMath.calculateSwap(
+                    foreignAmountIn,
+                    foreignReserve,
+                    nativeReserve
+                );
+
+                require(
+                    nativeAmountOut > 0 && nativeAmountOut <= nativeReserve,
+                    "BasePool::swap: Swap Impossible"
+                );
+
+                _nativeAsset.safeTransfer(to, nativeAmountOut); // optimistically transfer tokens
+            } else {
+                require(
+                    nativeAmountIn <= nativeBalance - nativeReserve,
+                    "BasePool::swap: Insufficient Tokens Provided"
+                );
+                require(
+                    nativeAmountIn <= nativeReserve,
+                    "BasePool::swap: Unfavourable Trade"
+                );
+
+                foreignAmountOut = VaderMath.calculateSwap(
+                    nativeAmountIn,
+                    nativeReserve,
+                    foreignReserve
+                );
+
+                require(
+                    foreignAmountOut > 0 && foreignAmountOut <= foreignReserve,
+                    "BasePool::swap: Swap Impossible"
+                );
+
+                _foreignAsset.safeTransfer(to, foreignAmountOut); // optimistically transfer tokens
+            }
+
+            nativeBalance = _nativeAsset.balanceOf(address(this));
+            foreignBalance = _foreignAsset.balanceOf(address(this));
+        }
+
+        _update(nativeBalance, foreignBalance, nativeReserve, foreignReserve);
+
+        emit Swap(
+            msg.sender,
+            nativeAmountIn,
+            foreignAmountIn,
+            nativeAmountOut,
+            foreignAmountOut,
+            to
+        );
+
+        return nativeAmountOut > 0 ? nativeAmountOut : foreignAmountOut;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+modifier validateGas() {
+        // TODO: Uncomment prior to launch
+        // require(
+        //     block.basefee <= tx.gasprice &&
+        //         tx.gasprice <=
+        //         uint256(IAggregator(_FAST_GAS_ORACLE).latestAnswer()),
+        //     "GasThrottle::validateGas: Gas Exceeds Thresholds"
+        // );
+        _;
+    }
+
+function getReserves()
+        public
+        view
+        returns (
+            uint112 reserveNative,
+            uint112 reserveForeign,
+            uint32 blockTimestampLast
+        )
+    {
+        reserveNative = _reserveNative;
+        reserveForeign = _reserveForeign;
+        blockTimestampLast = _blockTimestampLast;
+    }
+
+function _update(
+        uint256 balanceNative,
+        uint256 balanceForeign,
+        uint112 reserveNative,
+        uint112 reserveForeign
+    ) internal {
+        require(
+            balanceNative <= type(uint112).max &&
+                balanceForeign <= type(uint112).max,
+            "BasePool::_update: Balance Overflow"
+        );
+        uint32 blockTimestamp = uint32(block.timestamp % 2**32);
+        unchecked {
+            uint32 timeElapsed = blockTimestamp - _blockTimestampLast; // overflow is desired
+            if (timeElapsed > 0 && reserveNative != 0 && reserveForeign != 0) {
+                // * never overflows, and + overflow is desired
+                priceNativeCumulativeLast +=
+                    uint256(
+                        UQ112x112.encode(reserveForeign).uqdiv(reserveNative)
+                    ) *
+                    timeElapsed;
+                priceForeignCumulativeLast +=
+                    uint256(
+                        UQ112x112.encode(reserveNative).uqdiv(reserveForeign)
+                    ) *
+                    timeElapsed;
+            }
+        }
+        _reserveNative = uint112(balanceNative);
+        _reserveForeign = uint112(balanceForeign);
+        _blockTimestampLast = blockTimestamp;
+        emit Sync(balanceNative, balanceForeign);
+    }
+
+function encode(uint112 y) internal pure returns (uint224 z) {
+        z = uint224(y) * Q112; // never overflows
+    }
+
+function uqdiv(uint224 x, uint112 y) internal pure returns (uint224 z) {
+        z = x / uint224(y);
+    }
+
+function calculateSwap(
+        uint256 amountIn,
+        uint256 reserveIn,
+        uint256 reserveOut
+    ) public pure returns (uint256 amountOut) {
+        // x * Y * X
+        uint256 numerator = amountIn * reserveIn * reserveOut;
+
+        // (x + X) ^ 2
+        uint256 denominator = pow(amountIn + reserveIn);
+
+        amountOut = numerator / denominator;
+    }
+
+function pow(uint256 a) public pure returns (uint256) {
+        return a * a;
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function balanceOf(address account) external view returns (uint256);

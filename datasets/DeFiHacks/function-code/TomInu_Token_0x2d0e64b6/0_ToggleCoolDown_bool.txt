@@ -1,0 +1,16 @@
+address private _owner;
+
+bool public cooldownEnabled = true;
+
+function ToggleCoolDown(bool _cooldownEnabled) external onlyOwner() {
+             cooldownEnabled = _cooldownEnabled;
+         }
+
+modifier onlyOwner() {
+            require(_owner == _msgSender(), "Ownable: caller is not the owner");
+            _;
+        }
+
+function _msgSender() internal view virtual returns (address payable) {
+            return msg.sender;
+        }

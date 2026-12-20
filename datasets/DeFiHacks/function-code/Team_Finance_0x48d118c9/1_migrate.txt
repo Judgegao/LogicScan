@@ -1,0 +1,269 @@
+bool private _paused;
+
+struct MigrateParams {
+        address pair; // the Uniswap v2-compatible pair
+        uint256 liquidityToMigrate; // expected to be balanceOf(msg.sender)
+        uint8 percentageToMigrate; // represented as a numerator over 100
+        address token0;
+        address token1;
+        uint24 fee;
+        int24 tickLower;
+        int24 tickUpper;
+        uint256 amount0Min; // must be discounted by percentageToMigrate
+        uint256 amount1Min; // must be discounted by percentageToMigrate
+        address recipient;
+        uint256 deadline;
+        bool refundAsETH;
+    }
+
+struct Items {
+        address tokenAddress;
+        address withdrawalAddress;
+        uint256 tokenAmount;
+        uint256 unlockTime;
+        bool withdrawn;
+    }
+
+struct NFTItems {
+        address tokenAddress;
+        address withdrawalAddress;
+        uint256 tokenAmount;
+        uint256 unlockTime;
+        bool withdrawn;
+        uint256 tokenId;
+    }
+
+uint256 public depositId;
+
+uint256[] public allDepositIds;
+
+mapping(address => uint256[]) public depositsByWithdrawalAddress;
+
+mapping(uint256 => Items) public lockedToken;
+
+mapping(address => mapping(address => uint256)) public walletTokenBalance;
+
+mapping (uint256 => NFTItems) public lockedNFTs;
+
+IERC721Enumerable public nonfungiblePositionManager;
+
+IV3Migrator public v3Migrator;
+
+mapping(uint256 => uint256) public listMigratedDepositIds;
+
+mapping(uint256 => bool) public nftMinted;
+
+address public NFT;
+
+bool private _notEntered;
+
+function migrate(
+        uint256 _id,
+        IV3Migrator.MigrateParams calldata params,
+        bool noLiquidity,
+        uint160 sqrtPriceX96,
+        bool _mintNFT
+    )
+    external
+    payable
+    whenNotPaused
+    nonReentrant
+    {
+        require(address(nonfungiblePositionManager) != address(0), "NFT manager not set");
+        require(address(v3Migrator) != address(0), "v3 migrator not set");
+        Items memory lockedERC20 = lockedToken[_id];
+        require(block.timestamp < lockedERC20.unlockTime, "Unlock time already reached");
+        require(_msgSender() == lockedERC20.withdrawalAddress, "Unauthorised sender");
+        require(!lockedERC20.withdrawn, "Already withdrawn");
+
+        uint256 totalSupplyBeforeMigrate = nonfungiblePositionManager.totalSupply();
+        
+        //scope for solving stack too deep error
+        {
+            uint256 ethBalanceBefore = address(this).balance;
+            uint256 token0BalanceBefore = IERC20(params.token0).balanceOf(address(this));
+            uint256 token1BalanceBefore = IERC20(params.token1).balanceOf(address(this));
+            
+            //initialize the pool if not yet initialized
+            if(noLiquidity) {
+                v3Migrator.createAndInitializePoolIfNecessary(params.token0, params.token1, params.fee, sqrtPriceX96);
+            }
+
+            IERC20(params.pair).approve(address(v3Migrator), params.liquidityToMigrate);
+
+            v3Migrator.migrate(params);
+
+            //refund eth or tokens
+            uint256 refundEth = address(this).balance - ethBalanceBefore;
+            (bool refundSuccess,) = _msgSender().call.value(refundEth)("");
+            require(refundSuccess, 'Refund ETH failed');
+
+            uint256 token0BalanceAfter = IERC20(params.token0).balanceOf(address(this));
+            uint256 refundToken0 = token0BalanceAfter - token0BalanceBefore;
+            if( refundToken0 > 0 ) {
+                require(IERC20(params.token0).transfer(_msgSender(), refundToken0));
+            }
+
+            uint256 token1BalanceAfter = IERC20(params.token1).balanceOf(address(this));
+            uint256 refundToken1 = token1BalanceAfter - token1BalanceBefore;
+            if( refundToken1 > 0 ) {
+                require(IERC20(params.token1).transfer(_msgSender(), refundToken1));
+            }
+        }
+
+        //remove old locked token details
+        _removeERC20Deposit(_id);
+
+        //Get the token id of newly generated nft for v3
+        uint256 totalSupplyAfterMigrate = nonfungiblePositionManager.totalSupply();
+        require(totalSupplyAfterMigrate == totalSupplyBeforeMigrate.add(1));
+        uint256 tokenIndex = totalSupplyAfterMigrate.sub(1);
+        uint256 tokenId = nonfungiblePositionManager.tokenByIndex(tokenIndex);
+
+        //add new locked nft details ( received after migrating liquidity )
+        uint256 newDepositId = ++depositId;
+        _addNFTDeposit(_id, newDepositId, tokenId);
+
+        listMigratedDepositIds[newDepositId] = _id;
+
+        if (_mintNFT){
+            require(NFT != address(0), 'NFT: Unintalized');
+            nftMinted[newDepositId] = true;
+        }
+
+        if(nftMinted[_id])
+        {
+            nftMinted[_id] = false;
+            IERC721Extended(NFT).burn(_id);
+        }
+        if (_mintNFT){
+            IERC721Extended(NFT).mintLiquidityLockNFT(_msgSender(), newDepositId);
+        }
+        
+        emit LiquidityMigrated(_msgSender(), _id, newDepositId, tokenId);
+    }
+
+modifier whenNotPaused() {
+        require(!_paused, "Pausable: paused");
+        _;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_notEntered, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _notEntered = false;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _notEntered = true;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function _removeERC20Deposit(
+        uint256 _id
+    )
+    private
+    {
+        Items storage lockedERC20 = lockedToken[_id];
+        //remove entry from lockedToken struct
+        lockedERC20.withdrawn = true;
+                
+        //update balance in address
+        walletTokenBalance[lockedERC20.tokenAddress][lockedERC20.withdrawalAddress] = 
+        walletTokenBalance[lockedERC20.tokenAddress][lockedERC20.withdrawalAddress].sub(lockedERC20.tokenAmount);
+        
+        _removeDepositsForWithdrawalAddress(_id, lockedERC20.withdrawalAddress);
+    }
+
+function _removeDepositsForWithdrawalAddress(
+        uint256 _id,
+        address _withdrawalAddress
+    )
+    private
+    {
+        //remove this id from this address
+        uint256 j;
+        uint256 arrLength = depositsByWithdrawalAddress[_withdrawalAddress].length;
+        for (j=0; j<arrLength; j++) {
+            if (depositsByWithdrawalAddress[_withdrawalAddress][j] == _id) {
+                depositsByWithdrawalAddress[_withdrawalAddress][j] = 
+                    depositsByWithdrawalAddress[_withdrawalAddress][arrLength - 1];
+                depositsByWithdrawalAddress[_withdrawalAddress].pop();
+                break;
+            }
+        }
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return sub(a, b, "SafeMath: subtraction overflow");
+    }
+
+function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        require(b <= a, errorMessage);
+        uint256 c = a - b;
+
+        return c;
+    }
+
+function _addNFTDeposit(
+        uint256 _id,
+        uint256 _newDepositId,
+        uint256 _tokenId
+    )
+    private
+    {
+        Items memory lockedERC20 = lockedToken[_id];
+        lockedNFTs[_newDepositId] = NFTItems({
+            tokenAddress: address(nonfungiblePositionManager),
+            withdrawalAddress: lockedERC20.withdrawalAddress,
+            tokenAmount: 1,
+            unlockTime: lockedERC20.unlockTime,
+            withdrawn: false,
+            tokenId: _tokenId
+        }
+        );
+            
+        //add entry from lockedNFTs struct
+        walletTokenBalance[address(nonfungiblePositionManager)][lockedERC20.withdrawalAddress] = 
+            walletTokenBalance[address(nonfungiblePositionManager)][lockedERC20.withdrawalAddress].add(1);
+
+        allDepositIds.push(_newDepositId);
+        depositsByWithdrawalAddress[lockedERC20.withdrawalAddress].push(_newDepositId);
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+
+        return c;
+    }
+
+function totalSupply() external view returns (uint256);
+
+function balanceOf(address account) external view returns (uint256);
+
+function createAndInitializePoolIfNecessary(
+        address token0,
+        address token1,
+        uint24 fee,
+        uint160 sqrtPriceX96
+    ) external payable returns (address pool);
+
+function approve(address spender, uint256 amount) external returns (bool);
+
+function migrate(MigrateParams calldata params) external;
+
+function transfer(address recipient, uint256 amount) external returns (bool);
+
+function tokenByIndex(uint256 index) external view returns (uint256);
+
+function burn (uint256 _tokenId) external;
+
+function mintLiquidityLockNFT(address _to, uint256 _tokenId) external;

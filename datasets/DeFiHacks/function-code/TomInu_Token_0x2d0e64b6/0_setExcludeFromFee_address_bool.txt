@@ -1,0 +1,16 @@
+address private _owner;
+
+mapping (address => bool) private _isExcludedFromFee;
+
+function setExcludeFromFee(address account, bool excluded) external onlyOwner() {
+            _isExcludedFromFee[account] = excluded;
+        }
+
+modifier onlyOwner() {
+            require(_owner == _msgSender(), "Ownable: caller is not the owner");
+            _;
+        }
+
+function _msgSender() internal view virtual returns (address payable) {
+            return msg.sender;
+        }

@@ -1,0 +1,18 @@
+address private _owner;
+
+address public strategist;
+
+bool public publicAllowed;
+
+function setPublicAllowed(bool _publicAllowed) external onlyStrategist {
+        publicAllowed = _publicAllowed;
+    }
+
+modifier onlyStrategist() {
+        require(strategist == msg.sender || owner() == msg.sender, "!strategist");
+        _;
+    }
+
+function owner() public view returns (address) {
+        return _owner;
+    }

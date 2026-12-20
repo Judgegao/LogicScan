@@ -1,0 +1,19 @@
+bool public locked;
+
+address[] public poolList;
+
+function resume() external override {
+        uint256 _poolLength = poolList.length;
+
+        for (uint256 i = 0; i < _poolLength; i++) {
+            require(
+                IPoolTemplate(poolList[i]).paused() == false,
+                "ERROR: POOL_IS_PAUSED"
+            );
+        }
+
+        locked = false;
+        emit Resumed();
+    }
+
+function paused() external view virtual returns (bool);

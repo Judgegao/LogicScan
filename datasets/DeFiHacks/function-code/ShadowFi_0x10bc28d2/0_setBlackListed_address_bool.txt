@@ -1,0 +1,15 @@
+address public owner;
+
+mapping(address => bool) private blackList;
+
+function setBlackListed(address user, bool flag) external onlyOwner {
+        blackList[user] = flag;
+    }
+
+modifier onlyOwner() {
+        require(isOwner(msg.sender), "Ownership required."); _;
+    }
+
+function isOwner(address account) public view returns (bool) {
+        return account == owner;
+    }

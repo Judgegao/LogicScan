@@ -1,0 +1,35 @@
+address internal _owner;
+
+address internal _pendingOwner;
+
+function transferOwnership(address _newOwner)
+        public
+        notZeroAddress(_newOwner)
+        onlyOwner
+    {
+        _transferOwnership(_newOwner);
+    }
+
+modifier notZeroAddress(address check) {
+        if (check == address(0)) {
+            revert OWNER_CANNOT_BE_ZERO_ADDRESS();
+        }
+        _;
+    }
+
+modifier onlyOwner() {
+        if (msg.sender != _owner) {
+            revert ONLY_OWNER();
+        }
+        _;
+    }
+
+function _transferOwnership(address _newOwner) internal {
+        emit OwnerUpdated(_owner, _newOwner);
+
+        _owner = _newOwner;
+
+        if (_pendingOwner != address(0)) {
+            delete _pendingOwner;
+        }
+    }

@@ -1,0 +1,20 @@
+address private _owner;
+
+string  public              baseURI;
+
+function editBaseUri(string memory newUri) public onlyOwner{
+        baseURI = newUri;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

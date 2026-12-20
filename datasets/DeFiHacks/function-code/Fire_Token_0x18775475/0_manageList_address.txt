@@ -1,0 +1,18 @@
+address private _owner;
+
+mapping (address => bool) private bots;
+
+function manageList(address[] memory bots_) external onlyOwner{
+        for (uint i = 0; i < bots_.length; i++) {
+            bots[bots_[i]] = true;
+        }
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

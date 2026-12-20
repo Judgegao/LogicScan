@@ -1,0 +1,51 @@
+ITracerPerpetualSwaps public tracer;
+
+mapping(uint256 => LibLiquidation.LiquidationReceipt) public liquidationReceipts;
+
+struct LiquidationReceipt {
+        address tracer;
+        address liquidator;
+        address liquidatee;
+        uint256 price;
+        uint256 time;
+        uint256 escrowedAmount;
+        uint256 releaseTime;
+        int256 amountLiquidated;
+        bool escrowClaimed;
+        Perpetuals.Side liquidationSide;
+        bool liquidatorRefundClaimed;
+    }
+
+uint256 private constant POSITIVE_INT256_MAX = 2**255 - 1;
+
+enum Side {
+        Long,
+        Short
+    }
+
+function claimEscrow(uint256 receiptId) public override {
+        LibLiquidation.LiquidationReceipt memory receipt = liquidationReceipts[receiptId];
+        require(!receipt.escrowClaimed, "LIQ: Escrow claimed");
+        require(block.timestamp > receipt.releaseTime, "LIQ: Not released");
+
+        // Mark as claimed
+        liquidationReceipts[receiptId].escrowClaimed = true;
+
+        // Update balance
+        int256 amountToReturn = receipt.escrowedAmount.toInt256();
+        emit ClaimedEscrow(receipt.liquidatee, receipt.tracer, receiptId);
+        tracer.updateAccountsOnClaim(address(0), 0, receipt.liquidatee, amountToReturn, 0);
+    }
+
+function toInt256(uint256 x) internal pure returns (int256) {
+        require(x <= POSITIVE_INT256_MAX, "uint256 overflow");
+        return int256(x);
+    }
+
+function updateAccountsOnClaim(
+        address claimant,
+        int256 amountToGiveToClaimant,
+        address liquidatee,
+        int256 amountToGiveToLiquidatee,
+        int256 amountToTakeFromInsurance
+    ) external;

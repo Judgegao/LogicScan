@@ -1,0 +1,18 @@
+bool public pausedDeposit;
+
+address public guardian;
+
+address public governance;
+
+function pauseDeposits() external {
+        _onlyAuthorizedPausers();
+        pausedDeposit = true;
+        emit PauseDeposits(msg.sender);
+    }
+
+function _onlyAuthorizedPausers() internal view {
+        require(
+            msg.sender == guardian || msg.sender == governance,
+            "onlyPausers"
+        );
+    }

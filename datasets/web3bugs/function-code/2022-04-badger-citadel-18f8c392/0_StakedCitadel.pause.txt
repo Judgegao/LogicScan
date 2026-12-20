@@ -1,0 +1,35 @@
+bool private _paused;
+
+address public guardian;
+
+address public governance;
+
+function pause() external {
+        _onlyAuthorizedPausers();
+        _pause();
+    }
+
+function _onlyAuthorizedPausers() internal view {
+        require(
+            msg.sender == guardian || msg.sender == governance,
+            "onlyPausers"
+        );
+    }
+
+function _pause() internal virtual whenNotPaused {
+        _paused = true;
+        emit Paused(_msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+modifier whenNotPaused() {
+        require(!paused(), "Pausable: paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }

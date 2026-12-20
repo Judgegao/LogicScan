@@ -1,0 +1,16 @@
+mapping(address => bool) private _isCurated;
+
+address public POOLS;
+
+function replacePool(address oldToken, address newToken) external {
+        require(iPOOLS(POOLS).isAsset(newToken));
+        if(iPOOLS(POOLS).getBaseAmount(newToken) > iPOOLS(POOLS).getBaseAmount(oldToken)){ // Must be deeper
+            _isCurated[oldToken] = false;
+            _isCurated[newToken] = true;
+            emit Curated(msg.sender, newToken);
+        }
+    }
+
+function isAsset(address token) external view returns(bool);
+
+function getBaseAmount(address token) external view returns(uint);

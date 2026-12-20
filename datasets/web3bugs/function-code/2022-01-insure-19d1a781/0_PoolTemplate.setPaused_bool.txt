@@ -1,0 +1,20 @@
+bool public override paused;
+
+IParameters public parameters;
+
+function setPaused(bool _state) external override onlyOwner {
+        if (paused != _state) {
+            paused = _state;
+            emit Paused(_state);
+        }
+    }
+
+modifier onlyOwner() {
+        require(
+            msg.sender == parameters.getOwner(),
+            "Restricted: caller is not allowed to operate"
+        );
+        _;
+    }
+
+function getOwner() external view virtual returns (address);

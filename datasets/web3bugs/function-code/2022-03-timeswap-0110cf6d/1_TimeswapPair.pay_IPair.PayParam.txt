@@ -1,0 +1,226 @@
+mapping(uint256 => Pool) private pools;
+
+uint256 private locked = 1;
+
+struct Tokens {
+        uint128 asset;
+        uint128 collateral;
+    }
+
+struct Claims {
+        uint112 bondPrincipal;
+        uint112 bondInterest;
+        uint112 insurancePrincipal;
+        uint112 insuranceInterest;
+    }
+
+struct Due {
+        uint112 debt;
+        uint112 collateral;
+        uint32 startBlock;
+    }
+
+struct State {
+        Tokens reserves;
+        uint256 feeStored;
+        uint256 totalLiquidity;
+        Claims totalClaims;
+        uint120 totalDebtCreated;
+        uint112 x;
+        uint112 y;
+        uint112 z;
+    }
+
+struct Pool {
+        State state;
+        mapping(address => uint256) liquidities;
+        mapping(address => Claims) claims;
+        mapping(address => Due[]) dues;
+    }
+
+struct PayParam {
+        uint256 maturity;
+        address to;
+        address owner;
+        uint256[] ids;
+        uint112[] assetsIn;
+        uint112[] collateralsOut;
+        bytes data;
+    }
+
+function pay(PayParam calldata param)
+        external 
+        override 
+        lock 
+        returns (
+            uint128 assetIn, 
+            uint128 collateralOut
+        ) 
+    {
+        require(block.timestamp < param.maturity, 'E202');
+        require(param.owner != address(0), 'E201');
+        require(param.to != address(0), 'E201');
+        require(param.to != address(this), 'E204');
+        require(param.ids.length == param.assetsIn.length, 'E205');
+        require(param.ids.length == param.collateralsOut.length, 'E205');
+
+        Pool storage pool = pools[param.maturity];
+
+        Due[] storage dues = pool.dues[param.owner];
+        require(dues.length >= param.ids.length, 'E205');
+
+        for (uint256 i; i < param.ids.length;) {
+            Due storage due = dues[param.ids[i]];
+            require(due.startBlock != BlockNumber.get(), 'E207');
+            if (param.owner != msg.sender) require(param.collateralsOut[i] == 0, 'E213');
+            require(uint256(assetIn) * due.collateral >= uint256(collateralOut) * due.debt, 'E303');
+            due.debt -= param.assetsIn[i];
+            due.collateral -= param.collateralsOut[i];
+            assetIn += param.assetsIn[i];
+            collateralOut += param.collateralsOut[i];
+            unchecked { ++i; }
+        }
+
+        pool.state.reserves.asset += assetIn;
+        pool.state.reserves.collateral -= collateralOut;
+
+        if (collateralOut != 0) collateral.safeTransfer(param.to, collateralOut);
+
+        if (assetIn != 0) Callback.pay(asset, assetIn, param.data);
+
+        emit Pay(
+            param.maturity, 
+            msg.sender, 
+            param.to, 
+            param.owner, 
+            param.ids, 
+            param.assetsIn, 
+            param.collateralsOut, 
+            assetIn, 
+            collateralOut
+        );
+    }
+
+modifier lock() {
+        require(locked == 1, 'E211');
+        locked = 2;
+        _;
+        locked = 1;
+    }
+
+function get() internal view returns (uint32 blockNumber) {
+        blockNumber = block.number.modUint32();
+    }
+
+function modUint32(uint256 x) internal pure returns (uint32 y) {
+        y = uint32(x % 0x100000000);
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function pay(
+        IERC20 asset,
+        uint128 assetIn,
+        bytes calldata data
+    ) internal {
+        uint256 assetReserve = asset.safeBalance();
+        ITimeswapPayCallback(msg.sender).timeswapPayCallback(assetIn, data);
+        uint256 _assetReserve = asset.safeBalance();
+        require(_assetReserve >= assetReserve + assetIn, 'E304');
+    }
+
+function safeBalance(
+        IERC20 token
+    ) internal view returns (uint256) {
+        bytes memory data =
+            address(token).functionStaticCall(
+                abi.encodeWithSelector(IERC20.balanceOf.selector, address(this)),
+                "balanceOf Call to IERC20 token not successful"
+            );
+        return abi.decode(data, (uint256));
+    }
+
+function functionStaticCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal view returns (bytes memory) {
+        require(isContract(target), "Address: static call to non-contract");
+
+        (bool success, bytes memory returndata) = target.staticcall(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function timeswapPayCallback(
+        uint128 assetIn,
+        bytes calldata data
+    ) external;

@@ -1,0 +1,227 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping(bytes32 => uint256) _indexes;
+    }
+
+struct AddressSet {
+        Set _inner;
+    }
+
+EnumerableSet.AddressSet internal stakeholders;
+
+uint256 public lastUpdateBlock;
+
+uint256 public rewardPerTokenStored;
+
+uint256 public _totalSupply;
+
+StakingUtils.StakingConfiguration public configuration;
+
+mapping(address => uint256) public userRewardPerTokenPaid;
+
+mapping(address => uint256) public rewards;
+
+mapping(address => uint256) public _balances;
+
+StakingUtils.TaxConfiguration public taxConfiguration;
+
+struct StakingConfiguration {
+        uint256 rewardRate;
+        uint256 startTime;
+        uint256 minStake;
+        uint256 maxStake;
+        ERC20 stakingToken;
+        ERC20 rewardsToken;
+    }
+
+struct TaxConfiguration {
+        uint256 stakeTax;
+        uint256 unStakeTax;
+        uint256 hpayFee;
+        address feeAddress;
+        address hpayFeeAddress;
+        ERC20 hpayToken;
+    }
+
+uint256 public lockTime;
+
+mapping(address => uint256) public locks;
+
+function stake(uint256 _amount)
+        public
+        override(BaseStaking, FixedTimeLockStaking)
+        canStake(_amount)
+        updateReward(msg.sender)
+    {
+        _stake(_amount);
+    }
+
+modifier canStake(uint256 amount) {
+        _canStake(msg.sender, amount);
+        _;
+    }
+
+function _canStake(address, uint256) internal view virtual override(BaseStaking, MintableSupplyStaking) {
+        require(configuration.startTime <= block.timestamp, "Staking not live yet");
+    }
+
+modifier updateReward(address account) override(BaseStaking, MintableSupplyStaking) {
+        rewardPerTokenStored = rewardPerToken();
+        lastUpdateBlock = block.number;
+
+        rewards[account] = earned(account);
+        userRewardPerTokenPaid[account] = rewardPerTokenStored;
+        _;
+    }
+
+function rewardPerToken() internal view override(BaseStaking, MintableSupplyStaking) returns (uint256) {
+        return MintableSupplyStaking.rewardPerToken();
+    }
+
+function earned(address account) public view returns (uint256) {
+        return (((rewardPerToken() - userRewardPerTokenPaid[account]) * _balances[account]) / 1e36) + rewards[account];
+    }
+
+function _stake(uint256 _amount)
+        internal
+        virtual
+        override(MintableSupplyStaking, StaticFixedTimeLockStaking, AutocompundStaking)
+    {
+        locks[msg.sender] = block.timestamp + lockTime;
+        uint256 amountWithoutTax = takeStakeTax(_amount);
+        MintableSupplyStaking._stake(amountWithoutTax);
+        stakeholders.add(msg.sender);
+    }
+
+function takeStakeTax(uint256 _amount) internal virtual returns (uint256) {
+        if (taxConfiguration.hpayFee > 0 && taxConfiguration.hpayToken.balanceOf(msg.sender) < 1e18) {
+            uint256 _hpayFee = (_amount * taxConfiguration.hpayFee) / 10_000;
+            IERC20(configuration.stakingToken).safeTransferFrom(msg.sender, taxConfiguration.hpayFeeAddress, _hpayFee);
+            _amount -= _hpayFee;
+        }
+
+        if (taxConfiguration.stakeTax > 0) {
+            uint256 fee = (_amount * taxConfiguration.stakeTax) / 10_000;
+            IERC20(configuration.stakingToken).safeTransferFrom(msg.sender, taxConfiguration.feeAddress, fee);
+            _amount -= fee;
+        }
+        return _amount;
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function balanceOf(address account) public view virtual override returns (uint256);
+
+function _stake(uint256 _amount) internal virtual override {
+        _balances[msg.sender] += _amount;
+        _totalSupply += _amount;
+
+        IERC20(configuration.stakingToken).safeTransferFrom(msg.sender, address(this), _amount);
+        emit Stake(msg.sender, _amount);
+    }
+
+function add(AddressSet storage set, address value) internal returns (bool) {
+        return _add(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _add(Set storage set, bytes32 value) private returns (bool) {
+        if (!_contains(set, value)) {
+            set._values.push(value);
+            // The value is stored at length-1, but we add 1 to all indexes
+            // and use 0 as a sentinel value
+            set._indexes[value] = set._values.length;
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._indexes[value] != 0;
+    }
+
+function rewardPerToken() internal view virtual override returns (uint256) {
+        if (_totalSupply == 0) {
+            return rewardPerTokenStored;
+        }
+        return
+            rewardPerTokenStored +
+            (((block.number - lastUpdateBlock) * configuration.rewardRate * 1e36) / _totalSupply);
+    }

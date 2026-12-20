@@ -1,0 +1,12 @@
+uint256 public override delay;
+
+function setDelay(uint256 _delay) external onlyGov {
+        delay = _delay;
+    }
+
+modifier onlyGov() {
+        require(msg.sender == engine.governance(), "!gov");
+        _;
+    }
+
+function governance() external view returns (address);

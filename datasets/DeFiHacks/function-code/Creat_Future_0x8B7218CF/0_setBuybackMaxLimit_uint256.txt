@@ -1,0 +1,12 @@
+address public _owner;
+
+uint256 public buybackMaxLimit = 7000000 * 10 ** 18;
+
+function setBuybackMaxLimit(uint256 _buybackMaxLimit) external onlyOwner {
+        buybackMaxLimit = _buybackMaxLimit;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

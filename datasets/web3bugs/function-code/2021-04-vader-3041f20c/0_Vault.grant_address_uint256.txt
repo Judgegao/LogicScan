@@ -1,0 +1,26 @@
+uint public minGrantTime;
+
+uint public lastGranted;
+
+address public VADER;
+
+address public USDV;
+
+function grant(address recipient, uint amount) public onlyDAO {
+        require((block.timestamp - lastGranted) >= minGrantTime, "not too fast");
+        lastGranted = block.timestamp;
+        iERC20(USDV).transfer(recipient, amount); 
+    }
+
+modifier onlyDAO() {
+        require(msg.sender == DAO(), "Not DAO");
+        _;
+    }
+
+function DAO() public view returns(address){
+        return iVADER(VADER).DAO();
+    }
+
+function DAO() external view returns (address);
+
+function transfer(address, uint) external returns (bool);

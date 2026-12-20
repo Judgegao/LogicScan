@@ -1,0 +1,13 @@
+address public owner;
+
+function revokeOwnership() public virtual onlyOwner {
+        owner = address(0);
+
+        emit OwnershipTransferred(msg.sender, address(0));
+    }
+
+modifier onlyOwner() virtual {
+        if (msg.sender != owner) revert("unauthorized");
+
+        _;
+    }

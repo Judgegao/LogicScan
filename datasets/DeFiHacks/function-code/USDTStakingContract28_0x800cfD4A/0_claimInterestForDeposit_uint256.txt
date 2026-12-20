@@ -1,0 +1,100 @@
+IERC20 private _token;
+
+mapping(address => bool) private _blacklisted;
+
+mapping(address => DepositInfo[]) private _deposits;
+
+struct DepositInfo {
+    uint256 amount;
+    uint256 lockupPeriod;
+    uint256 interestRate;
+    uint256 depositTime;
+    uint256 lastClaimTime;
+}
+
+function claimInterestForDeposit(uint256 lockupPeriod) external {
+    require(!_blacklisted[msg.sender], "You are not allowed to claim interest.");
+
+    uint256 totalInterestToClaim = 0;
+
+        for (uint256 i = 0; i < _deposits[msg.sender].length; i++) {
+            if (_deposits[msg.sender][i].lockupPeriod == lockupPeriod * 1 days) {
+            uint256 interestToClaim = calculateInterest(msg.sender, i);
+            require(interestToClaim > 0, "No interest to claim.");
+
+            _deposits[msg.sender][i].lastClaimTime = block.timestamp;
+            totalInterestToClaim += interestToClaim;
+        }
+    }
+
+    _token.safeTransfer(msg. sender, totalInterestToClaim);
+
+    emit InterestClaimed(msg.sender, totalInterestToClaim);
+}
+
+function calculateInterest(address user, uint256 depositIndex) public view returns (uint256) {
+        DepositInfo storage userdeposit = _deposits[user][depositIndex];
+        uint256 interestClaimed = _deposits[user][depositIndex].amount - _deposits[user][depositIndex].amount;
+        uint256 timeElapsed = block.timestamp - userdeposit.lastClaimTime;
+        uint256 interest = (userdeposit.amount * userdeposit.interestRate * timeElapsed) / (100000000000000000 * 86400); // 86400 seconds in a day
+        return interest + interestClaimed;
+    }
+
+function safeTransfer(IERC20 token, address to, uint256 value) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) { // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(address target, bytes memory data, string memory errorMessage) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(address target, bytes memory data, uint256 value, string memory errorMessage) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = target.call{ value: value }(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { size := extcodesize(account) }
+        return size > 0;
+    }
+
+function _verifyCallResult(bool success, bytes memory returndata, string memory errorMessage) private pure returns(bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                // solhint-disable-next-line no-inline-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }

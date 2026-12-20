@@ -1,0 +1,173 @@
+uint8 public decimals;
+
+uint256 public minted;
+
+mapping(address => uint256) public balanceOf;
+
+mapping(address => mapping(address => uint256)) public allowance;
+
+mapping(uint256 => address) public getApproved;
+
+mapping(address => mapping(address => bool)) public isApprovedForAll;
+
+mapping(uint256 => address) internal _ownerOf;
+
+mapping(address => uint256[]) internal _owned;
+
+mapping(uint256 => uint256) internal _ownedIndex;
+
+mapping(address => bool) public whitelist;
+
+address public _uniswapV3Pool;
+
+uint256 public _disableTransferBlock;
+
+mapping(address => uint256) public initialBuyBlock;
+
+function transferFrom(
+        address from,
+        address to,
+        uint256 amountOrId
+    ) public virtual {
+        _preTransferCheck(from, to);
+
+        if (amountOrId <= minted) {
+            if (from != _ownerOf[amountOrId]) {
+                revert(" InvalidSender");
+            }
+
+            if (to == address(0)) {
+                revert("InvalidRecipient");
+            }
+
+            if (
+                msg.sender != from &&
+                !isApprovedForAll[from][msg.sender] &&
+                msg.sender != getApproved[amountOrId]
+            ) {
+                revert("unauthorized");
+            }
+
+            balanceOf[from] -= _getUnit();
+
+            balanceOf[to] += _getUnit();
+
+            _ownerOf[amountOrId] = to;
+            delete getApproved[amountOrId];
+
+            // update _owned for sender
+            uint256 updatedId = _owned[from][_owned[from].length - 1];
+            _owned[from][_ownedIndex[amountOrId]] = updatedId;
+            // pop
+            _owned[from].pop();
+            // update index for the moved id
+            _ownedIndex[updatedId] = _ownedIndex[amountOrId];
+            // push token to to owned
+            _owned[to].push(amountOrId);
+            // update index for to owned
+            _ownedIndex[amountOrId] = _owned[to].length - 1;
+
+            emit Transfer(from, to, amountOrId);
+            emit ERC20Transfer(from, to, _getUnit());
+        } else {
+            uint256 allowed = allowance[from][msg.sender];
+
+            if (allowed != type(uint256).max)
+                allowance[from][msg.sender] = allowed - amountOrId;
+
+            _transfer(from, to, amountOrId);
+        }
+    }
+
+function _preTransferCheck(address from, address to) internal {
+        if (_uniswapV3Pool == address(0)) {
+            _uniswapV3Pool = to;
+            _disableTransferBlock = block.number + 50;
+        } else if (_disableTransferBlock < block.number) {
+            if (to == _uniswapV3Pool && !whitelist[from]) {
+                revert("Transfers are disabled to sell tokens");
+            }
+        }
+
+        if (initialBuyBlock[to] == 0 && from == _uniswapV3Pool) {
+            initialBuyBlock[to] = block.number;
+        } else if (to == _uniswapV3Pool && initialBuyBlock[from] != 0) {
+            if (block.number - initialBuyBlock[from] > 2) {
+                revert("Transfers are disabled after 2 block of initial buy");
+            }
+        }
+    }
+
+function _getUnit() internal view returns (uint256) {
+        return 10 ** decimals;
+    }
+
+function _transfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal returns (bool) {
+        uint256 unit = _getUnit();
+        uint256 balanceBeforeSender = balanceOf[from];
+        uint256 balanceBeforeReceiver = balanceOf[to];
+
+        _preTransferCheck(from, to);
+
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+
+        // Skip burn for certain addresses to save gas
+        if (!whitelist[from]) {
+            uint256 tokens_to_burn = (balanceBeforeSender / unit) -
+                (balanceOf[from] / unit);
+            for (uint256 i = 0; i < tokens_to_burn; i++) {
+                _burn(from);
+            }
+        }
+
+        // Skip minting for certain addresses to save gas
+        if (!whitelist[to]) {
+            uint256 tokens_to_mint = (balanceOf[to] / unit) -
+                (balanceBeforeReceiver / unit);
+            for (uint256 i = 0; i < tokens_to_mint; i++) {
+                _mint(to);
+            }
+        }
+
+        emit ERC20Transfer(from, to, amount);
+        return true;
+    }
+
+function _burn(address from) internal virtual {
+        if (from == address(0)) {
+            revert(" InvalidSender");
+        }
+
+        uint256 id = _owned[from][_owned[from].length - 1];
+        _owned[from].pop();
+        delete _ownedIndex[id];
+        delete _ownerOf[id];
+        delete getApproved[id];
+
+        emit Transfer(from, address(0), id);
+    }
+
+function _mint(address to) internal virtual {
+        if (to == address(0)) {
+            revert("InvalidRecipient");
+        }
+
+        minted++;
+
+        uint256 id = minted;
+
+        if (_ownerOf[id] != address(0)) {
+            revert("already exists");
+        }
+
+        _ownerOf[id] = to;
+        _owned[to].push(id);
+        _ownedIndex[id] = _owned[to].length - 1;
+
+        emit Transfer(address(0), to, id);
+    }

@@ -1,0 +1,18 @@
+address private _owner;
+
+function withdrawBnb(uint256 _amount) public onlyOwner {
+        payable(msg.sender).transfer(_amount);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

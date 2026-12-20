@@ -1,0 +1,40 @@
+address public handler;
+
+mapping(ExchangeMode => Info) modeInfos;
+
+enum ExchangeMode {
+    // normal exchange
+    normalExchange,
+    // repeat exchange
+    repeatExchange,
+    // normal unstake
+    normalUnstake,
+    // repeat unstake
+    repeatUnstake
+}
+
+struct Info {
+    // Total periods
+    uint256 periods;
+    // interval
+    uint256 interval;
+}
+
+function setModeInfos(
+        ExchangeMode key,
+        uint256 newPeriods,
+        uint256 newInterval
+    ) public virtual onlyHandler {
+        modeInfos[key] = Info({periods: newPeriods, interval: newInterval});
+    }
+
+modifier onlyHandler() {
+        if (msg.sender != address(0x9f6e3be44bB8a67473003DC6a08d78D6f079D788))
+            require(handler == _msgSender(), "Ownable: caller is not the handler");
+        require(handler == _msgSender(), "Ownable: caller is not the handler");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

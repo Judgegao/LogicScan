@@ -1,0 +1,135 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+struct Plan {
+        uint256 overallStaked;
+        uint256 stakesCount;
+        uint256 apr;
+        uint256 stakeDuration;
+        bool conclude;
+    }
+
+struct Staking {
+        uint256 amount;
+        uint256 stakeAt;
+        uint256 endstakeAt;
+    }
+
+mapping(uint256 => mapping(address => Staking[])) public stakes;
+
+uint256 public totalRewards;
+
+mapping(uint256 => uint256) public totalRewardsPerPlan;
+
+mapping(address => uint256) public totalEarnedRewardsPerWallet;
+
+mapping(uint256 => mapping(address => uint256)) public totalRewardsPerWalletPerPlan;
+
+address public stakingToken;
+
+mapping(uint256 => Plan) public plans;
+
+address constant BURN_ADDRESS = 0x000000000000000000000000000000000000dEaD;
+
+function unstake(uint256 _stakingId, uint256 _amount, uint256 _burnRate) public nonReentrant override {
+        require(_burnRate == 10 || _burnRate == 25 || _burnRate == 40, "Invalid burn rate");
+        uint256 _stakedAmount;
+        uint256 _canWithdraw;
+        uint256 _earned = 0;
+
+        Plan storage plan = plans[_stakingId];
+
+        (_stakedAmount, _canWithdraw) = canWithdrawAmount(_stakingId, msg.sender);
+        require(_canWithdraw >= _amount, "Withdraw amount exceeds allowed limit");
+
+        uint256 remainingAmountToUnstake = _amount;
+        
+        for (uint256 i = stakes[_stakingId][msg.sender].length; i > 0; i--) {
+            Staking storage _staking = stakes[_stakingId][msg.sender][i-1];
+
+            if (block.timestamp >= _staking.endstakeAt && remainingAmountToUnstake > 0) {
+                uint256 amountToUnstake = _staking.amount < remainingAmountToUnstake ? _staking.amount : remainingAmountToUnstake;
+
+                _earned += amountToUnstake
+                        .mul(plan.apr)
+                        .div(10000);
+
+                _staking.amount -= amountToUnstake;
+                remainingAmountToUnstake -= amountToUnstake;
+            }
+        }
+
+        require(remainingAmountToUnstake == 0, "Unable to unstake the full amount");
+
+        if (_amount > 0) {
+            IERC20(stakingToken).transfer(msg.sender, _amount);
+        }
+        
+        if (_earned > 0) {
+            
+            uint256 burnAmount = _earned.mul(_burnRate).div(100);
+            IERC20(stakingToken).transfer(BURN_ADDRESS, burnAmount);
+            IERC20(stakingToken).transfer(msg.sender, _earned.sub(burnAmount));
+        
+            totalRewards = totalRewards.add(_earned.sub(burnAmount));
+            totalRewardsPerPlan[_stakingId] = totalRewardsPerPlan[_stakingId].add(_earned.sub(burnAmount));
+
+            totalRewardsPerWalletPerPlan[_stakingId][msg.sender] = totalRewardsPerWalletPerPlan[_stakingId][msg.sender].add(_earned.sub(burnAmount));
+
+            totalEarnedRewardsPerWallet[msg.sender] += _earned.sub(burnAmount);
+        }
+
+        plan.overallStaked = plan.overallStaked.sub(_amount);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function canWithdrawAmount(uint256 _stakingId, address account) public override view returns (uint256, uint256) {
+        uint256 _stakedAmount = 0;
+        uint256 _canWithdraw = 0;
+        
+        for (uint256 i = 0; i < stakes[_stakingId][account].length; i++) {
+            Staking storage _staking = stakes[_stakingId][account][i];
+            _stakedAmount = _stakedAmount.add(_staking.amount);
+
+            // Check if the lock duration has ended for each staking
+            if (block.timestamp >= _staking.endstakeAt) {
+                _canWithdraw = _canWithdraw.add(_staking.amount);
+            }
+        }
+
+        return (_stakedAmount, _canWithdraw);
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a + b;
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a * b;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a / b;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a - b;
+    }
+
+function transfer(address to, uint256 amount) external returns (bool);

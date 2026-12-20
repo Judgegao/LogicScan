@@ -1,0 +1,33 @@
+address private _owner;
+
+uint256 public protocolUnclaimedFees = 0;
+
+function withdrawProtocolFees() external onlyOwner returns (uint256 amount) {
+        amount = protocolUnclaimedFees;
+        protocolUnclaimedFees = 0;
+        payable(msg.sender).safeTransferETH(amount);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function safeTransferETH(address to, uint256 amount) internal {
+        bool success;
+
+        assembly {
+            // Transfer the ETH and store if it succeeded or not.
+            success := call(gas(), to, amount, 0, 0, 0, 0)
+        }
+
+        require(success, "ETH_TRANSFER_FAILED");
+    }

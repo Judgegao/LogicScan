@@ -1,0 +1,56 @@
+struct RoleData {
+        mapping(address account => bool) hasRole;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 role => RoleData) private _roles;
+
+bytes32 public constant OPERATOR = keccak256('OPERATOR');
+
+function approveAsset(ERC20 token, address spender, uint256 amount) external reimburseGas onlyRole(OPERATOR)
+    {
+        require((spender == ONE_INCH_AGG_ROUTER) || (spender == DIRECT_SWAP_ROUTER), "a1");
+        token.approve(spender, amount);
+    }
+
+modifier reimburseGas() {
+        uint256 initialGas = gasleft();
+        _;
+        payable(msg.sender).sendValue((initialGas - gasleft()) * tx.gasprice);
+    }
+
+function sendValue(address payable recipient, uint256 amount) internal {
+        if (address(this).balance < amount) {
+            revert AddressInsufficientBalance(address(this));
+        }
+
+        (bool success, ) = recipient.call{value: amount}("");
+        if (!success) {
+            revert FailedInnerCall();
+        }
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role);
+        _;
+    }
+
+function _checkRole(bytes32 role) internal view virtual {
+        _checkRole(role, _msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view virtual {
+        if (!hasRole(role, account)) {
+            revert AccessControlUnauthorizedAccount(account, role);
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view virtual returns (bool) {
+        return _roles[role].hasRole[account];
+    }
+
+function approve(address spender, uint256 value) public virtual returns (bool);

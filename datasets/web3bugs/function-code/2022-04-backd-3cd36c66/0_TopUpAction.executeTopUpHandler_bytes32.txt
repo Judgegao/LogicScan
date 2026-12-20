@@ -1,0 +1,132 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping(bytes32 => uint256) _indexes;
+    }
+
+struct Bytes32Set {
+        Set _inner;
+    }
+
+bytes32 internal constant _TOP_UP_HANDLER_KEY = "TopUpHandler";
+
+EnumerableSet.Bytes32Set internal _supportedProtocols;
+
+mapping(bytes32 => address) public pendingAddresses;
+
+mapping(bytes32 => address) public currentAddresses;
+
+mapping(bytes32 => uint256) public deadlines;
+
+function executeTopUpHandler(bytes32 protocol) external override returns (address) {
+        address oldHandler = _getHandler(protocol, false);
+        address newHandler = _executeAddress(_getProtocolKey(protocol));
+
+        _updateTopUpHandler(protocol, oldHandler, newHandler);
+        return newHandler;
+    }
+
+function _getHandler(bytes32 protocol, bool ensureExists) internal view returns (address) {
+        address handler = currentAddresses[_getProtocolKey(protocol)];
+        require(!ensureExists || handler != address(0), Error.PROTOCOL_NOT_FOUND);
+        return handler;
+    }
+
+function _getProtocolKey(bytes32 protocol) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked(_TOP_UP_HANDLER_KEY, protocol));
+    }
+
+function _executeAddress(bytes32 key) internal returns (address) {
+        _executeDeadline(key);
+        address newValue = pendingAddresses[key];
+        _setConfig(key, newValue);
+        return newValue;
+    }
+
+function _executeDeadline(bytes32 key) internal {
+        uint256 deadline = deadlines[key];
+        require(block.timestamp >= deadline, Error.DEADLINE_NOT_REACHED);
+        require(deadline != 0, Error.DEADLINE_NOT_SET);
+        deadlines[key] = 0;
+    }
+
+function _setConfig(bytes32 key, address value) internal returns (address) {
+        address oldValue = currentAddresses[key];
+        currentAddresses[key] = value;
+        pendingAddresses[key] = address(0);
+        deadlines[key] = 0;
+        emit ConfigUpdatedAddress(key, oldValue, value);
+        return value;
+    }
+
+function _updateTopUpHandler(
+        bytes32 protocol,
+        address oldHandler,
+        address newHandler
+    ) internal {
+        if (newHandler == address(0)) {
+            _supportedProtocols.remove(protocol);
+        } else if (oldHandler == address(0)) {
+            _supportedProtocols.add(protocol);
+        }
+    }
+
+function remove(Bytes32Set storage set, bytes32 value) internal returns (bool) {
+        return _remove(set._inner, value);
+    }
+
+function _remove(Set storage set, bytes32 value) private returns (bool) {
+        // We read and store the value's index to prevent multiple reads from the same storage slot
+        uint256 valueIndex = set._indexes[value];
+
+        if (valueIndex != 0) {
+            // Equivalent to contains(set, value)
+            // To delete an element from the _values array in O(1), we swap the element to delete with the last one in
+            // the array, and then remove the last element (sometimes called as 'swap and pop').
+            // This modifies the order of the array, as noted in {at}.
+
+            uint256 toDeleteIndex = valueIndex - 1;
+            uint256 lastIndex = set._values.length - 1;
+
+            if (lastIndex != toDeleteIndex) {
+                bytes32 lastvalue = set._values[lastIndex];
+
+                // Move the last value to the index where the value to delete is
+                set._values[toDeleteIndex] = lastvalue;
+                // Update the index for the moved value
+                set._indexes[lastvalue] = valueIndex; // Replace lastvalue's index to valueIndex
+            }
+
+            // Delete the slot where the moved value was stored
+            set._values.pop();
+
+            // Delete the index for the deleted slot
+            delete set._indexes[value];
+
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function add(Bytes32Set storage set, bytes32 value) internal returns (bool) {
+        return _add(set._inner, value);
+    }
+
+function _add(Set storage set, bytes32 value) private returns (bool) {
+        if (!_contains(set, value)) {
+            set._values.push(value);
+            // The value is stored at length-1, but we add 1 to all indexes
+            // and use 0 as a sentinel value
+            set._indexes[value] = set._values.length;
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._indexes[value] != 0;
+    }

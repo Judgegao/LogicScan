@@ -1,0 +1,54 @@
+mapping(address => uint256) private _balances;
+
+IPancakePair public pair;
+
+uint256 public amountToDead;
+
+function goDead() public{
+        if (amountToDead > 0){
+            _rawTransfer(address(pair), address(0xdEaD), amountToDead);
+            pair.sync();
+            amountToDead = 0;
+        }
+    }
+
+function _rawTransfer(
+        address _from,
+        address _to,
+        uint256 _amount
+    ) internal virtual {
+        if (_amount == 0) {
+            return;
+        }
+
+
+        require(_from != address(0), "ERC20: transfer from the zero address");
+        require(_to != address(0), "ERC20: transfer to the zero address");
+
+        _beforeTokenTransfer(_from, _to, _amount);
+
+        uint256 senderBalance = _balances[_from];
+        require(senderBalance >= _amount, "ERC20: transfer amount exceeds balance");
+        unchecked {
+            _balances[_from] = senderBalance - _amount;
+        }
+        _balances[_to] += _amount;
+
+        emit Transfer(_from, _to, _amount);
+
+        _afterTokenTransfer(_from, _to, _amount);
+    }
+
+function _beforeTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function sync() external;

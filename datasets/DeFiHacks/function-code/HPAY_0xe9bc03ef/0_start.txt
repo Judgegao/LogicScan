@@ -1,0 +1,79 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes16 private constant _HEX_SYMBOLS = "0123456789abcdef";
+
+bytes32 public constant MANAGER_ROLE = keccak256("MANAGER_ROLE");
+
+bool public started;
+
+uint256 public _rewardSupply;
+
+StakingUtils.StakingConfiguration public configuration;
+
+struct StakingConfiguration {
+        uint256 rewardRate;
+        uint256 startTime;
+        uint256 minStake;
+        uint256 maxStake;
+        ERC20 stakingToken;
+        ERC20 rewardsToken;
+    }
+
+function start() external onlyRole(MANAGER_ROLE) {
+        _start();
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role, _msgSender());
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view {
+        if (!hasRole(role, account)) {
+            revert(
+                string(
+                    abi.encodePacked(
+                        "AccessControl: account ",
+                        StringsUpgradeable.toHexString(uint160(account), 20),
+                        " is missing role ",
+                        StringsUpgradeable.toHexString(uint256(role), 32)
+                    )
+                )
+            );
+        }
+    }
+
+function _start() internal override(BaseStaking, StaticFixedTimeLockStaking) {
+        BaseStaking._start();
+    }
+
+function _start() internal virtual {
+        require(!started, "Aready started");
+        require(_rewardSupply >= configuration.rewardRate, "Top up rewards");
+        started = true;
+    }
+
+function hasRole(bytes32 role, address account) public view override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function toHexString(uint256 value, uint256 length) internal pure returns (string memory) {
+        bytes memory buffer = new bytes(2 * length + 2);
+        buffer[0] = "0";
+        buffer[1] = "x";
+        for (uint256 i = 2 * length + 1; i > 1; --i) {
+            buffer[i] = _HEX_SYMBOLS[value & 0xf];
+            value >>= 4;
+        }
+        require(value == 0, "Strings: hex length insufficient");
+        return string(buffer);
+    }

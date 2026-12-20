@@ -1,0 +1,5 @@
+bool public configured;
+
+function endConfiguration() public {
+    configured = true;
+  }

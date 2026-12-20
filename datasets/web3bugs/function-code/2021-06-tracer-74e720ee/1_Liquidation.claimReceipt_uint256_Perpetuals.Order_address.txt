@@ -1,0 +1,414 @@
+uint256 internal constant SCALE = 1e18;
+
+uint256 internal constant SCALE_LPOTD = 262144;
+
+uint256 internal constant SCALE_INVERSE = 78156646155174841979727994598816262306175212592076161876661508869554232690281;
+
+uint256 public override maxSlippage;
+
+ITracerPerpetualSwaps public tracer;
+
+address public insuranceContract;
+
+mapping(uint256 => LibLiquidation.LiquidationReceipt) public liquidationReceipts;
+
+struct Position {
+        int256 quote;
+        int256 base;
+    }
+
+struct Account {
+        Position position;
+        uint256 totalLeveragedValue;
+        uint256 lastUpdatedIndex;
+        uint256 lastUpdatedGasPrice;
+    }
+
+struct LiquidationReceipt {
+        address tracer;
+        address liquidator;
+        address liquidatee;
+        uint256 price;
+        uint256 time;
+        uint256 escrowedAmount;
+        uint256 releaseTime;
+        int256 amountLiquidated;
+        bool escrowClaimed;
+        Perpetuals.Side liquidationSide;
+        bool liquidatorRefundClaimed;
+    }
+
+uint256 private constant POSITIVE_INT256_MAX = 2**255 - 1;
+
+enum Side {
+        Long,
+        Short
+    }
+
+struct Order {
+        address maker;
+        address market;
+        uint256 price;
+        uint256 amount;
+        Side side;
+        uint256 expires;
+        uint256 created;
+    }
+
+function claimReceipt(
+        uint256 receiptId,
+        Perpetuals.Order[] memory orders,
+        address traderContract
+    ) external override {
+        // Claim the receipts from the escrow system, get back amount to return
+        LibLiquidation.LiquidationReceipt memory receipt = liquidationReceipts[receiptId];
+        require(receipt.liquidator == msg.sender, "LIQ: Liquidator mismatch");
+        // Mark refund as claimed
+        require(!receipt.liquidatorRefundClaimed, "LIQ: Already claimed");
+        liquidationReceipts[receiptId].liquidatorRefundClaimed = true;
+        liquidationReceipts[receiptId].escrowClaimed = true;
+        require(block.timestamp < receipt.releaseTime, "LIQ: claim time passed");
+        require(tracer.tradingWhitelist(traderContract), "LIQ: Trader is not whitelisted");
+
+        uint256 amountToReturn = calcAmountToReturn(receiptId, orders, traderContract);
+
+        if (amountToReturn > receipt.escrowedAmount) {
+            liquidationReceipts[receiptId].escrowedAmount = 0;
+        } else {
+            liquidationReceipts[receiptId].escrowedAmount = receipt.escrowedAmount - amountToReturn;
+        }
+
+        // Keep track of how much was actually taken out of insurance
+        uint256 amountTakenFromInsurance;
+        uint256 amountToGiveToClaimant;
+        uint256 amountToGiveToLiquidatee;
+
+        if (amountToReturn > receipt.escrowedAmount) {
+            // Need to cover some loses with the insurance contract
+            // Whatever is the remainder that can't be covered from escrow
+            uint256 amountWantedFromInsurance = amountToReturn - receipt.escrowedAmount;
+            (amountTakenFromInsurance, amountToGiveToClaimant) = drainInsurancePoolOnLiquidation(
+                amountWantedFromInsurance,
+                receipt
+            );
+        } else {
+            amountToGiveToClaimant = amountToReturn;
+            amountToGiveToLiquidatee = receipt.escrowedAmount - amountToReturn;
+        }
+
+        tracer.updateAccountsOnClaim(
+            receipt.liquidator,
+            amountToGiveToClaimant.toInt256(),
+            receipt.liquidatee,
+            amountToGiveToLiquidatee.toInt256(),
+            amountTakenFromInsurance.toInt256()
+        );
+        emit ClaimedReceipts(msg.sender, address(tracer), receiptId);
+    }
+
+function calcAmountToReturn(
+        uint256 escrowId,
+        Perpetuals.Order[] memory orders,
+        address traderContract
+    ) public override returns (uint256) {
+        LibLiquidation.LiquidationReceipt memory receipt = liquidationReceipts[escrowId];
+        // Validate the escrowed order was fully sold
+        (uint256 unitsSold, uint256 avgPrice) = calcUnitsSold(orders, traderContract, escrowId);
+        require(unitsSold <= uint256(receipt.amountLiquidated.abs()), "LIQ: Unit mismatch");
+
+        uint256 amountToReturn = LibLiquidation.calculateSlippage(unitsSold, maxSlippage, avgPrice, receipt);
+        return amountToReturn;
+    }
+
+function calcUnitsSold(
+        Perpetuals.Order[] memory orders,
+        address traderContract,
+        uint256 receiptId
+    ) public override returns (uint256, uint256) {
+        LibLiquidation.LiquidationReceipt memory receipt = liquidationReceipts[receiptId];
+        uint256 unitsSold;
+        uint256 avgPrice;
+        for (uint256 i; i < orders.length; i++) {
+            Perpetuals.Order memory order = ITrader(traderContract).getOrder(orders[i]);
+
+            if (
+                order.created < receipt.time || // Order made before receipt
+                order.maker != receipt.liquidator || // Order made by someone who isn't liquidator
+                order.side == receipt.liquidationSide // Order is in same direction as liquidation
+                /* Order should be the opposite to the position acquired on liquidation */
+            ) {
+                emit InvalidClaimOrder(receiptId);
+                continue;
+            }
+            if (
+                (receipt.liquidationSide == Perpetuals.Side.Long && order.price >= receipt.price) ||
+                (receipt.liquidationSide == Perpetuals.Side.Short && order.price <= receipt.price)
+            ) {
+                // Liquidation position was long
+                // Price went up, so not a slippage order
+                // or
+                // Liquidation position was short
+                // Price went down, so not a slippage order
+                emit InvalidClaimOrder(receiptId);
+                continue;
+            }
+            uint256 orderFilled = ITrader(traderContract).filledAmount(order);
+            uint256 averageExecutionPrice = ITrader(traderContract).getAverageExecutionPrice(order);
+
+            /* order.created >= receipt.time
+             * && order.maker == receipt.liquidator
+             * && order.side != receipt.liquidationSide */
+            unitsSold = unitsSold + orderFilled;
+            avgPrice = avgPrice + (averageExecutionPrice * orderFilled);
+        }
+
+        // Avoid divide by 0 if no orders sold
+        if (unitsSold == 0) {
+            return (0, 0);
+        }
+        return (unitsSold, avgPrice / unitsSold);
+    }
+
+function getOrder(Perpetuals.Order memory order) external view returns (Perpetuals.Order memory);
+
+function filledAmount(Perpetuals.Order memory order) external view returns (uint256);
+
+function getAverageExecutionPrice(Perpetuals.Order memory order) external view returns (uint256);
+
+function abs(int256 x) internal pure returns (int256) {
+        return x > 0 ? int256(x) : int256(-1 * x);
+    }
+
+function calculateSlippage(
+        uint256 unitsSold, //10^18
+        uint256 maxSlippage, //10^18
+        uint256 avgPrice, //10^18
+        LiquidationReceipt memory receipt
+    ) internal pure returns (uint256) {
+        // Check price slippage and update account states
+        if (
+            avgPrice == receipt.price || // No price change
+            (avgPrice < receipt.price && receipt.liquidationSide == Perpetuals.Side.Short) || // Price dropped, but position is short
+            (avgPrice > receipt.price && receipt.liquidationSide == Perpetuals.Side.Long) // Price jumped, but position is long
+        ) {
+            // No slippage
+            return 0;
+        } else {
+            // Liquidator took a long position, and price dropped
+            uint256 amountSoldFor = PRBMathUD60x18.mul(avgPrice, unitsSold);
+            uint256 amountExpectedFor = PRBMathUD60x18.mul(receipt.price, unitsSold);
+
+            // The difference in how much was expected vs how much liquidator actually got.
+            // i.e. The amount lost by liquidator
+            uint256 amountToReturn = 0;
+            uint256 percentSlippage = 0;
+            if (avgPrice < receipt.price && receipt.liquidationSide == Perpetuals.Side.Long) {
+                amountToReturn = amountExpectedFor - amountSoldFor;
+            } else if (avgPrice > receipt.price && receipt.liquidationSide == Perpetuals.Side.Short) {
+                amountToReturn = amountSoldFor - amountExpectedFor;
+            }
+            if (amountToReturn <= 0) {
+                return 0;
+            }
+
+            // slippage percent = slippage / total amount
+            percentSlippage = PRBMathUD60x18.div(amountToReturn, amountExpectedFor);
+
+            if (percentSlippage > maxSlippage) {
+                amountToReturn = PRBMathUD60x18.mul(maxSlippage, amountExpectedFor);
+            }
+            return amountToReturn;
+        }
+    }
+
+function mul(uint256 x, uint256 y) internal pure returns (uint256 result) {
+        result = PRBMathCommon.mulDivFixedPoint(x, y);
+    }
+
+function mulDivFixedPoint(uint256 x, uint256 y) internal pure returns (uint256 result) {
+        uint256 prod0;
+        uint256 prod1;
+        assembly {
+            let mm := mulmod(x, y, not(0))
+            prod0 := mul(x, y)
+            prod1 := sub(sub(mm, prod0), lt(mm, prod0))
+        }
+
+        uint256 remainder;
+        uint256 roundUpUnit;
+        assembly {
+            remainder := mulmod(x, y, SCALE)
+            roundUpUnit := gt(remainder, 499999999999999999)
+        }
+
+        if (prod1 == 0) {
+            unchecked {
+                result = (prod0 / SCALE) + roundUpUnit;
+                return result;
+            }
+        }
+
+        require(SCALE > prod1);
+
+        assembly {
+            result := add(
+                mul(
+                    or(
+                        div(sub(prod0, remainder), SCALE_LPOTD),
+                        mul(sub(prod1, gt(remainder, prod0)), add(div(sub(0, SCALE_LPOTD), SCALE_LPOTD), 1))
+                    ),
+                    SCALE_INVERSE
+                ),
+                roundUpUnit
+            )
+        }
+    }
+
+function div(uint256 x, uint256 y) internal pure returns (uint256 result) {
+        result = PRBMathCommon.mulDiv(x, SCALE, y);
+    }
+
+function mulDiv(
+        uint256 x,
+        uint256 y,
+        uint256 denominator
+    ) internal pure returns (uint256 result) {
+        // 512-bit multiply [prod1 prod0] = x * y. Compute the product mod 2**256 and mod 2**256 - 1, then use
+        // use the Chinese Remainder Theorem to reconstruct the 512 bit result. The result is stored in two 256
+        // variables such that product = prod1 * 2**256 + prod0.
+        uint256 prod0; // Least significant 256 bits of the product
+        uint256 prod1; // Most significant 256 bits of the product
+        assembly {
+            let mm := mulmod(x, y, not(0))
+            prod0 := mul(x, y)
+            prod1 := sub(sub(mm, prod0), lt(mm, prod0))
+        }
+
+        // Handle non-overflow cases, 256 by 256 division
+        if (prod1 == 0) {
+            require(denominator > 0);
+            assembly {
+                result := div(prod0, denominator)
+            }
+            return result;
+        }
+
+        // Make sure the result is less than 2**256. Also prevents denominator == 0.
+        require(denominator > prod1);
+
+        ///////////////////////////////////////////////
+        // 512 by 256 division.
+        ///////////////////////////////////////////////
+
+        // Make division exact by subtracting the remainder from [prod1 prod0].
+        uint256 remainder;
+        assembly {
+            // Compute remainder using mulmod.
+            remainder := mulmod(x, y, denominator)
+
+            // Subtract 256 bit number from 512 bit number
+            prod1 := sub(prod1, gt(remainder, prod0))
+            prod0 := sub(prod0, remainder)
+        }
+
+        // Factor powers of two out of denominator and compute largest power of two divisor of denominator. Always >= 1.
+        // See https://cs.stackexchange.com/q/138556/92363.
+        unchecked {
+            // Does not overflow because the denominator cannot be zero at this stage in the function.
+            uint256 lpotdod = denominator & (~denominator + 1);
+            assembly {
+                // Divide denominator by lpotdod.
+                denominator := div(denominator, lpotdod)
+
+                // Divide [prod1 prod0] by lpotdod.
+                prod0 := div(prod0, lpotdod)
+
+                // Flip lpotdod such that it is 2**256 / lpotdod. If lpotdod is zero, then it becomes one.
+                lpotdod := add(div(sub(0, lpotdod), lpotdod), 1)
+            }
+
+            // Shift in bits from prod1 into prod0.
+            prod0 |= prod1 * lpotdod;
+
+            // Invert denominator mod 2**256. Now that denominator is an odd number, it has an inverse modulo 2**256 such
+            // that denominator * inv = 1 mod 2**256. Compute the inverse by starting with a seed that is correct for
+            // four bits. That is, denominator * inv = 1 mod 2**4
+            uint256 inverse = (3 * denominator) ^ 2;
+
+            // Now use Newton-Raphson iteration to improve the precision. Thanks to Hensel's lifting lemma, this also works
+            // in modular arithmetic, doubling the correct bits in each step.
+            inverse *= 2 - denominator * inverse; // inverse mod 2**8
+            inverse *= 2 - denominator * inverse; // inverse mod 2**16
+            inverse *= 2 - denominator * inverse; // inverse mod 2**32
+            inverse *= 2 - denominator * inverse; // inverse mod 2**64
+            inverse *= 2 - denominator * inverse; // inverse mod 2**128
+            inverse *= 2 - denominator * inverse; // inverse mod 2**256
+
+            // Because the division is now exact we can divide by multiplying with the modular inverse of denominator.
+            // This will give us the correct result modulo 2**256. Since the precoditions guarantee that the outcome is
+            // less than 2**256, this is the final result. We don't need to compute the high bits of the result and prod1
+            // is no longer required.
+            result = prod0 * inverse;
+            return result;
+        }
+    }
+
+function drainInsurancePoolOnLiquidation(
+        uint256 amountWantedFromInsurance,
+        LibLiquidation.LiquidationReceipt memory receipt
+    ) internal returns (uint256 _amountTakenFromInsurance, uint256 _amountToGiveToClaimant) {
+        /*
+         * If there was not enough escrowed, we want to call the insurance pool to help out.
+         * First, check the margin of the insurance Account. If this is enough, just drain from there.
+         * If this is not enough, call Insurance.drainPool to get some tokens from the insurance pool.
+         * If drainPool is able to drain enough, drain from the new margin.
+         * If the margin still does not have enough after calling drainPool, we are not able to fully
+         * claim the receipt, only up to the amount the insurance pool allows for.
+         */
+
+        Balances.Account memory insuranceBalance = tracer.getBalance(insuranceContract);
+        if (insuranceBalance.position.quote >= amountWantedFromInsurance.toInt256()) {
+            // We don't need to drain insurance contract. The balance is already in the market contract
+            _amountTakenFromInsurance = amountWantedFromInsurance;
+        } else {
+            // insuranceBalance.quote < amountWantedFromInsurance
+            if (insuranceBalance.position.quote <= 0) {
+                // attempt to drain entire balance that is needed from the pool
+                IInsurance(insuranceContract).drainPool(amountWantedFromInsurance);
+            } else {
+                // attempt to drain the required balance taking into account the insurance balance in the account contract
+                IInsurance(insuranceContract).drainPool(
+                    amountWantedFromInsurance - uint256(insuranceBalance.position.quote)
+                );
+            }
+            Balances.Account memory updatedInsuranceBalance = tracer.getBalance(insuranceContract);
+            if (updatedInsuranceBalance.position.quote < amountWantedFromInsurance.toInt256()) {
+                // Still not enough
+                _amountTakenFromInsurance = uint256(updatedInsuranceBalance.position.quote);
+            } else {
+                _amountTakenFromInsurance = amountWantedFromInsurance;
+            }
+        }
+
+        _amountToGiveToClaimant = receipt.escrowedAmount + _amountTakenFromInsurance;
+        // Don't add any to liquidatee
+    }
+
+function toInt256(uint256 x) internal pure returns (int256) {
+        require(x <= POSITIVE_INT256_MAX, "uint256 overflow");
+        return int256(x);
+    }
+
+function getBalance(address account) external view returns (Balances.Account memory);
+
+function drainPool(uint256 amount) external;
+
+function tradingWhitelist(address trader) external returns (bool);
+
+function updateAccountsOnClaim(
+        address claimant,
+        int256 amountToGiveToClaimant,
+        address liquidatee,
+        int256 amountToGiveToLiquidatee,
+        int256 amountToTakeFromInsurance
+    ) external;

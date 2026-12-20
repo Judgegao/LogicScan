@@ -1,0 +1,135 @@
+struct Promotion {
+        address creator;
+        address ticket;
+        IERC20 token;
+        uint216 tokensPerEpoch;
+        uint32 startTimestamp;
+        uint32 epochDuration;
+        uint8 numberOfEpochs;
+    }
+
+mapping(uint256 => Promotion) internal _promotions;
+
+uint256 internal _latestPromotionId;
+
+function createPromotion(
+        address _ticket,
+        IERC20 _token,
+        uint216 _tokensPerEpoch,
+        uint32 _startTimestamp,
+        uint32 _epochDuration,
+        uint8 _numberOfEpochs
+    ) external override returns (uint256) {
+        _requireTicket(_ticket);
+
+        uint256 _nextPromotionId = _latestPromotionId + 1;
+        _latestPromotionId = _nextPromotionId;
+
+        _promotions[_nextPromotionId] = Promotion(
+            msg.sender,
+            _ticket,
+            _token,
+            _tokensPerEpoch,
+            _startTimestamp,
+            _epochDuration,
+            _numberOfEpochs
+        );
+
+        _token.safeTransferFrom(msg.sender, address(this), _tokensPerEpoch * _numberOfEpochs);
+
+        emit PromotionCreated(_nextPromotionId);
+
+        return _nextPromotionId;
+    }
+
+function _requireTicket(address _ticket) internal view {
+        require(_ticket != address(0), "TwabRewards/ticket-not-zero-address");
+
+        (bool succeeded, bytes memory data) = address(_ticket).staticcall(
+            abi.encodePacked(ITicket(_ticket).controller.selector)
+        );
+
+        address controllerAddress;
+
+        if (data.length > 0) {
+            controllerAddress = abi.decode(data, (address));
+        }
+
+        require(succeeded && controllerAddress != address(0), "TwabRewards/invalid-ticket");
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }

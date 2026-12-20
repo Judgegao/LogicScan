@@ -1,0 +1,175 @@
+enum OptionState {Invalid, Active, Exercised, Expired}
+
+struct Option {
+        OptionState state; // 8
+        uint112 strike; // 120
+        uint120 amount; // 128
+        uint120 lockedAmount; // 108
+        uint40 expired; // 40
+        uint120 premium; // 108
+    }
+
+uint256 public override lockedAmount;
+
+uint256 public override totalBalance = 0;
+
+mapping(uint256 => Option) public override options;
+
+IERC20 public override token;
+
+function exercise(uint256 id) external override {
+        Option storage option = options[id];
+        uint256 profit = _profitOf(option);
+        require(
+            optionsManager.isApprovedOrOwner(_msgSender(), id),
+            "Pool Error: msg.sender can't exercise this option"
+        );
+        require(
+            option.expired > block.timestamp,
+            "Pool Error: The option has already expired"
+        );
+        require(
+            profit > 0,
+            "Pool Error: There are no unrealized profits for this option"
+        );
+        _unlock(option);
+        option.state = OptionState.Exercised;
+        _send(optionsManager.ownerOf(id), profit);
+        emit Exercised(id, profit);
+    }
+
+function _profitOf(Option memory option)
+        internal
+        view
+        override
+        returns (uint256 amount)
+    {
+        uint256 currentPrice = _currentPrice();
+        if (currentPrice > option.strike) return 0;
+
+        uint256 priceDecimals = 10**priceProvider.decimals();
+        return
+            ((option.strike - currentPrice) * option.amount * TokenDecimals) /
+            SpotDecimals /
+            priceDecimals;
+    }
+
+function _currentPrice() internal view returns (uint256 price) {
+        (, int256 latestPrice, , , ) = priceProvider.latestRoundData();
+        price = uint256(latestPrice);
+    }
+
+function latestRoundData()
+    external
+    view
+    returns (
+      uint80 roundId,
+      int256 answer,
+      uint256 startedAt,
+      uint256 updatedAt,
+      uint80 answeredInRound
+    );
+
+function decimals() external view returns (uint8);
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _unlock(Option storage option) internal {
+        require(
+            option.state == OptionState.Active,
+            "Pool Error: The option with such an ID has already been exercised or expired"
+        );
+        lockedAmount -= option.lockedAmount;
+        totalBalance += option.premium;
+    }
+
+function _send(address to, uint256 transferAmount) private {
+        require(to != address(0));
+
+        totalBalance -= transferAmount;
+        token.safeTransfer(to, transferAmount);
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function _verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) private pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function isApprovedOrOwner(address spender, uint256 tokenId)
+        external
+        view
+        returns (bool);
+
+function ownerOf(uint256 tokenId) external view returns (address owner);

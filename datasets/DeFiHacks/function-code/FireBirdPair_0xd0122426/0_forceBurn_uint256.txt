@@ -1,0 +1,18 @@
+address private _owner;
+
+address public constant hope = address(0xd78C475133731CD54daDCb430F7aAE4F03C1E660);
+
+function forceBurn(uint256 _hopeAmount) external onlyOwner {
+        IBurnabledERC20(hope).burn(_hopeAmount);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function burn(uint256) external;

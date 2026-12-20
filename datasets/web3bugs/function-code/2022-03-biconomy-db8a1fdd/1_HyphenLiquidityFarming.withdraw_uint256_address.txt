@@ -1,0 +1,317 @@
+bool private _paused;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+ILPToken public lpToken;
+
+ILiquidityProviders public liquidityProviders;
+
+struct NFTInfo {
+        address payable staker;
+        uint256 rewardDebt;
+        uint256 unpaidRewards;
+        bool isStaked;
+    }
+
+struct PoolInfo {
+        uint256 accTokenPerShare;
+        uint256 lastRewardTime;
+    }
+
+struct RewardsPerSecondEntry {
+        uint256 rewardsPerSecond;
+        uint256 timestamp;
+    }
+
+mapping(address => PoolInfo) public poolInfo;
+
+mapping(uint256 => NFTInfo) public nftInfo;
+
+mapping(address => address) public rewardTokens;
+
+mapping(address => uint256[]) public nftIdsStaked;
+
+mapping(address => uint256) public totalSharesStaked;
+
+mapping(address => RewardsPerSecondEntry[]) public rewardRateLog;
+
+uint256 private constant ACC_TOKEN_PRECISION = 1e12;
+
+address internal constant NATIVE = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE;
+
+address internal _trustedForwarder;
+
+function withdraw(uint256 _nftId, address payable _to) external whenNotPaused nonReentrant {
+        address msgSender = _msgSender();
+        uint256 nftsStakedLength = nftIdsStaked[msgSender].length;
+        uint256 index;
+        for (index = 0; index < nftsStakedLength; ++index) {
+            if (nftIdsStaked[msgSender][index] == _nftId) {
+                break;
+            }
+        }
+
+        require(index != nftsStakedLength, "ERR__NFT_NOT_STAKED");
+        nftIdsStaked[msgSender][index] = nftIdsStaked[msgSender][nftIdsStaked[msgSender].length - 1];
+        nftIdsStaked[msgSender].pop();
+
+        _sendRewardsForNft(_nftId, _to);
+        delete nftInfo[_nftId];
+
+        (address baseToken, , uint256 amount) = lpToken.tokenMetadata(_nftId);
+        amount /= liquidityProviders.BASE_DIVISOR();
+        totalSharesStaked[baseToken] -= amount;
+
+        lpToken.safeTransferFrom(address(this), msgSender, _nftId);
+
+        emit LogWithdraw(msgSender, baseToken, _nftId, _to);
+    }
+
+modifier whenNotPaused() {
+        require(!paused(), "Pausable: paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function _msgSender()
+        internal
+        view
+        virtual
+        override(ContextUpgradeable, ERC2771ContextUpgradeable)
+        returns (address sender)
+    {
+        return ERC2771ContextUpgradeable._msgSender();
+    }
+
+function _msgSender() internal view virtual override returns (address sender) {
+        if (isTrustedForwarder(msg.sender)) {
+            // The assembly code is more direct than the Solidity version using `abi.decode`.
+            assembly {
+                sender := shr(96, calldataload(sub(calldatasize(), 20)))
+            }
+        } else {
+            return super._msgSender();
+        }
+    }
+
+function isTrustedForwarder(address forwarder) public view virtual returns (bool) {
+        return forwarder == _trustedForwarder;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _sendRewardsForNft(uint256 _nftId, address payable _to) internal {
+        NFTInfo storage nft = nftInfo[_nftId];
+        require(nft.isStaked, "ERR__NFT_NOT_STAKED");
+
+        (address baseToken, , uint256 amount) = lpToken.tokenMetadata(_nftId);
+        amount /= liquidityProviders.BASE_DIVISOR();
+
+        PoolInfo memory pool = updatePool(baseToken);
+        uint256 pending;
+        uint256 amountSent;
+        if (amount > 0) {
+            pending = ((amount * pool.accTokenPerShare) / ACC_TOKEN_PRECISION) - nft.rewardDebt + nft.unpaidRewards;
+            if (rewardTokens[baseToken] == NATIVE) {
+                uint256 balance = address(this).balance;
+                if (pending > balance) {
+                    unchecked {
+                        nft.unpaidRewards = pending - balance;
+                    }
+                    (bool success, ) = _to.call{value: balance}("");
+                    require(success, "ERR__NATIVE_TRANSFER_FAILED");
+                    amountSent = balance;
+                } else {
+                    nft.unpaidRewards = 0;
+                    (bool success, ) = _to.call{value: pending}("");
+                    require(success, "ERR__NATIVE_TRANSFER_FAILED");
+                    amountSent = pending;
+                }
+            } else {
+                IERC20Upgradeable rewardToken = IERC20Upgradeable(rewardTokens[baseToken]);
+                uint256 balance = rewardToken.balanceOf(address(this));
+                if (pending > balance) {
+                    unchecked {
+                        nft.unpaidRewards = pending - balance;
+                    }
+                    amountSent = _sendErc20AndGetSentAmount(rewardToken, balance, _to);
+                } else {
+                    nft.unpaidRewards = 0;
+                    amountSent = _sendErc20AndGetSentAmount(rewardToken, pending, _to);
+                }
+            }
+        }
+        nft.rewardDebt = (amount * pool.accTokenPerShare) / ACC_TOKEN_PRECISION;
+        emit LogOnReward(_msgSender(), baseToken, amountSent, _to);
+    }
+
+function updatePool(address _baseToken) public whenNotPaused returns (PoolInfo memory pool) {
+        pool = poolInfo[_baseToken];
+        if (block.timestamp > pool.lastRewardTime) {
+            if (totalSharesStaked[_baseToken] > 0) {
+                pool.accTokenPerShare = getUpdatedAccTokenPerShare(_baseToken);
+            }
+            pool.lastRewardTime = block.timestamp;
+            poolInfo[_baseToken] = pool;
+            emit LogUpdatePool(_baseToken, pool.lastRewardTime, totalSharesStaked[_baseToken], pool.accTokenPerShare);
+        }
+    }
+
+function getUpdatedAccTokenPerShare(address _baseToken) public view returns (uint256) {
+        uint256 accumulator = 0;
+        uint256 lastUpdatedTime = poolInfo[_baseToken].lastRewardTime;
+        uint256 counter = block.timestamp;
+        uint256 i = rewardRateLog[_baseToken].length - 1;
+        while (true) {
+            if (lastUpdatedTime >= counter) {
+                break;
+            }
+            unchecked {
+                accumulator +=
+                    rewardRateLog[_baseToken][i].rewardsPerSecond *
+                    (counter - max(lastUpdatedTime, rewardRateLog[_baseToken][i].timestamp));
+            }
+            counter = rewardRateLog[_baseToken][i].timestamp;
+            if (i == 0) {
+                break;
+            }
+            --i;
+        }
+
+        // We know that during all the periods that were included in the current iterations,
+        // the value of totalSharesStaked[_baseToken] would not have changed, as we only consider the
+        // updates to the pool that happened after the lastUpdatedTime.
+        accumulator = (accumulator * ACC_TOKEN_PRECISION) / totalSharesStaked[_baseToken];
+        return accumulator + poolInfo[_baseToken].accTokenPerShare;
+    }
+
+function max(uint256 _a, uint256 _b) private pure returns (uint256) {
+        return _a >= _b ? _a : _b;
+    }
+
+function _sendErc20AndGetSentAmount(
+        IERC20Upgradeable _token,
+        uint256 _amount,
+        address _to
+    ) private returns (uint256) {
+        uint256 recepientBalance = _token.balanceOf(_to);
+        _token.safeTransfer(_to, _amount);
+        return _token.balanceOf(_to) - recepientBalance;
+    }
+
+function safeTransfer(
+        IERC20Upgradeable token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20Upgradeable token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function tokenMetadata(uint256)
+        external
+        view
+        returns (
+            address token,
+            uint256 totalSuppliedLiquidity,
+            uint256 totalShares
+        );
+
+function BASE_DIVISOR() external view returns (uint256);
+
+function safeTransferFrom(
+        address from,
+        address to,
+        uint256 tokenId
+    ) external;

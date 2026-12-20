@@ -1,0 +1,96 @@
+uint public erasToEarn;
+
+address public VADER;
+
+address public USDV;
+
+address public ROUTER;
+
+address public POOLS;
+
+uint public totalWeight;
+
+mapping(address => uint) private mapMember_weight;
+
+mapping(address => mapping(address => uint)) private mapMemberSynth_deposit;
+
+mapping(address => mapping(address => uint)) private mapMemberSynth_lastTime;
+
+function harvest(address synth) external returns(uint reward) {
+        address _member = msg.sender;
+        uint _weight;
+        address _token = iSYNTH(synth).TOKEN();
+        reward = calcCurrentReward(synth, _member);                     // In USDV
+        mapMemberSynth_lastTime[_member][synth] = block.timestamp;      // Reset time
+        if(iPOOLS(POOLS).isAsset(_token)){
+            iERC20(USDV).transfer(POOLS, reward); 
+            reward = iPOOLS(POOLS).mintSynth(USDV, _token, address(this));
+            _weight = iUTILS(UTILS()).calcValueInBase(_token, reward);
+        } else {
+            iERC20(VADER).transfer(POOLS, reward); 
+            reward = iPOOLS(POOLS).mintSynth(VADER, _token, address(this));
+            _weight = iROUTER(ROUTER).getUSDVAmount(iUTILS(UTILS()).calcValueInBase(_token, reward));
+        }
+        mapMemberSynth_deposit[_member][synth] += reward; 
+        mapMember_weight[_member] += _weight;
+        totalWeight += _weight;
+        emit MemberHarvests(synth, _member, reward, _weight, totalWeight);
+    }
+
+function calcCurrentReward(address synth, address member) public view returns(uint reward) {
+        uint _secondsSinceClaim = block.timestamp - mapMemberSynth_lastTime[member][synth];        // Get time since last claim
+        uint _share = calcReward(synth, member);                                               // Get share of rewards for member
+        reward = (_share * _secondsSinceClaim) / iVADER(VADER).secondsPerEra();         // Get owed amount, based on per-day rates
+        uint _reserve;
+        if(iPOOLS(POOLS).isAsset(iSYNTH(synth).TOKEN())){
+            _reserve = reserveUSDV();
+        } else {
+            _reserve = reserveVADER();
+        }
+        if(reward >= _reserve) {
+            reward = _reserve;                                                          // Send full reserve if the last
+        }
+    }
+
+function calcReward(address synth, address member) public view returns(uint reward) {
+        uint _weight = mapMember_weight[member];  
+        if(iPOOLS(POOLS).isAsset(iSYNTH(synth).TOKEN())){
+            uint _adjustedReserve = iROUTER(ROUTER).getUSDVAmount(reserveVADER()) + reserveUSDV();      // Aggregrate reserves
+            return iUTILS(UTILS()).calcShare(_weight, totalWeight, _adjustedReserve / erasToEarn);                   // Get member's share of that
+        } else{
+            uint _adjustedReserve = iROUTER(ROUTER).getUSDVAmount(reserveVADER()) + reserveUSDV();
+            return iUTILS(UTILS()).calcShare(_weight, totalWeight, _adjustedReserve / erasToEarn);          
+        }
+    }
+
+function reserveVADER() public view returns(uint) {
+        return iERC20(VADER).balanceOf(address(this)); // Balance
+    }
+
+function balanceOf(address account) external view returns (uint);
+
+function reserveUSDV() public view returns(uint) {
+        return iERC20(USDV).balanceOf(address(this)); // Balance
+    }
+
+function UTILS() public view returns(address){
+        return iVADER(VADER).UTILS();
+    }
+
+function UTILS() external view returns (address);
+
+function TOKEN() external view returns(address);
+
+function isAsset(address token) external view returns(bool);
+
+function getUSDVAmount(uint vaderAmount) external view returns (uint USDVAmount);
+
+function calcShare(uint part, uint total, uint amount) external pure returns (uint);
+
+function secondsPerEra() external view returns (uint);
+
+function transfer(address, uint) external returns (bool);
+
+function mintSynth(address base, address token, address member) external returns (uint outputAmount);
+
+function calcValueInBase(address token, uint amount) external view returns (uint);

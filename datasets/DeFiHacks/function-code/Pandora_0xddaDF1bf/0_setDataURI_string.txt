@@ -1,0 +1,13 @@
+address public owner;
+
+string public dataURI;
+
+function setDataURI(string memory _dataURI) public onlyOwner {
+        dataURI = _dataURI;
+    }
+
+modifier onlyOwner() virtual {
+        if (msg.sender != owner) revert("unauthorized");
+
+        _;
+    }

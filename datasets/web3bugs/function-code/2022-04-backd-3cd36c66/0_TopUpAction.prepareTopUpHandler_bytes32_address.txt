@@ -1,0 +1,51 @@
+bytes32 internal constant _TOP_UP_HANDLER_KEY = "TopUpHandler";
+
+uint256 private constant _MIN_DELAY = 3 days;
+
+mapping(bytes32 => address) public pendingAddresses;
+
+mapping(bytes32 => uint256) public deadlines;
+
+function prepareTopUpHandler(bytes32 protocol, address newHandler)
+        public
+        onlyGovernance
+        returns (bool)
+    {
+        return _prepare(_getProtocolKey(protocol), newHandler);
+    }
+
+modifier onlyGovernance() {
+        require(_roleManager().hasRole(Roles.GOVERNANCE, msg.sender), Error.UNAUTHORIZED_ACCESS);
+        _;
+    }
+
+function _roleManager() internal view override returns (IRoleManager) {
+        return __roleManager;
+    }
+
+function hasRole(bytes32 role, address account) external view returns (bool);
+
+function _getProtocolKey(bytes32 protocol) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked(_TOP_UP_HANDLER_KEY, protocol));
+    }
+
+function _prepare(bytes32 key, address value) internal returns (bool) {
+        return _prepare(key, value, _MIN_DELAY);
+    }
+
+function _prepare(
+        bytes32 key,
+        address value,
+        uint256 delay
+    ) internal returns (bool) {
+        _prepareDeadline(key, delay);
+        pendingAddresses[key] = value;
+        emit ConfigPreparedAddress(key, value, delay);
+        return true;
+    }
+
+function _prepareDeadline(bytes32 key, uint256 delay) internal {
+        require(deadlines[key] == 0, Error.DEADLINE_NOT_ZERO);
+        require(delay >= _MIN_DELAY, Error.DELAY_TOO_SHORT);
+        deadlines[key] = block.timestamp + delay;
+    }

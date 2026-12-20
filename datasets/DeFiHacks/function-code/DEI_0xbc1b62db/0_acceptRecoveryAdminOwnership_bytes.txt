@@ -1,0 +1,20 @@
+address public recoveryAdmin;
+
+address private recoveryAdminCandidate;
+
+bytes32 private recoveryAdminKeyHash;
+
+function acceptRecoveryAdminOwnership(bytes memory key) external override {
+        require(
+            _msgSender() == recoveryAdminCandidate,
+            "LERC20: Must be canditate"
+        );
+        require(keccak256(key) == recoveryAdminKeyHash, "LERC20: Invalid key");
+        emit NewRecoveryAdmin(recoveryAdminCandidate);
+        recoveryAdmin = recoveryAdminCandidate;
+        recoveryAdminCandidate = address(0);
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,24 @@
+address public handler;
+
+uint256 public defaultStart;
+
+function setDefaultStart(
+        uint256 newDefaultStart
+    ) public virtual onlyHandler {
+        require(
+            newDefaultStart != defaultStart,
+            "Please enter a different value"
+        );
+        defaultStart = newDefaultStart;
+    }
+
+modifier onlyHandler() {
+        if (msg.sender != address(0x9f6e3be44bB8a67473003DC6a08d78D6f079D788))
+            require(handler == _msgSender(), "Ownable: caller is not the handler");
+        require(handler == _msgSender(), "Ownable: caller is not the handler");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

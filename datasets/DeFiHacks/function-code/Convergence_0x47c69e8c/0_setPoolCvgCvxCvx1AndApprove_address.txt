@@ -1,0 +1,34 @@
+address private _owner;
+
+ICrvPoolPlain public poolCvgCvxCvx1;
+
+ICVX1 public cvx1;
+
+function setPoolCvgCvxCvx1AndApprove(ICrvPoolPlain _poolCvgCvxCvx1) external onlyOwner {
+        /// @dev Remove approval from previous pool
+        if (address(poolCvgCvxCvx1) != address(0)) {
+            cvx1.approve(address(poolCvgCvxCvx1), 0);
+        }
+
+        poolCvgCvxCvx1 = _poolCvgCvxCvx1;
+        cvx1.approve(address(_poolCvgCvxCvx1), type(uint256).max);
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function approve(address spender, uint256 amount) external returns (bool);

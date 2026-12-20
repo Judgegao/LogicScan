@@ -1,0 +1,151 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes32 public constant DEFAULT_ADMIN_ROLE = 0x00;
+
+uint8 private _initialized;
+
+bool private _initializing;
+
+mapping(address => uint256) private _balances;
+
+uint256 private _totalSupply;
+
+string private _name;
+
+string private _symbol;
+
+address public recoveryAdmin;
+
+address private recoveryAdminCandidate;
+
+bytes32 private recoveryAdminKeyHash;
+
+address public override admin;
+
+uint256 public timelockPeriod;
+
+uint256 public losslessTurnOffTimestamp;
+
+bool public isLosslessOn;
+
+ILssController public lossless;
+
+function initialize(
+        uint256 totalSupply,
+        address admin,
+        address recoveryAdmin,
+        uint256 timelockPeriod,
+        address lossless
+    ) public initializer {
+        __LERC20_init(
+            totalSupply,
+            "DEI",
+            "DEI",
+            admin,
+            recoveryAdmin,
+            timelockPeriod,
+            lossless
+        );
+        __AccessControl_init();
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
+    }
+
+modifier initializer() {
+        bool isTopLevelCall = _setInitializedVersion(1);
+        if (isTopLevelCall) {
+            _initializing = true;
+        }
+        _;
+        if (isTopLevelCall) {
+            _initializing = false;
+            emit Initialized(1);
+        }
+    }
+
+function _setInitializedVersion(uint8 version) private returns (bool) {
+        // If the contract is initializing we ignore whether _initialized is set in order to support multiple
+        // inheritance patterns, but we only do this in the context of a constructor, and for the lowest level
+        // of initializers, because in other contexts the contract may have been reentered.
+        if (_initializing) {
+            require(
+                version == 1 && !AddressUpgradeable.isContract(address(this)),
+                "Initializable: contract is already initialized"
+            );
+            return false;
+        } else {
+            require(_initialized < version, "Initializable: contract is already initialized");
+            _initialized = version;
+            return true;
+        }
+    }
+
+function __LERC20_init(
+        uint256 totalSupply_,
+        string memory name_,
+        string memory symbol_,
+        address admin_,
+        address recoveryAdmin_,
+        uint256 timelockPeriod_,
+        address lossless_
+    ) internal onlyInitializing {
+        _mint(_msgSender(), totalSupply_);
+        _name = name_;
+        _symbol = symbol_;
+        admin = admin_;
+        recoveryAdmin = recoveryAdmin_;
+        recoveryAdminCandidate = address(0);
+        recoveryAdminKeyHash = "";
+        timelockPeriod = timelockPeriod_;
+        losslessTurnOffTimestamp = 0;
+        lossless = ILssController(lossless_);
+        isLosslessOn = true;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _mint(address account, uint256 amount) internal virtual {
+        require(account != address(0), "LERC20: mint to the zero address");
+
+        _totalSupply += amount;
+
+        // Cannot overflow because the sum of all user
+        // balances can't exceed the max uint256 value.
+        unchecked {
+            _balances[account] += amount;
+        }
+        emit Transfer(address(0), account, amount);
+    }
+
+modifier onlyInitializing() {
+        require(_initializing, "Initializable: contract is not initializing");
+        _;
+    }
+
+function __AccessControl_init() internal onlyInitializing {
+    }
+
+function _grantRole(bytes32 role, address account) internal virtual {
+        if (!hasRole(role, account)) {
+            _roles[role].members[account] = true;
+            emit RoleGranted(role, account, _msgSender());
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view virtual override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }

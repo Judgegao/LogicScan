@@ -1,0 +1,46 @@
+struct RoleData {
+        mapping(address account => bool) hasRole;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 role => RoleData) private _roles;
+
+bytes32 public constant OPERATOR = keccak256('OPERATOR');
+
+enum SlippageType{ SWAP, AUM, NAV }
+
+mapping (SlippageType => uint256) public slippageTolerances;
+
+uint256 constant SLIPPAGE_LOWER_BOUND = 5 * UNIT / 1000;
+
+uint256 constant SLIPPAGE_UPPER_BOUND = UNIT / 5;
+
+function updateSlippageTolerance(SlippageType slippageType, uint256 tolerance) external onlyRole(OPERATOR) {
+        require(tolerance >= SLIPPAGE_LOWER_BOUND, "sl");
+        require(tolerance <= SLIPPAGE_UPPER_BOUND, "su");
+        emit SlippageToleranceUpdated(slippageType, tolerance);
+        slippageTolerances[slippageType] = tolerance;
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role);
+        _;
+    }
+
+function _checkRole(bytes32 role) internal view virtual {
+        _checkRole(role, _msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view virtual {
+        if (!hasRole(role, account)) {
+            revert AccessControlUnauthorizedAccount(account, role);
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view virtual returns (bool) {
+        return _roles[role].hasRole[account];
+    }

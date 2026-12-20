@@ -1,0 +1,54 @@
+struct Epoch {
+        uint256 length; // in seconds
+        uint256 number; // since inception
+        uint256 end; // timestamp
+        uint256 distribute; // amount
+    }
+
+Epoch public epoch;
+
+IDistributor public distributor;
+
+function stake(address _to, uint256 _amount) external {
+        HATE.transferFrom(msg.sender, address(this), _amount);
+        rebase();
+        sHATE.transfer(_to, _amount);
+    }
+
+function rebase() public {
+        if (epoch.end <= block.timestamp) {
+            sHATE.rebase(epoch.distribute, epoch.number);
+
+            epoch.end = epoch.end + epoch.length;
+            epoch.number++;
+
+            if (address(distributor) != address(0)) {
+                distributor.distribute();
+            }
+
+            uint256 balance = HATE.balanceOf(address(this));
+            uint256 staked = sHATE.circulatingSupply();
+
+            if (balance <= staked) {
+                epoch.distribute = 0;
+            } else {
+                epoch.distribute = balance - staked;
+            }
+        }
+    }
+
+function rebase(uint256 amount_, uint epoch_) external returns (uint256);
+
+function distribute() external;
+
+function balanceOf(address account) external view returns (uint256);
+
+function circulatingSupply() external view returns (uint256);
+
+function transferFrom(
+        address from,
+        address to,
+        uint256 amount
+    ) external returns (bool);
+
+function transfer(address to, uint256 amount) external returns (bool);

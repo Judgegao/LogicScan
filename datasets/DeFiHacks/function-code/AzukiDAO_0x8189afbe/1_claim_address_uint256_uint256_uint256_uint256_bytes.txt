@@ -1,0 +1,202 @@
+bool private _paused;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+mapping(address => uint256) private _balances;
+
+enum RecoverError {
+        NoError,
+        InvalidSignature,
+        InvalidSignatureLength,
+        InvalidSignatureS,
+        InvalidSignatureV // Deprecated in v4.8
+    }
+
+address public signatureManager;
+
+mapping(address => mapping(uint256 => bool)) public tokenClaimed;
+
+mapping(bytes => bool) public signatureClaimed;
+
+mapping(address => bool) public contractSupports;
+
+function claim(
+        address[] memory _contracts,      // NFT contracts: azuki + beanz + elementals
+        uint256[] memory _amounts,        // token amount for every contract: 2 + 3 + 1
+        uint256[] memory _tokenIds,       // all token id, tokenIds.length = sum(amounts)
+        uint256 _claimAmount,
+        uint256 _endTime,
+        bytes memory _signature          // sender + contracts + tokenIds + claimAmount + endTime
+    ) external whenNotPaused nonReentrant {
+        // check length
+        require(_contracts.length == _amounts.length, "contracts length not match amounts length");
+
+        // check contracts
+        for (uint256 i = 0; i < _contracts.length; i++) {
+            require(contractSupports[_contracts[i]], "contract not support");
+        }
+
+        uint256 totalAmount;
+        for (uint256 j = 0; j < _amounts.length; j++) {
+            totalAmount = totalAmount + _amounts[j];
+        }
+        require(totalAmount == _tokenIds.length, "total amount not match tokenId length");
+
+        // check signature
+        bytes32 message = keccak256(abi.encodePacked(msg.sender, _contracts, _tokenIds, _claimAmount, _endTime));
+        require(signatureManager == message.toEthSignedMessageHash().recover(_signature), "invalid signature");
+        require(block.timestamp <= _endTime, "signature expired");
+
+        // check NFT
+        uint256 endIndex;
+        uint256 startIndex;
+        for (uint256 i = 0; i < _amounts.length; i++) {
+
+            endIndex = startIndex + _amounts[i];
+
+            for (uint256 j = startIndex; j < endIndex; j++) {
+                address contractAddr = _contracts[i];
+                uint256 tokenId = _tokenIds[j];
+                require(IERC721(contractAddr).ownerOf(tokenId) == msg.sender, "not owner");
+                tokenClaimed[contractAddr][tokenId] = true;
+            }
+            startIndex = endIndex;
+        }
+        signatureClaimed[_signature] = true;
+        // transfer token
+        _transfer(address(this), msg.sender, _claimAmount);
+    }
+
+modifier whenNotPaused() {
+        _requireNotPaused();
+        _;
+    }
+
+function _requireNotPaused() internal view virtual {
+        require(!paused(), "Pausable: paused");
+    }
+
+modifier nonReentrant() {
+        _nonReentrantBefore();
+        _;
+        _nonReentrantAfter();
+    }
+
+function _nonReentrantBefore() private {
+        // On the first call to nonReentrant, _status will be _NOT_ENTERED
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+    }
+
+function _nonReentrantAfter() private {
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function _transfer(address from, address to, uint256 amount) internal virtual {
+        require(from != address(0), "ERC20: transfer from the zero address");
+        require(to != address(0), "ERC20: transfer to the zero address");
+
+        _beforeTokenTransfer(from, to, amount);
+
+        uint256 fromBalance = _balances[from];
+        require(fromBalance >= amount, "ERC20: transfer amount exceeds balance");
+        unchecked {
+            _balances[from] = fromBalance - amount;
+            // Overflow not possible: the sum of all balances is capped by totalSupply, and the sum is preserved by
+            // decrementing then incrementing.
+            _balances[to] += amount;
+        }
+
+        emit Transfer(from, to, amount);
+
+        _afterTokenTransfer(from, to, amount);
+    }
+
+function _beforeTokenTransfer(address from, address to, uint256 amount) internal virtual {}
+
+function _afterTokenTransfer(address from, address to, uint256 amount) internal virtual {}
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+function toEthSignedMessageHash(bytes32 hash) internal pure returns (bytes32 message) {
+        // 32 is the length in bytes of hash,
+        // enforced by the type signature above
+        /// @solidity memory-safe-assembly
+        assembly {
+            mstore(0x00, "\x19Ethereum Signed Message:\n32")
+            mstore(0x1c, hash)
+            message := keccak256(0x00, 0x3c)
+        }
+    }
+
+function recover(bytes32 hash, bytes memory signature) internal pure returns (address) {
+        (address recovered, RecoverError error) = tryRecover(hash, signature);
+        _throwError(error);
+        return recovered;
+    }
+
+function tryRecover(bytes32 hash, bytes memory signature) internal pure returns (address, RecoverError) {
+        if (signature.length == 65) {
+            bytes32 r;
+            bytes32 s;
+            uint8 v;
+            // ecrecover takes the signature parameters, and the only way to get them
+            // currently is to use assembly.
+            /// @solidity memory-safe-assembly
+            assembly {
+                r := mload(add(signature, 0x20))
+                s := mload(add(signature, 0x40))
+                v := byte(0, mload(add(signature, 0x60)))
+            }
+            return tryRecover(hash, v, r, s);
+        } else {
+            return (address(0), RecoverError.InvalidSignatureLength);
+        }
+    }
+
+function tryRecover(bytes32 hash, uint8 v, bytes32 r, bytes32 s) internal pure returns (address, RecoverError) {
+        // EIP-2 still allows signature malleability for ecrecover(). Remove this possibility and make the signature
+        // unique. Appendix F in the Ethereum Yellow paper (https://ethereum.github.io/yellowpaper/paper.pdf), defines
+        // the valid range for s in (301): 0 < s < secp256k1n ÷ 2 + 1, and for v in (302): v ∈ {27, 28}. Most
+        // signatures from current libraries generate a unique signature with an s-value in the lower half order.
+        //
+        // If your library generates malleable signatures, such as s-values in the upper range, calculate a new s-value
+        // with 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141 - s1 and flip v from 27 to 28 or
+        // vice versa. If your library also generates signatures with 0/1 for v instead 27/28, add 27 to v to accept
+        // these malleable signatures as well.
+        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) {
+            return (address(0), RecoverError.InvalidSignatureS);
+        }
+
+        // If the signature is valid (and not malleable), return the signer address
+        address signer = ecrecover(hash, v, r, s);
+        if (signer == address(0)) {
+            return (address(0), RecoverError.InvalidSignature);
+        }
+
+        return (signer, RecoverError.NoError);
+    }
+
+function _throwError(RecoverError error) private pure {
+        if (error == RecoverError.NoError) {
+            return; // no error: do nothing
+        } else if (error == RecoverError.InvalidSignature) {
+            revert("ECDSA: invalid signature");
+        } else if (error == RecoverError.InvalidSignatureLength) {
+            revert("ECDSA: invalid signature length");
+        } else if (error == RecoverError.InvalidSignatureS) {
+            revert("ECDSA: invalid signature 's' value");
+        }
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);

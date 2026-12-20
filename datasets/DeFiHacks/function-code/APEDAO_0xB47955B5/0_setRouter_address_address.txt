@@ -1,0 +1,58 @@
+address private _owner;
+
+mapping(address => mapping(address => uint256)) private _allowances;
+
+IERC20 public USDT;
+
+IPancakeRouter public router;
+
+IPancakePair public pair;
+
+mapping (address => bool) public frees;
+
+mapping (address => bool) public automatedMarketMakerPairs;
+
+function setRouter(IERC20 _USDT, IPancakeRouter _router) public onlyOwner {
+        frees[address(router)] = true;
+        USDT = _USDT;
+        router = _router;
+        address _pair = IPancakeFactory(_router.factory()).createPair(address(_USDT), address(this));
+        pair = IPancakePair(_pair);
+
+        automatedMarketMakerPairs[_pair] = true;
+
+        _approve(address(this), address(router), type(uint256).max);
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function _approve(
+        address owner,
+        address spender,
+        uint256 amount
+    ) internal virtual {
+        require(owner != address(0), "ERC20: approve from the zero address");
+        require(spender != address(0), "ERC20: approve to the zero address");
+
+        _allowances[owner][spender] = amount;
+        emit Approval(owner, spender, amount);
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function factory() external pure returns (address);
+
+function createPair(address tokenA, address tokenB) external returns (address pair);

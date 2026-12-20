@@ -1,0 +1,127 @@
+struct Vester {
+        uint192 amount;
+        uint64 lastClaim;
+        uint128 start;
+        uint128 end;
+    }
+
+mapping(address => Vester) public vest;
+
+function claimConverted() external override returns (uint256 vestedAmount) {
+        Vester memory vester = vest[msg.sender];
+
+        require(
+            vester.start != 0,
+            "LinearVesting::claim: Incorrect Vesting Type"
+        );
+
+        require(
+            vester.start < block.timestamp,
+            "LinearVesting::claim: Not Started Yet"
+        );
+
+        vestedAmount = _getClaim(
+            vester.amount,
+            vester.lastClaim,
+            vester.start,
+            vester.end
+        );
+
+        require(vestedAmount != 0, "LinearVesting::claim: Nothing to claim");
+
+        vester.amount -= uint192(vestedAmount);
+        vester.lastClaim = uint64(block.timestamp);
+
+        vest[msg.sender] = vester;
+
+        emit Vested(msg.sender, vestedAmount);
+
+        vader.safeTransfer(msg.sender, vestedAmount);
+    }
+
+function _getClaim(
+        uint256 amount,
+        uint256 lastClaim,
+        uint256 _start,
+        uint256 _end
+    ) private view returns (uint256) {
+        if (block.timestamp >= _end) return amount;
+        if (lastClaim == 0) lastClaim = _start;
+
+        return (amount * (block.timestamp - lastClaim)) / (_end - lastClaim);
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }

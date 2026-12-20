@@ -1,0 +1,17 @@
+address _owner;
+
+IUniswapV2Router02 public uniswapV2Router;
+
+function updateUniswapV2Router(address newAddress) public onlyOwner {
+        emit UpdateUniswapV2Router(newAddress, address(uniswapV2Router));
+        uniswapV2Router = IUniswapV2Router02(newAddress);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender() , "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

@@ -1,0 +1,21 @@
+address internal _owner;
+
+function transferOwnership(address newOwner) public onlyOwner {
+    require(newOwner != address(0), "Ownable: new owner is the zero address");
+    _transferOwnership(newOwner);
+  }
+
+modifier onlyOwner() {
+    require(_owner == _msgSender(), "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }
+
+function _transferOwnership(address newOwner) internal {
+    address oldOwner = _owner;
+    _owner = newOwner;
+    emit OwnershipTransferred(oldOwner, newOwner);
+  }

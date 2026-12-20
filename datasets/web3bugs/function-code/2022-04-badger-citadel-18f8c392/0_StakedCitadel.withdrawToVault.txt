@@ -1,0 +1,19 @@
+address public strategy;
+
+address public governance;
+
+address public strategist;
+
+function withdrawToVault() external {
+        _onlyGovernanceOrStrategist();
+        IStrategy(strategy).withdrawToVault();
+    }
+
+function _onlyGovernanceOrStrategist() internal view {
+        require(
+            msg.sender == strategist || msg.sender == governance,
+            "onlyGovernanceOrStrategist"
+        );
+    }
+
+function withdrawToVault() external;

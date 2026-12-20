@@ -1,0 +1,151 @@
+address private _owner;
+
+address public strategist;
+
+bool public publicAllowed;
+
+address public constant usdc = address(0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174);
+
+address[] public toCashoutTokenList;
+
+IValueLiquidRouter public firebirdRouter = IValueLiquidRouter(0xF6fa9Ea1f64f1BBfA8d71f7f43fAF6D45520bfac);
+
+mapping(address => mapping(address => address[])) public firebirdPaths;
+
+mapping(address => uint256) public maxAmountToTrade;
+
+function sellTokensToUsdc() public checkPublicAllow {
+        uint256 _length = toCashoutTokenList.length;
+        for (uint256 i = 0; i < _length; i++) {
+            address _token = toCashoutTokenList[i];
+            uint256 _tokenBal = IERC20(_token).balanceOf(address(this));
+            if (_tokenBal > 0) {
+                require(firebirdPaths[_token][usdc].length > 0, "No route to sell");
+                _firebirdSwapToken(_token, usdc, _tokenBal);
+            }
+        }
+    }
+
+modifier checkPublicAllow() {
+        require(publicAllowed || strategist == msg.sender || owner() == msg.sender, "!authorised nor !publicAllowed");
+        _;
+    }
+
+function owner() public view returns (address) {
+        return _owner;
+    }
+
+function _firebirdSwapToken(
+        address _inputToken,
+        address _outputToken,
+        uint256 _amount
+    ) internal {
+        if (_amount == 0) return;
+        uint256 _maxAmount = maxAmountToTrade[_inputToken];
+        if (_maxAmount > 0 && _maxAmount < _amount) {
+            _amount = _maxAmount;
+        }
+        IERC20(_inputToken).safeIncreaseAllowance(address(firebirdRouter), _amount);
+        uint256[] memory amountReceiveds = firebirdRouter.swapExactTokensForTokens(_inputToken, _outputToken, _amount, 1, firebirdPaths[_inputToken][_outputToken], address(this), now.add(60));
+        emit SwapToken(_inputToken, _outputToken, _amount, amountReceiveds[amountReceiveds.length - 1]);
+    }
+
+function safeIncreaseAllowance(
+        IERC20 token,
+        address spender,
+        uint256 value
+    ) internal {
+        uint256 newAllowance = token.allowance(address(this), spender).add(value);
+        _callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, newAllowance));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function _verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) private pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                // solhint-disable-next-line no-inline-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+        return c;
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function swapExactTokensForTokens(
+        address tokenIn,
+        address tokenOut,
+        uint256 amountIn,
+        uint256 amountOutMin,
+        address[] calldata path,
+        address to,
+        uint256 deadline
+    ) external returns (uint256[] memory amounts);
+
+function balanceOf(address account) external view returns (uint256);

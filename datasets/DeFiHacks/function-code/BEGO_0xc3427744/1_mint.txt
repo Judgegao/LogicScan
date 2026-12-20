@@ -1,0 +1,98 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping (bytes32 => uint256) _indexes;
+    }
+
+struct AddressSet {
+        Set _inner;
+    }
+
+EnumerableSet.AddressSet signers;
+
+uint256 private _totalSupply;
+
+mapping(address => uint256) private _balances;
+
+uint8 constant bsc = 0;
+
+mapping(string => bool) public txHashes;
+
+function mint(
+        uint256 _amount,
+        string memory _txHash,
+        address _receiver,
+        bytes32[] memory _r,
+        bytes32[] memory _s,
+        uint8[] memory _v
+    ) isSigned(_txHash, _amount, _r, _s, _v) external returns (bool){
+        require(!txHashes[_txHash], "tx-hash-used");
+        txHashes[_txHash] = true;
+
+        _mint(_receiver, _amount);
+        return true;
+    }
+
+modifier isSigned(
+        string memory _txHash,
+        uint256 _amount,
+        bytes32[] memory _r,
+        bytes32[] memory _s,
+        uint8[] memory _v
+    ) {
+        require(checkSignParams(_r, _s, _v), "bad-sign-params");
+        bytes32 _hash = keccak256(abi.encodePacked(bsc, msg.sender, _txHash, _amount));
+        address[] memory _signers = new address[](_r.length);
+        for (uint8 i = 0; i < _r.length; i++) {
+            _signers[i] = ecrecover(_hash, _v[i], _r[i], _s[i]);
+        }
+
+        require(isSigners(_signers), "bad-signers");
+        _;
+    }
+
+function checkSignParams(
+        bytes32[] memory _r,
+        bytes32[] memory _s,
+        uint8[] memory _v
+    ) private view returns (bool){
+        return (_r.length == _s.length) && (_s.length == _v.length);
+    }
+
+function isSigners(address[] memory _signers) public view returns (bool){
+        for (uint8 i = 0; i < _signers.length; i++) {
+            if (!_containsSigner(_signers[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+function _mint(address account, uint256 amount) internal {
+        require(account != address(0), "BEP20: mint to the zero address");
+
+        _totalSupply = _totalSupply.add(amount);
+        _balances[account] = _balances[account].add(amount);
+        emit Transfer(address(0), account, amount);
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+        return c;
+    }
+
+function _containsSigner(address _signer) internal view virtual returns (bool){
+        return signers.contains(_signer);
+    }
+
+function contains(AddressSet storage set, address value) internal view returns (bool) {
+        return _contains(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._indexes[value] != 0;
+    }

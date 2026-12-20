@@ -1,0 +1,18 @@
+address public owner;
+
+bool public paused = false;
+
+function unpause() onlyOwner whenPaused public {
+    paused = false;
+    Unpause();
+  }
+
+modifier onlyOwner() {
+    require(msg.sender == owner);
+    _;
+  }
+
+modifier whenPaused() {
+    require(paused);
+    _;
+  }

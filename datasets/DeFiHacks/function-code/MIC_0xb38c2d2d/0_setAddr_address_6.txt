@@ -1,0 +1,39 @@
+address private _owner;
+
+address public addr1;
+
+address public addr2;
+
+address public addr3;
+
+address public addr4;
+
+address public addr5;
+
+address public addr6;
+
+function setAddr(address[6] memory _addrs) external onlyOwner {
+        addr1 = _addrs[0];
+        addr2 = _addrs[1];
+        addr3 = _addrs[2];
+        addr4 = _addrs[3];
+        addr5 = _addrs[4];
+        addr6 = _addrs[5];
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

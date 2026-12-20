@@ -1,0 +1,21 @@
+address internal _owner;
+
+uint256 internal _burnAssignRateDividend = 2500;
+
+uint256 internal _burnAssignRatePool = 1800;
+
+function setBurnAssignRate(uint256 rate1, uint256 rate2) external onlyOwner {
+    require(rate1 > 0, "invalid parameter: rate1");
+    require(rate2 > 0, "invalid parameter: rate2");
+    _burnAssignRateDividend = rate1;
+    _burnAssignRatePool = rate2;
+  }
+
+modifier onlyOwner() {
+    require(_owner == _msgSender(), "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }

@@ -1,0 +1,24 @@
+address private _owner;
+
+mapping(uint256 => address) public override underlyingVaults;
+
+mapping(address => uint256) public vaultIndexes;
+
+uint8 public constant N_COINS = 3;
+
+function setVault(uint256 index, address vault) external onlyOwner {
+        require(vault != address(0), "setVault: 0x");
+        require(index < N_COINS, "setVault: !index");
+        underlyingVaults[index] = vault;
+        vaultIndexes[vault] = index + 1;
+        emit LogNewVault(index, vault);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

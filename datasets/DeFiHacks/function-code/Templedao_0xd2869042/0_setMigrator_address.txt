@@ -1,0 +1,21 @@
+address private _owner;
+
+address public migrator;
+
+function setMigrator(address _migrator) external onlyOwner {
+        migrator = _migrator;
+        emit MigratorSet(_migrator);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

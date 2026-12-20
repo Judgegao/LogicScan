@@ -1,0 +1,13 @@
+address public owner;
+
+string public baseTokenURI;
+
+function setTokenURI(string memory _tokenURI) public onlyOwner {
+        baseTokenURI = _tokenURI;
+    }
+
+modifier onlyOwner() virtual {
+        if (msg.sender != owner) revert("unauthorized");
+
+        _;
+    }

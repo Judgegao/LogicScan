@@ -1,0 +1,26 @@
+address private _owner;
+
+uint256 public sellRate;
+
+function setRate(uint256 _sellRate) public onlyOwner {
+        sellRate = _sellRate;
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        if (owner() != _msgSender()) {
+            revert OwnableUnauthorizedAccount(_msgSender());
+        }
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

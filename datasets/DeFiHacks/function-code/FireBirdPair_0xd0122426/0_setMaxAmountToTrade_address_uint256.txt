@@ -1,0 +1,18 @@
+address private _owner;
+
+address public strategist;
+
+mapping(address => uint256) public maxAmountToTrade;
+
+function setMaxAmountToTrade(address _token, uint256 _amount) external onlyStrategist {
+        maxAmountToTrade[_token] = _amount;
+    }
+
+modifier onlyStrategist() {
+        require(strategist == msg.sender || owner() == msg.sender, "!strategist");
+        _;
+    }
+
+function owner() public view returns (address) {
+        return _owner;
+    }

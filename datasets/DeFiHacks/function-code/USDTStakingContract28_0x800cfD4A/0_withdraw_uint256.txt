@@ -1,0 +1,89 @@
+IERC20 private _token;
+
+mapping(address => bool) private _blacklisted;
+
+mapping(address => DepositInfo[]) private _deposits;
+
+mapping(address => uint256) private _totalWithdrawnAmounts;
+
+struct DepositInfo {
+    uint256 amount;
+    uint256 lockupPeriod;
+    uint256 interestRate;
+    uint256 depositTime;
+    uint256 lastClaimTime;
+}
+
+function withdraw(uint256 depositIndex) external {
+    require(!_blacklisted[msg.sender], "You are not allowed to withdraw.");
+    require(depositIndex < _deposits[msg.sender].length, "Invalid deposit index.");
+    require(block.timestamp >= _deposits[msg.sender][depositIndex].depositTime + _deposits[msg.sender][depositIndex].lockupPeriod, "Lockup period not over.");
+    
+    uint256 amountToWithdraw = _deposits[msg.sender][depositIndex].amount;
+    require(amountToWithdraw > 0, "No funds to withdraw.");
+
+    _deposits[msg.sender][depositIndex].amount = 0;
+    _totalWithdrawnAmounts[msg.sender] += amountToWithdraw; // Store the withdrawn amount
+    _token.safeTransfer(msg.sender, amountToWithdraw); 
+
+    emit Withdraw(msg.sender, amountToWithdraw);
+}
+
+function safeTransfer(IERC20 token, address to, uint256 value) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) { // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(address target, bytes memory data, string memory errorMessage) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(address target, bytes memory data, uint256 value, string memory errorMessage) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = target.call{ value: value }(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { size := extcodesize(account) }
+        return size > 0;
+    }
+
+function _verifyCallResult(bool success, bytes memory returndata, string memory errorMessage) private pure returns(bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                // solhint-disable-next-line no-inline-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }

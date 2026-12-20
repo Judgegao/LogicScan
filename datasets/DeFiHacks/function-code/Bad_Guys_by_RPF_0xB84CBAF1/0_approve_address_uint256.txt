@@ -1,0 +1,72 @@
+struct TokenOwnership {
+        address addr;
+        uint64 startTimestamp;
+    }
+
+uint256 internal _currentIndex;
+
+mapping(uint256 => TokenOwnership) internal _ownerships;
+
+mapping(uint256 => address) private _tokenApprovals;
+
+mapping(address => mapping(address => bool)) private _operatorApprovals;
+
+function approve(address to, uint256 tokenId) public override {
+        address owner = ERC721A.ownerOf(tokenId);
+        if (to == owner) revert ApprovalToCurrentOwner();
+
+        if (_msgSender() != owner && !isApprovedForAll(owner, _msgSender()))
+            revert ApprovalCallerNotOwnerNorApproved();
+
+        _approve(to, tokenId, owner);
+    }
+
+function ownerOf(uint256 tokenId) public view override returns (address) {
+        return ownershipOf(tokenId).addr;
+    }
+
+function ownershipOf(uint256 tokenId)
+        internal
+        view
+        returns (TokenOwnership memory)
+    {
+        if (!_exists(tokenId)) revert OwnerQueryForNonexistentToken();
+
+        unchecked {
+            for (uint256 curr = tokenId; curr >= 0; curr--) {
+                TokenOwnership memory ownership = _ownerships[curr];
+                if (ownership.addr != address(0)) {
+                    return ownership;
+                }
+            }
+        }
+
+        revert UnableDetermineTokenOwner();
+    }
+
+function _exists(uint256 tokenId) internal view returns (bool) {
+        return tokenId < _currentIndex;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function isApprovedForAll(address owner, address operator)
+        public
+        view
+        virtual
+        override
+        returns (bool)
+    {
+        return _operatorApprovals[owner][operator];
+    }
+
+function _approve(
+        address to,
+        uint256 tokenId,
+        address owner
+    ) private {
+        _tokenApprovals[tokenId] = to;
+        emit Approval(owner, to, tokenId);
+    }

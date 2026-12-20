@@ -1,0 +1,42 @@
+address private _owner;
+
+address[] public pairWithOwner;
+
+mapping(address => address) public projectOwner;
+
+mapping(address => uint256) public projectOwnerProfitShareRate;
+
+function removePairWithOwner(address _pair) external onlyOwner returns (bool) {
+        uint256 _length = pairWithOwner.length;
+        for (uint256 i = 0; i < _length; i++) {
+            if (pairWithOwner[i] == _pair) {
+                if (i < _length - 1) {
+                    pairWithOwner[i] = pairWithOwner[_length - 1];
+                }
+                delete pairWithOwner[_length - 1];
+                pairWithOwner.pop();
+                setPairProjectOwnerProfitSharing(_pair, address(0), 0);
+                return true;
+            }
+        }
+        revert("not found");
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function setPairProjectOwnerProfitSharing(
+        address _pair,
+        address _projectOwner,
+        uint256 _shareRate
+    ) public onlyOwner {
+        require(_shareRate <= 10000, "over 100%");
+        projectOwner[_pair] = _projectOwner;
+        projectOwnerProfitShareRate[_pair] = _shareRate;
+    }

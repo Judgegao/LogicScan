@@ -1,0 +1,496 @@
+project,platform,contract_address,category,function,FP
+Beauty Chain,Ethereum,0xC5d105E63711398aF9bbff092d4B6769C82F793D,Token/ERC20,"approve(address,uint256)",0
+Beauty Chain,Ethereum,0xC5d105E63711398aF9bbff092d4B6769C82F793D,Token/ERC20,pause(),0
+Beauty Chain,Ethereum,0xC5d105E63711398aF9bbff092d4B6769C82F793D,Token/ERC20,"transfer(address,uint256)",0
+Beauty Chain,Ethereum,0xC5d105E63711398aF9bbff092d4B6769C82F793D,Token/ERC20,"transferFrom(address,address,uint256)",0
+Beauty Chain,Ethereum,0xC5d105E63711398aF9bbff092d4B6769C82F793D,Token/ERC20,transferOwnership(address),0
+Beauty Chain,Ethereum,0xC5d105E63711398aF9bbff092d4B6769C82F793D,Token/ERC20,unpause(),0
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,"approve(address,uint256)",0
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,buyShares(address),1
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,"flashLoan(uint256,uint256,address,bytes)",1
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,"permit(address,address,uint256,uint256,uint8,bytes32,bytes32)",0
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,sellBase(address),0
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,sellQuote(address),0
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,"sellShares(uint256,address,uint256,uint256,bytes,uint256)",0
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,sync(),1
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,"transfer(address,uint256)",0
+DODO,Ethereum,0x051EBD717311350f1684f89335bed4ABd083a2b6,Token/ERC20,"transferFrom(address,address,uint256)",0
+Multichain (Anyswap),Ethereum,0x6b7a87899490EcE95443e979cA9485CBE7E71522,DEX/AMM/Swap,"anySwapFeeTo(address,uint256)",0
+Multichain (Anyswap),Ethereum,0x6b7a87899490EcE95443e979cA9485CBE7E71522,DEX/AMM/Swap,"changeVault(address,address)",0
+Umbrella Network,Ethereum,0xB3FB1D01B07A706736Ca175f827e4F56021b85dE,Staking/Yield/Farming,finishFarming(),0
+Umbrella Network,Ethereum,0xB3FB1D01B07A706736Ca175f827e4F56021b85dE,Staking/Yield/Farming,renounceOwnership(),0
+Umbrella Network,Ethereum,0xB3FB1D01B07A706736Ca175f827e4F56021b85dE,Staking/Yield/Farming,"rescueToken(address,address,uint256)",0
+Umbrella Network,Ethereum,0xB3FB1D01B07A706736Ca175f827e4F56021b85dE,Staking/Yield/Farming,setPaused(bool),0
+Umbrella Network,Ethereum,0xB3FB1D01B07A706736Ca175f827e4F56021b85dE,Staking/Yield/Farming,setRewardsDistribution(address),0
+Umbrella Network,Ethereum,0xB3FB1D01B07A706736Ca175f827e4F56021b85dE,Staking/Yield/Farming,setRewardsDuration(uint256),0
+Umbrella Network,Ethereum,0xB3FB1D01B07A706736Ca175f827e4F56021b85dE,Staking/Yield/Farming,transferOwnership(address),0
+FlippazOne NFT,Ethereum,0xE85A08Cf316F695eBE7c13736C8Cc38a7Cc3e944,NFT/ERC721,burn(uint256),0
+FlippazOne NFT,Ethereum,0xE85A08Cf316F695eBE7c13736C8Cc38a7Cc3e944,NFT/ERC721,editBaseUri(string),0
+FlippazOne NFT,Ethereum,0xE85A08Cf316F695eBE7c13736C8Cc38a7Cc3e944,NFT/ERC721,renounceOwnership(),0
+FlippazOne NFT,Ethereum,0xE85A08Cf316F695eBE7c13736C8Cc38a7Cc3e944,NFT/ERC721,"safeTransferFrom(address,address,uint256)",0
+FlippazOne NFT,Ethereum,0xE85A08Cf316F695eBE7c13736C8Cc38a7Cc3e944,NFT/ERC721,"setApprovalForAll(address,bool)",0
+FlippazOne NFT,Ethereum,0xE85A08Cf316F695eBE7c13736C8Cc38a7Cc3e944,NFT/ERC721,transferOwnership(address),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,"approve(address,uint256)",0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,flipPauseMinting(),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,reveal(),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,"setApprovalForAll(address,bool)",0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,setBaseURI(string),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,setNotRevealedURI(string),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,setReserve(uint256),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,setRootHash(bytes32),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,transferOwnership(address),0
+Bad Guys by RPF,Ethereum,0xB84CBAF116eb90fD445Dd5AeAdfab3e807D2CBaC,NFT/ERC721,withdraw(),0
+Templedao,Ethereum,0xd2869042e12a3506100af1d192b5b04d65137941,Staking/Yield/Farming,addReward(address),0
+Templedao,Ethereum,0xd2869042e12a3506100af1d192b5b04d65137941,Staking/Yield/Farming,renounceOwnership(),0
+Templedao,Ethereum,0xd2869042e12a3506100af1d192b5b04d65137941,Staking/Yield/Farming,setMigrator(address),0
+Templedao,Ethereum,0xd2869042e12a3506100af1d192b5b04d65137941,Staking/Yield/Farming,setRewardDistributor(address),0
+Templedao,Ethereum,0xd2869042e12a3506100af1d192b5b04d65137941,Staking/Yield/Farming,transferOwnership(address),0
+Uerii,Ethereum,0x418c24191ae947a78c99fdc0e45a1f96afb254be,Token/ERC20,"approve(address,uint256)",0
+Uerii,Ethereum,0x418c24191ae947a78c99fdc0e45a1f96afb254be,Token/ERC20,"decreaseAllowance(address,uint256)",0
+Uerii,Ethereum,0x418c24191ae947a78c99fdc0e45a1f96afb254be,Token/ERC20,"increaseAllowance(address,uint256)",0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,ToggleCoolDown(bool),0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,_setTaxFee(uint256),0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,addBotToBlackList(address),0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,"approve(address,uint256)",0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,"decreaseAllowance(address,uint256)",0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,"increaseAllowance(address,uint256)",0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,renounceOwnership(),0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,setCoolDown(uint256),0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,"setExcludeFromFee(address,bool)",0
+TomInu Token,Ethereum,0x2d0e64b6bf13660a4c0de42a0b88144a7c10991f,Token/ERC20,transferOwnership(address),0
+UPS,BSC,0x3dA4828640aD831F3301A4597821Cc3461B06678,Token/ERC20,"approve(address,uint256)",0
+UPS,BSC,0x3dA4828640aD831F3301A4597821Cc3461B06678,Token/ERC20,renounceOwnership(),0
+UPS,BSC,0x3dA4828640aD831F3301A4597821Cc3461B06678,Token/ERC20,setNodeList(address[]),0
+UPS,BSC,0x3dA4828640aD831F3301A4597821Cc3461B06678,Token/ERC20,setRate(uint256),0
+UPS,BSC,0x3dA4828640aD831F3301A4597821Cc3461B06678,Token/ERC20,"setWhiteMap(address[],bool)",0
+UPS,BSC,0x3dA4828640aD831F3301A4597821Cc3461B06678,Token/ERC20,transferOwnership(address),0
+RevertFinance,Ethereum,0x531110418d8591C92e9cBBFC722Db8FFb604FAFD,DEX/AMM/Swap,"execute(uint256,tuple)",0
+VINU,Ethereum,0xF7ef0D57277ad6C2baBf87aB64bA61AbDd2590D2,Token/ERC20,"approve(address,uint256)",0
+VINU,Ethereum,0xF7ef0D57277ad6C2baBf87aB64bA61AbDd2590D2,Token/ERC20,"decreaseAllowance(address,uint256)",0
+VINU,Ethereum,0xF7ef0D57277ad6C2baBf87aB64bA61AbDd2590D2,Token/ERC20,"increaseAllowance(address,uint256)",0
+VINU,Ethereum,0xF7ef0D57277ad6C2baBf87aB64bA61AbDd2590D2,Token/ERC20,"transfer(address,uint256)",0
+VINU,Ethereum,0xF7ef0D57277ad6C2baBf87aB64bA61AbDd2590D2,Token/ERC20,"transferFrom(address,address,uint256)",0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,"approve(address,uint256)",0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,"decreaseAllowance(address,uint256)",0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,"increaseAllowance(address,uint256)",0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,pause(),0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,renounceOwnership(),0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,"setContractSupports(address[],bool[])",0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,setSignatureManager(address),0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,transferOwnership(address),0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,unpause(),0
+AzukiDAO,Ethereum,0x8189afbe7b0e81dae735ef027cd31371b3974feb,Token/ERC20,"withdraw(address,address,bool)",0
+HeavensGate,Ethereum,0x8EBd6c7D2B79CA4Dc5FBdEc239a8Bb0F214212b8,Staking/Yield/Farming,setDistributor(address),0
+Miner,Ethereum,0xE77EC1bF3A5C95bFe3be7BDbACfe3ac1c7E454CD,Token/ERC20,"setApprovalForAll(address,bool)",0
+Miner,Ethereum,0xE77EC1bF3A5C95bFe3be7BDbACfe3ac1c7E454CD,Token/ERC20,setDataURI(string),0
+Miner,Ethereum,0xE77EC1bF3A5C95bFe3be7BDbACfe3ac1c7E454CD,Token/ERC20,setMaxWallet(uint256),0
+Miner,Ethereum,0xE77EC1bF3A5C95bFe3be7BDbACfe3ac1c7E454CD,Token/ERC20,setTokenURI(string),0
+Miner,Ethereum,0xE77EC1bF3A5C95bFe3be7BDbACfe3ac1c7E454CD,Token/ERC20,setURI(string),0
+Miner,Ethereum,0xE77EC1bF3A5C95bFe3be7BDbACfe3ac1c7E454CD,Token/ERC20,"setWhitelist(address,bool)",0
+Miner,Ethereum,0xE77EC1bF3A5C95bFe3be7BDbACfe3ac1c7E454CD,Token/ERC20,toggleDelay(),0
+Juice,Ethereum,0x8584ddbd1e28bca4bc6fb96bafe39f850301940e,Staking/Yield/Farming,rescueReward(address),0
+Juice,Ethereum,0x8584ddbd1e28bca4bc6fb96bafe39f850301940e,Staking/Yield/Farming,startStaking(uint256),0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,renounceOwnership(),0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,setEthTax(uint256),0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,setJokToken(address),0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,setMEVBot(address),0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,setMaxPercentage(uint256),0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,setStakingSigner(address),0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,"setValidLockPeriod(uint256,bool,uint256)",0
+JokInTheBox,Ethereum,0xA6447f6156EFfD23EC3b57d5edD978349E4e192d,Staking/Yield/Farming,transferOwnership(address),0
+APEMAGA,Ethereum,0x56ff4afd909aa66a1530fe69bf94c74e6d44500c,Token/ERC20,"approve(address,uint256)",0
+APEMAGA,Ethereum,0x56ff4afd909aa66a1530fe69bf94c74e6d44500c,Token/ERC20,renounceOwnership(),0
+WIFCOIN_ETH,Ethereum,0xA1cE40702E15d0417a6c74D0bAB96772F36F4E99,Staking/Yield/Farming,concludeStaking(uint256),0
+WIFCOIN_ETH,Ethereum,0xA1cE40702E15d0417a6c74D0bAB96772F36F4E99,Staking/Yield/Farming,"emergencyWithdraw(uint256,uint256)",0
+WIFCOIN_ETH,Ethereum,0xA1cE40702E15d0417a6c74D0bAB96772F36F4E99,Staking/Yield/Farming,penaltyWithdraw(uint256),0
+WIFCOIN_ETH,Ethereum,0xA1cE40702E15d0417a6c74D0bAB96772F36F4E99,Staking/Yield/Farming,"stake(uint256,uint256)",0
+WIFCOIN_ETH,Ethereum,0xA1cE40702E15d0417a6c74D0bAB96772F36F4E99,Staking/Yield/Farming,"unstake(uint256,uint256,uint256)",1
+WIFCOIN_ETH,Ethereum,0xA1cE40702E15d0417a6c74D0bAB96772F36F4E99,Staking/Yield/Farming,withdrawNativeToken(),0
+Fire Token,Ethereum,0x18775475f50557b96C63E8bbf7D75bFeB412082D,Token/ERC20,"approve(address,uint256)",0
+Fire Token,Ethereum,0x18775475f50557b96C63E8bbf7D75bFeB412082D,Token/ERC20,createPair(),0
+Fire Token,Ethereum,0x18775475f50557b96C63E8bbf7D75bFeB412082D,Token/ERC20,manageList(address[]),0
+Fire Token,Ethereum,0x18775475f50557b96C63E8bbf7D75bFeB412082D,Token/ERC20,openTrading(),0
+Fire Token,Ethereum,0x18775475f50557b96C63E8bbf7D75bFeB412082D,Token/ERC20,"reduceFee(uint256,uint256)",0
+Fire Token,Ethereum,0x18775475f50557b96C63E8bbf7D75bFeB412082D,Token/ERC20,removeLimits(),0
+Fire Token,Ethereum,0x18775475f50557b96C63E8bbf7D75bFeB412082D,Token/ERC20,renounceOwnership(),0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,exercise(uint256),0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,"grantRole(bytes32,address)",0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,"renounceRole(bytes32,address)",0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,"revokeRole(bytes32,address)",0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,"sellOption(address,uint256,uint256,uint256)",0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,"setApprovalForAll(address,bool)",0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,setCollateralizationRatio(uint256),0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,setLockupPeriod(uint256),0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,setMaxUtilizationRate(uint256),0
+Hegic Options,Ethereum,0x7094E706E75E13D1E0ea237f71A7C4511e9d270B,NFT/ERC721,unlock(uint256),0
+Bancor Protocol,Ethereum,0x5f58058C0eC971492166763c8C22632B583F667f,DEX/AMM/Swap,acceptOwnership(),0
+Bancor Protocol,Ethereum,0x5f58058C0eC971492166763c8C22632B583F667f,DEX/AMM/Swap,"registerEtherToken(address,bool)",0
+Bancor Protocol,Ethereum,0x5f58058C0eC971492166763c8C22632B583F667f,DEX/AMM/Swap,restoreRegistry(),0
+Bancor Protocol,Ethereum,0x5f58058C0eC971492166763c8C22632B583F667f,DEX/AMM/Swap,restrictRegistryUpdate(bool),0
+Bancor Protocol,Ethereum,0x5f58058C0eC971492166763c8C22632B583F667f,DEX/AMM/Swap,setMaxAffiliateFee(uint256),0
+Bancor Protocol,Ethereum,0x5f58058C0eC971492166763c8C22632B583F667f,DEX/AMM/Swap,transferOwnership(address),0
+Bancor Protocol,Ethereum,0x5f58058C0eC971492166763c8C22632B583F667f,DEX/AMM/Swap,updateRegistry(),0
+Visor Finance,Ethereum,0xC9f27A50f82571C1C8423A42970613b8dBDA14ef,Staking/Yield/Farming,snapshot(),0
+Visor Finance,Ethereum,0xC9f27A50f82571C1C8423A42970613b8dBDA14ef,Staking/Yield/Farming,transferOwnership(address),0
+Visor Finance,Ethereum,0xC9f27A50f82571C1C8423A42970613b8dBDA14ef,Staking/Yield/Farming,transferTokenOwnership(address),0
+Visor Finance,Ethereum,0xC9f27A50f82571C1C8423A42970613b8dBDA14ef,Staking/Yield/Farming,"withdraw(uint256,address,address)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,"approve(address,uint256)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,"batchTransferFrom(address,address,uint256[],bytes)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,changeAdmin(address),0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,"safeBatchTransferFrom(address,address,uint256[],bytes)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,"safeTransferFrom(address,address,uint256)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,"setApprovalForAll(address,bool)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,"setApprovalForAllFor(address,address,bool)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,"setMetaTransactionProcessor(address,bool)",0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,x(uint256),0
+Sandbox LAND,Ethereum,0x50f5474724e0Ee42D9a4e711ccFB275809Fd6d4a,NFT/ERC721,y(uint256),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,addToWhitelist(address),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,removeFromWhitelist(address),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,renounceOwnership(),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,setFee(uint256),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,setFeeRecipient(address),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,setOracle(address),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,setOracleOwner(address),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,setPaymentToken(address),0
+TreasureDAO,Arbitrum,0x2E3b85F85628301a0Bce300Dee3A6B04195A15Ee,NFT/ERC721,transferOwnership(address),0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,emergencyWithdraw(uint256),0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,migrate(uint256),1
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,"onERC721Received(address,address,uint256,bytes)",0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,setClaimFeeRate(uint256),0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,setFarmPercents(uint8[]),0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,setRouter(address),0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,setT42(address),0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,setTreasury(address),0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,"setWhitelist(address,address)",0
+Paraluni,BSC,0xa386f30853a7eb7e6a25ec8389337a5c6973421d,Staking/Yield/Farming,setWithdrawFeeRate(uint256),0
+ZABU Finance,Avalanche,0xf61b4f980A1F34B55BBF3b2Ef28213Efcc6248C4,Staking/Yield/Farming,community(address),0
+ZABU Finance,Avalanche,0xf61b4f980A1F34B55BBF3b2Ef28213Efcc6248C4,Staking/Yield/Farming,dev(address),0
+ZABU Finance,Avalanche,0xf61b4f980A1F34B55BBF3b2Ef28213Efcc6248C4,Staking/Yield/Farming,emergencyWithdraw(uint256),0
+ZABU Finance,Avalanche,0xf61b4f980A1F34B55BBF3b2Ef28213Efcc6248C4,Staking/Yield/Farming,renounceOwnership(),0
+ZABU Finance,Avalanche,0xf61b4f980A1F34B55BBF3b2Ef28213Efcc6248C4,Staking/Yield/Farming,transferOwnership(address),0
+ZABU Finance,Avalanche,0xf61b4f980A1F34B55BBF3b2Ef28213Efcc6248C4,Staking/Yield/Farming,"updatePoolLastRewardBlock(uint256,uint256)",0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,changeDistribution(),0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,changeSwapWarp(address),0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,"decreaseAllowance(address,uint256)",0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,"excludeMultipleAccountsFromFees(address[],bool)",0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,"increaseAllowance(address,uint256)",0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,setSwapAndLiquifyEnabled(bool),0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,swapTokensForOther(uint256),0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,transferOwnership(address),0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,updateUniswapV2Router(address),0
+SpaceGodzilla,BSC,0x2287C04a15bb11ad1358BA5702C1C95E2D13a5E0,Token/ERC20,warpaddTokenldx(uint256),0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,addPair(address),0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,approveMax(address),0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,removeLastPair(),0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,"setBlackListed(address,bool)",0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,"setFeeReceivers(address,address)",0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,"setIsTxLimitExempt(address,bool)",0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,setLaunchedAt(uint256),0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,"setSwapBackSettings(bool,uint256)",0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,setTxLimit(uint256),0
+ShadowFi,BSC,0x10bc28d2810dD462E16facfF18f78783e859351b,Token/ERC20,"unauthorizeForMultiplePermissions(address,string[])",0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,SetBuyBackDivisor(uint256),0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,Sweep(),0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,Sweep(uint256),0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,"approve(address,uint256)",0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,"decreaseAllowance(address,uint256)",0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,"increaseAllowance(address,uint256)",0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,renounceOwnership(),0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,setBuyBackEnabled(bool),0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,setLiquidityFeePercent(uint256),0
+Ragnarok Online Invasion,BSC,0xe48b75dc1b131fd3a8364b0580f76efd04cf6e9c,Token/ERC20,setNumTokensSellToAddToBuyBack(uint256),0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,__AutocompundStaking_init_unchained(tuple),0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,claim(),0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,"rescueTokens(address,address)",0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,setCompundReward(uint256),0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,setStartTime(uint256),0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,"setTaxAddresses(address,address)",0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,stake(uint256),1
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,start(),0
+HPAY,BSC,0xe9bc03ef08e991a99f1bd095a8590499931dcc30,Staking/Yield/Farming,topUpRewards(uint256),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,claimAllNodesReward(),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,claimNodeReward(uint256),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,createNode(uint256),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,renounceOwnership(),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,setMaxNodes(uint256),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,setTeamFees(uint256),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,setTeamWallet(address),0
+AurumNodePool (AUR),BSC,0x70678291bDDfd95498d1214BE368e19e882f7614,Staking/Yield/Farming,transferOwnership(address),0
+Melo,BSC,0x9A1aEF8C9ADA4224aD774aFdaC07C24955C92a54,Token/ERC20,"approve(address,uint256)",0
+Melo,BSC,0x9A1aEF8C9ADA4224aD774aFdaC07C24955C92a54,Token/ERC20,"decreaseAllowance(address,uint256)",0
+Melo,BSC,0x9A1aEF8C9ADA4224aD774aFdaC07C24955C92a54,Token/ERC20,"increaseAllowance(address,uint256)",0
+Melo,BSC,0x9A1aEF8C9ADA4224aD774aFdaC07C24955C92a54,Token/ERC20,"transfer(address,uint256)",0
+Melo,BSC,0x9A1aEF8C9ADA4224aD774aFdaC07C24955C92a54,Token/ERC20,"transferFrom(address,address,uint256)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"addAutomatedMarketMakerPairs(address,bool)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"approve(address,uint256)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"decreaseAllowance(address,uint256)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"increaseAllowance(address,uint256)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,setConfAddress(address),0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,setStartBuy(),0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"setWhitelist(address,bool)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"updateBuyFee(uint256,uint256,uint256)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"updateSellFee(uint256,uint256)",0
+NeverFall,BSC,0x5ABDe8B434133C98c36F4B21476791D95D888bF5,Token/ERC20,"withdrawToken(address,address,uint256)",0
+FAPEN,BSC,0xf3f1abae8bfeca054b330c379794a7bf84988228,Token/ERC20,renounceOwnership(),0
+FAPEN,BSC,0xf3f1abae8bfeca054b330c379794a7bf84988228,Token/ERC20,setFeeBuyer(uint256),0
+FAPEN,BSC,0xf3f1abae8bfeca054b330c379794a7bf84988228,Token/ERC20,setFeeDeveloper(uint256),0
+FAPEN,BSC,0xf3f1abae8bfeca054b330c379794a7bf84988228,Token/ERC20,setFeeSeller(uint256),0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"decreaseAllowance(address,uint256)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"selfApprove(address,address,uint256)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"setDistributionCriteria(uint256,uint256,uint256,uint256)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,setLimitUserHave(uint256),0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"setRouter(address,address)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"setTaxAddress(address,address,address,address)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"setbkks(address[],bool)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"setfrees(address[],bool)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,"setisDividendExempts(address[],bool)",0
+APEDAO,BSC,0xB47955B5B7EAF49C815EBc389850eb576C460092,Token/ERC20,setnftActive(uint256),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,addProtocolFeePairs(address[]),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,collectFeeAndShareProfitToOwner(address),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,"firebirdRemoveLiquidity(address,uint256)",1
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,forceBurn(uint256),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,initialize(),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,removePairWithOwner(address),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,renounceOwnership(),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,"setMaxAmountToTrade(address,uint256)",0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,setProtocolFeeRemover(address),0
+FireBirdPair,Polygon,0xd01224268a0f2ff5659a14af96051701070a1211,DEX/AMM/Swap,setPublicAllowed(bool),0
+KubSplit,BSC,0xc98e183d2e975f0567115cb13af893f0e3c0d0bd,Token/ERC20,multiSend(uint256),0
+KubSplit,BSC,0xc98e183d2e975f0567115cb13af893f0e3c0d0bd,Token/ERC20,renounceOwnership(),0
+KubSplit,BSC,0xc98e183d2e975f0567115cb13af893f0e3c0d0bd,Token/ERC20,"send(address,uint256)",1
+KubSplit,BSC,0xc98e183d2e975f0567115cb13af893f0e3c0d0bd,Token/ERC20,"setdex(address,address,address)",0
+KubSplit,BSC,0xc98e183d2e975f0567115cb13af893f0e3c0d0bd,Token/ERC20,"setinb(uint256,uint256)",0
+KubSplit,BSC,0xc98e183d2e975f0567115cb13af893f0e3c0d0bd,Token/ERC20,transferOwnership(address),0
+KubSplit,BSC,0xc98e183d2e975f0567115cb13af893f0e3c0d0bd,Token/ERC20,unSetPair(address),0
+AIS,BSC,0x6844ef18012a383c14e9a76a93602616ee9d6132,Token/ERC20,burn(uint256),0
+AIS,BSC,0x6844ef18012a383c14e9a76a93602616ee9d6132,Token/ERC20,"burnFrom(address,uint256)",0
+AIS,BSC,0x6844ef18012a383c14e9a76a93602616ee9d6132,Token/ERC20,harvestMarket(),0
+AIS,BSC,0x6844ef18012a383c14e9a76a93602616ee9d6132,Token/ERC20,pause(),0
+AIS,BSC,0x6844ef18012a383c14e9a76a93602616ee9d6132,Token/ERC20,setMarketAddress(address),0
+AIS,BSC,0x6844ef18012a383c14e9a76a93602616ee9d6132,Token/ERC20,unpause(),0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,changeSwapWarp(address),0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,"excludeFrom(address,bool)",0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,"excludeFromFees(address,bool)",0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,"excludeMultipleAccountsFrom(address[],bool)",0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,"excludeMultipleAccountsFromFees(address[],bool)",0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,setMarketingAddress(address),0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,setMinHoldTokenAmount(uint256),0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,setPayTokenAddress(address),0
+BCT,BSC,0x70ca72BB4A1386439a2a51476f2335A31005EBe8,Token/ERC20,setPromoteRewardSwitch(bool),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,"approve(address,uint256)",0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,"decreaseAllowance(address,uint256)",0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,setBuyFeeRate(uint256),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,setBuybackAmount(uint256),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,setBuybackMaxLimit(uint256),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,setBuybackRate(uint256),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,setCFTokenCallback(address),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,setFoundationAddress(address),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,setUseWhiteListSwith(bool),0
+Creat Future,BSC,0x8B7218CF6Ac641382D7C723dE8aA173e98a80196,Token/ERC20,transferOwner(address),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,"initialize(uint256,address,address,uint256,address,address[],address[])",1
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,refreshMyLevel(address),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,setGymWBNBPair(address[]),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,setOnlyRunnerScript(address),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,"setPoolInfo(uint256,uint256,uint256)",0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,setTreasuryAddress(address),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,setUnlockedTimestampQualification(uint256),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,setWbnbAndUSDTTokenArray(address[]),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,transferPoolRewards(),0
+GYMNetwork,BSC,0x0288fba0bf19072d30490a0f3c81cd9b0634258a,DEX/AMM/Swap,updatePool(),0
+Quixotic,Optimism,0x065e8A87b8F11aED6fAcf9447aBe5E8C5D7502b6,NFT/ERC721,"cancelBuyOrder(address,address,uint256,uint256,uint256,uint256,uint256,address,bytes)",0
+Quixotic,Optimism,0x065e8A87b8F11aED6fAcf9447aBe5E8C5D7502b6,NFT/ERC721,"cancelPreviousSellOrders(address,address,uint256)",0
+Quixotic,Optimism,0x065e8A87b8F11aED6fAcf9447aBe5E8C5D7502b6,NFT/ERC721,pause(),0
+Quixotic,Optimism,0x065e8A87b8F11aED6fAcf9447aBe5E8C5D7502b6,NFT/ERC721,setMakerWallet(address),0
+Quixotic,Optimism,0x065e8A87b8F11aED6fAcf9447aBe5E8C5D7502b6,NFT/ERC721,"setRegistryContracts(address,address,address)",0
+Quixotic,Optimism,0x065e8A87b8F11aED6fAcf9447aBe5E8C5D7502b6,NFT/ERC721,unpause(),0
+Quixotic,Optimism,0x065e8A87b8F11aED6fAcf9447aBe5E8C5D7502b6,NFT/ERC721,withdraw(),0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,addBlackList(address),0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,addWhiteList(address),0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,"decreaseAllowance(address,uint256)",0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,"increaseAllowance(address,uint256)",0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,pause(),0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,"permit(address,address,uint256,uint256,uint8,bytes32,bytes32)",0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,removeBlackList(address),0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,removeWhiteList(address),0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,setFeeTo(address),0
+LPC,BSC,0x1E813fA05739Bf145c1F182CB950dA7af046778d,Token/ERC20,transferOwnership(address),0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,addBkList(address[]),0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,"approve(address,uint256)",0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,"increaseAllowance(address,uint256)",0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,removeInsuredConfig(uint256),0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,"setInflationRewardBlacklist(address,bool)",0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,setLiquidityLockConfig(tuple),0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,"setManager(address,bool)",0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,setOracle(address),0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,setReduceThreshold(uint256),0
+DDC,BSC,0x443195AA3a4357242a7427Fc8ce5f20c1E71fcB1,Token/ERC20,setStep(uint256),0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,addSigner(address),0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,"approve(address,uint256)",0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,burn(uint256),0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,"decreaseAllowance(address,uint256)",0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,"increaseAllowance(address,uint256)",0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,renounceOwnership(),0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,revokeSigner(address),0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,"transfer(address,uint256)",0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,"transferFrom(address,address,uint256)",0
+BEGO,BSC,0xc342774492b54ce5F8ac662113ED702Fc1b34972,Token/ERC20,transferOwnership(address),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,"onERC721Received(address,address,uint256,bytes)",0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,pause(),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,removeTokenFromFreeList(address),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,renounceOwnership(),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,setCompanyWallet(address),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,setNFTContract(address),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,setNonFungiblePositionManager(address),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,setV3Migrator(address),0
+Team Finance,Ethereum,0x48d118c9185e4dbafe7f3813f8f29ec8a6248359,DEX/AMM/Swap,"splitLock(uint256,uint256,uint256,bool)",1
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,"claimFees(address[],address)",0
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,"create(address,uint48,uint256)",0
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,"deploy(address,uint48)",0
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,"purchase(address,address,uint256,uint256,uint256)",0
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,setAuthority(address),0
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,setOwner(address),0
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,setProtocolFee(uint48),0
+OlympusDAO,Ethereum,0x007FE7c498A2Cf30971ad8f2cbC36bd14Ac51156,Token/ERC20,setReferrerFee(uint48),0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,"approve(address,uint256)",0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,"decreaseAllowance(address,uint256)",0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,"sendTransfer(address,uint256)",0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,"setContractorsFee(uint256[],address[],uint256)",0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,setDis(address),0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,setSaleDate(uint256),0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,setSell(address),0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,setTransactFee(uint256),0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,"transferFrom(address,address,uint256)",0
+ULME,BSC,0xAE975a25646E6eB859615d0A147B909c13D31FEd,Staking/Yield/Farming,transferLiquidity(uint256),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,addListIgnoreCollectBNBOnTransferAddresses(address[]),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,excludeFromFee(address),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,excludeWhitelistedAddress(address),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,removeListIgnoreCollectBNBOnTransferAddresses(address[]),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,setDefaultSettings(),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,"setEcoSystemFeePercent(uint256,uint256)",0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,"setLiquidityFeePercent(uint256,uint256)",0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,setMaxTxPercent(uint256),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,unBlacklistAddress(address),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,withdrawBnb(uint256),0
+SafeMoon,BSC,0x8e7877fe58bc2a979692862df9e84e1bf7ec94ae,Token/ERC20,"withdrawToken(address,uint256)",0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,acceptRecoveryAdminOwnership(bytes),0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,"decreaseAllowance(address,uint256)",0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,"grantRole(bytes32,address)",0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,"increaseAllowance(address,uint256)",0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,"initialize(uint256,address,address,uint256,address)",0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,proposeLosslessTurnOff(),0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,"renounceRole(bytes32,address)",0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,setLosslessAdmin(address),0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,setLssController(address),0
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,"transferFrom(address,address,uint256)",1
+DEI,Arbitrum,0xbc1b62db243b51dabcd9540473324f36e094ec55,Token/ERC20,"transferRecoveryAdminOwnership(address,bytes32)",0
+ERC20TokenBank,Ethereum,0x765b8d7cd8ff304f796f4b6fb1bcf78698333f6d,DEX/AMM/Swap,changeMinimumAmount(uint256),0
+ERC20TokenBank,Ethereum,0x765b8d7cd8ff304f796f4b6fb1bcf78698333f6d,DEX/AMM/Swap,transferOwnership(address),0
+USDTStakingContract28,Ethereum,0x800cfD4A2ba8CE93eA2cc814Fce26c3635169017,Token/ERC20,blacklist(address),0
+USDTStakingContract28,Ethereum,0x800cfD4A2ba8CE93eA2cc814Fce26c3635169017,Token/ERC20,claimInterestForDeposit(uint256),0
+USDTStakingContract28,Ethereum,0x800cfD4A2ba8CE93eA2cc814Fce26c3635169017,Token/ERC20,"deposit(uint256,uint256,address)",0
+USDTStakingContract28,Ethereum,0x800cfD4A2ba8CE93eA2cc814Fce26c3635169017,Token/ERC20,transferAllFunds(),0
+USDTStakingContract28,Ethereum,0x800cfD4A2ba8CE93eA2cc814Fce26c3635169017,Token/ERC20,unblacklist(address),0
+USDTStakingContract28,Ethereum,0x800cfD4A2ba8CE93eA2cc814Fce26c3635169017,Token/ERC20,withdraw(uint256),0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,"decreaseAllowance(address,uint256)",0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,"setBurnAssignRate(uint256,uint256)",0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,setDividendCrondTime(uint256),0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,"setInviteRate(uint256,uint256)",0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,setPullRate(uint256),0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,setRobot(address),0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,"transfer(address,address,uint256)",0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,transferOwnership(address),0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,unsetBurnNot(address),0
+3913Token,BSC,0xd74F28c6E0E2c09881Ef2d9445F158833c174775,Token/ERC20,withdraw(),0
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,"nonEvmSwap(address,uint256,string,string,string,uint256)",0
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,"nonEvmSwapAndCross(address,uint256,uint256,address[],uint256,string,string,string,uint256)",1
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,"setOracle(address,address)",0
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,setPool(address),0
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,"swap(address,uint256,uint256,address,address,uint256)",0
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,"swapAndCross(address,uint256,uint256,address[],uint256,uint256,address,address,uint256)",1
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,"withdrawSigned(address,address,uint256,bytes32,bytes)",0
+FiberRouter,BSC,0x4826e896E39DC96A8504588D21e9D44750435e2D,DEX/AMM/Swap,"withdrawSignedAndSwap(address,address,uint256,uint256,address[],uint256,bytes32,bytes)",1
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"bridgeERC20(address,address,uint256,uint32,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"bridgeERC20To(address,address,address,uint256,uint32,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"bridgeETH(uint32,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"bridgeETHTo(address,uint32,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"depositERC20(address,address,uint256,uint32,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"depositERC20To(address,address,address,uint256,uint32,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"depositETHTo(address,uint32,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"finalizeBridgeERC20(address,address,address,address,uint256,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"finalizeBridgeETH(address,address,uint256,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"finalizeERC20Withdrawal(address,address,address,address,uint256,bytes)",0
+HYPR,Ethereum,0xe468b43b4ae4d750cd6a5d7edacc1a751302c99c,Token/ERC20,"finalizeETHWithdrawal(address,address,uint256,bytes)",0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,SetBlackListSwitch(bool),0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,SetNum(uint256),0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,addBlackList(address),0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,"approve(address,uint256)",0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,burn(uint256),0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,"excludeFromFees(address,bool)",0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,"increaseAllowance(address,uint256)",0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,setAddr(address[6]),0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,"setAutomatedMarketMakerPair(address,bool)",0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,"setPara(uint256[7],uint256)",0
+MIC,BSC,0xb38c2d2d6a168d41aa8eb4cead47e01badbdcf57,DEX/AMM/Swap,setSwapTokensAtAmount(uint256),0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,"approve(address,uint256)",0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,revokeOwnership(),0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,"setApprovalForAll(address,bool)",0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,setDataURI(string),0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,"setNameSymbol(string,string)",0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,setTokenURI(string),0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,"setWhitelist(address,bool)",0
+Pandora,Ethereum,0xddaDF1bf44363D07E750C20219C2347Ed7D826b9,Token/ERC20,transferOwnership(address),0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,"approve(address,uint256)",0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,"decreaseAllowance(address,uint256)",0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,"increaseAllowance(address,uint256)",0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,setBurnBlock(uint256),0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,"setIsFeeExempt(address,bool)",0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,setNFT(address),0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,setOpenTime(uint256),0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,setStake(address),0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,transferOwnership(address),0
+TGBS,BSC,0xedecfa18cae067b2489a2287784a543069f950f4,Token/ERC20,withdrawETH(uint256),0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,"addLinearVesting(address,uint256)",0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,"addRedeemLinearVesting(address,uint256,uint8)",0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,release(uint256),0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,"setBlocklistBatch(uint256[],bool)",0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,setDefaultStart(uint256),0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,setHandler(address),0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,"setModeInfos(uint8,uint256,uint256)",0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,"setSwitch(uint8,bool)",0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,setSwitchOperator(address),0
+FILX DN404,Ethereum,0xe58acb560fc33e283ab70c700a0f2eed0e333e0a,Token/ERC20,"withdraw(address,uint256,address)",0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,"approve(address,uint256)",0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,burn(uint256),0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,"burnFrom(address,uint256)",0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,"initialize(uint256,uint256)",0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,"mint(address,uint256)",0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,setMaxSupply(uint256),0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,"transfer(address,uint256)",0
+BBT Token,Ethereum,0x74463ed91bfa45bca06d59e8b383a89709842f69,Token/ERC20,"transferFrom(address,address,uint256)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"addDepositableAsset(address,uint24)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"approve(address,uint256)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"approveAsset(address,address,uint256)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"grantRole(bytes32,address)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,removeDepositableAsset(address),0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"renounceRole(bytes32,address)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"revokeRole(bytes32,address)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,updateDiscountPolicy(address),0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"updateFeeDetails(uint256,uint256,uint256,address,address,bool)",0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,updateOracle(address),0
+YIEDL,BSC,0x4eDda16AB4f4cc46b160aBC42763BA63885862a4,Staking/Yield/Farming,"updateSlippageTolerance(uint8,uint256)",0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,"approve(address,uint256)",0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,"decreaseAllowance(address,uint256)",1
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,"grantRole(bytes32,address)",0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,"increaseAllowance(address,uint256)",1
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,"renounceRole(bytes32,address)",0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,setAuthorizedSigner(address),0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,setUniswapV2Pair(address),0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,setfeeRecipient(address),0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,"transfer(address,uint256)",0
+TCH,BSC,0x5d78cfc8732fd328015c9b73699de9556ef06e8e,Token/ERC20,transferOwnershipToBurn(),0
+Convergence,Ethereum,0x47c69e8c909ce626af73c955a5e34a20b7c71f19,Staking/Yield/Farming,acceptOwnership(),0
+Convergence,Ethereum,0x47c69e8c909ce626af73c955a5e34a20b7c71f19,Staking/Yield/Farming,"initialize(address,address)",1
+Convergence,Ethereum,0x47c69e8c909ce626af73c955a5e34a20b7c71f19,Staking/Yield/Farming,renounceOwnership(),0
+Convergence,Ethereum,0x47c69e8c909ce626af73c955a5e34a20b7c71f19,Staking/Yield/Farming,setPoolCvgCvxCvx1AndApprove(address),0
+Convergence,Ethereum,0x47c69e8c909ce626af73c955a5e34a20b7c71f19,Staking/Yield/Farming,transferOwnership(address),0
+YodlRouter,Ethereum,0xe3a0bc3483ae5a04db7ef2954315133a6f7d228e,DEX/AMM/Swap,sweep(address),0

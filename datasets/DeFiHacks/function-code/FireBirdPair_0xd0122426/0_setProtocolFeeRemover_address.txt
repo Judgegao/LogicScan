@@ -1,0 +1,16 @@
+address private _owner;
+
+IProtocolFeeRemover public protocolFeeRemover = IProtocolFeeRemover(0xEf7E3401f70aE2e49E3D2af0A30d2978A059cd7b);
+
+function setProtocolFeeRemover(IProtocolFeeRemover _protocolFeeRemover) external onlyOwner {
+        protocolFeeRemover = _protocolFeeRemover;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

@@ -1,0 +1,149 @@
+address private _owner;
+
+uint8 private _initialized;
+
+bool private _initializing;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private _status;
+
+struct PoolInfo {
+        uint256 lastRewardBlock;
+        uint256 accRewardPerShare;
+        uint256 rewardPerBlock;
+    }
+
+uint256 public startBlock;
+
+address public relationship;
+
+PoolInfo public poolInfo;
+
+uint256 private lastChangeBlock;
+
+address public tokenAddress;
+
+address public pancakeRouterAddress;
+
+address[] public wbnbAndUSDTTokenArray;
+
+address[] public GymWBNBPair;
+
+uint256[16] public levels;
+
+uint256[6] public months;
+
+uint256 public RELATIONSHIP_REWARD;
+
+address public runnerScriptAddress;
+
+bool public isPoolActive;
+
+bool public isInMigrationToVTwo;
+
+function initialize(
+        uint256 _startBlock,
+        address _gym,
+        address _mlm,
+        uint256 _gymRewardRate,
+        address _pancakeRouterAddress,
+        address[] memory _wbnbAndUSDTTokenArray,
+        address[] memory _GymWBNBPair
+    ) external initializer {
+        require(block.number < _startBlock, "SinglePool: Start block must have a bigger value");
+
+        startBlock = _startBlock; // Number of Upcoming Block
+        relationship = _mlm;  // address of MLM contract
+        tokenAddress = _gym; // address of GYMNET Contract
+        pancakeRouterAddress = _pancakeRouterAddress; // Address of Pancake Router
+        wbnbAndUSDTTokenArray = _wbnbAndUSDTTokenArray; // WBNB And USDT Token Addresses [WBNB,USDT]
+        GymWBNBPair = _GymWBNBPair; // GYMNET And WBNB Token Addresses [GYMNET,WBNB]
+        runnerScriptAddress = msg.sender;
+        isPoolActive = false;
+        isInMigrationToVTwo = false;
+        RELATIONSHIP_REWARD = 39; // Relationship commission amount
+        levels = [0, 0, 200, 200, 2000, 4000, 10000, 20000, 40000, 45000, 50000, 60000, 65000, 70000, 75000, 80000]; // Internal Pool Levels
+        months = [3, 6, 12, 18, 24, 30]; // Locking Periods
+
+        poolInfo = PoolInfo({
+                lastRewardBlock: _startBlock,
+                rewardPerBlock: _gymRewardRate,
+                accRewardPerShare: 0
+            });
+
+        lastChangeBlock = _startBlock;
+
+        __Ownable_init();
+        __ReentrancyGuard_init();
+        
+        emit Initialized(msg.sender, block.number);
+    }
+
+modifier initializer() {
+        bool isTopLevelCall = _setInitializedVersion(1);
+        if (isTopLevelCall) {
+            _initializing = true;
+        }
+        _;
+        if (isTopLevelCall) {
+            _initializing = false;
+            emit Initialized(1);
+        }
+    }
+
+function _setInitializedVersion(uint8 version) private returns (bool) {
+        // If the contract is initializing we ignore whether _initialized is set in order to support multiple
+        // inheritance patterns, but we only do this in the context of a constructor, and for the lowest level
+        // of initializers, because in other contexts the contract may have been reentered.
+        if (_initializing) {
+            require(
+                version == 1 && !AddressUpgradeable.isContract(address(this)),
+                "Initializable: contract is already initialized"
+            );
+            return false;
+        } else {
+            require(_initialized < version, "Initializable: contract is already initialized");
+            _initialized = version;
+            return true;
+        }
+    }
+
+function __Ownable_init() internal onlyInitializing {
+        __Ownable_init_unchained();
+    }
+
+function __Ownable_init_unchained() internal onlyInitializing {
+        _transferOwnership(_msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _transferOwnership(address newOwner) internal virtual {
+        address oldOwner = _owner;
+        _owner = newOwner;
+        emit OwnershipTransferred(oldOwner, newOwner);
+    }
+
+modifier onlyInitializing() {
+        require(_initializing, "Initializable: contract is not initializing");
+        _;
+    }
+
+function __ReentrancyGuard_init() internal onlyInitializing {
+        __ReentrancyGuard_init_unchained();
+    }
+
+function __ReentrancyGuard_init_unchained() internal onlyInitializing {
+        _status = _NOT_ENTERED;
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }

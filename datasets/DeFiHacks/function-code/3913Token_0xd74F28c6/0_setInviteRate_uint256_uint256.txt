@@ -1,0 +1,21 @@
+address internal _owner;
+
+uint256 internal _inviteRate = 600;
+
+uint256 internal _inviteRateLP = 200;
+
+function setInviteRate(uint256 rate, uint256 rateLP) external onlyOwner {
+    require(rate > 0, "invalid parameter: rate");
+    require(rateLP > 0, "invalid parameter: rateLP");
+    _inviteRate = rate;
+    _inviteRateLP = rateLP;
+  }
+
+modifier onlyOwner() {
+    require(_owner == _msgSender(), "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }

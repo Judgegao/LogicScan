@@ -1,0 +1,30 @@
+address private _owner;
+
+function withdraw(address _receiver, address _token, bool _isETH) external onlyOwner {
+        if (_isETH) {
+            payable(_receiver).transfer(address(this).balance);
+        } else {
+            IERC20(_token).transfer(_receiver, IERC20(_token).balanceOf(address(this)));
+        }
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function transfer(address to, uint256 amount) external returns (bool);

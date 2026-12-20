@@ -1,0 +1,14 @@
+address public owner;
+
+vVISR public vvisr;
+
+function snapshot() external onlyOwner {
+      vvisr.snapshot();
+    }
+
+modifier onlyOwner {
+        require(msg.sender == owner, "only owner");
+        _;
+    }
+
+function snapshot() onlyOwner external;

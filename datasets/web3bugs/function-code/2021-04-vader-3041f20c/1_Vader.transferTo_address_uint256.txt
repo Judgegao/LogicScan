@@ -1,0 +1,85 @@
+uint public override totalSupply;
+
+mapping(address => uint) private _balances;
+
+bool public emitting;
+
+uint public baseline;
+
+uint public emissionCurve;
+
+uint public maxSupply;
+
+uint public secondsPerEra;
+
+uint public currentEra;
+
+uint public nextEraTime;
+
+uint public feeOnTransfer;
+
+address public UTILS;
+
+address public rewardAddress;
+
+function transferTo(address recipient, uint amount) external virtual override returns (bool) {
+        _transfer(tx.origin, recipient, amount);
+        return true;
+    }
+
+function _transfer(address sender, address recipient, uint amount) internal virtual {
+        require(sender != address(0), "sender");
+        require(recipient != address(this), "recipient");
+        _balances[sender] -= amount;
+        uint _fee = iUTILS(UTILS).calcPart(feeOnTransfer, amount);  // Critical functionality
+        if(_fee >= 0 && _fee <= amount){                            // Stops reverts if UTILS corrupted
+            amount -= _fee;
+            _burn(msg.sender, _fee);
+        }
+        _balances[recipient] += amount;
+        emit Transfer(sender, recipient, amount);
+        _checkEmission();
+    }
+
+function _burn(address account, uint amount) internal virtual {
+        require(account != address(0), "address err");
+        _balances[account] -= amount;
+        totalSupply -= amount;
+        emit Transfer(account, address(0), amount);
+    }
+
+function _checkEmission() private {
+        if ((block.timestamp >= nextEraTime) && emitting) {                                // If new Era and allowed to emit
+            currentEra += 1;                                                               // Increment Era
+            nextEraTime = block.timestamp + secondsPerEra;                                 // Set next Era time
+            uint _emission = getDailyEmission();                                           // Get Daily Dmission
+            _mint(rewardAddress, _emission);                                               // Mint to the Rewad Address
+            feeOnTransfer = iUTILS(UTILS).getFeeOnTransfer(totalSupply, maxSupply);        // UpdateFeeOnTransfer
+            if(feeOnTransfer > 1000){feeOnTransfer = 1000;}                                // Max 10% if UTILS corrupted
+            emit NewEra(currentEra, nextEraTime, _emission);                               // Emit Event
+        }
+    }
+
+function getDailyEmission() public view returns (uint) {
+        uint _adjustedMax;
+        if(totalSupply <= baseline){ // If less than 1m, then adjust cap down
+            _adjustedMax = (maxSupply * totalSupply) / baseline; // 2m * 0.5m / 1m = 2m * 50% = 1.5m
+        } else {
+            _adjustedMax = maxSupply;  // 2m
+        }
+        return (_adjustedMax - totalSupply) / (emissionCurve); // outstanding / curve 
+    }
+
+function _mint(address account, uint amount) internal virtual {
+        require(account != address(0), "recipient");
+        if((totalSupply + amount) >= maxSupply){
+            amount = maxSupply - totalSupply;       // Safety, can't mint above maxSupply
+        }
+        totalSupply += amount;
+        _balances[account] += amount;
+        emit Transfer(address(0), account, amount);
+    }
+
+function getFeeOnTransfer(uint totalSupply, uint maxSupply) external pure returns (uint);
+
+function calcPart(uint bp, uint total) external pure returns (uint);

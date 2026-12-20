@@ -1,0 +1,28 @@
+enum AssetClass {
+    Invalid,
+    Stable,
+    Alpha,
+    Gamma,
+    Delta,
+    Zeta,
+    Sigma,
+    Revoked
+}
+
+uint256 public override liquidityRequirement;
+
+mapping(address => AssetClass) internal _assetClass;
+
+function registerAsset(address _asset) external {
+        uint256 liq = engine.cssr().getLiquidity(_asset);
+        require(liq >= liquidityRequirement, "<liquidity");
+        _register(_asset, AssetClass.Sigma);
+    }
+
+function _register(address _asset, AssetClass _class) internal {
+        _assetClass[_asset] = _class;
+    }
+
+function cssr() external view returns (ICSSRRouter);
+
+function getLiquidity(address _asset) external view returns (uint256);

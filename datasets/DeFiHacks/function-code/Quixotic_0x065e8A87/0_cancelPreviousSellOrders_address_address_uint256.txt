@@ -1,0 +1,22 @@
+address private _owner;
+
+ICancellationRegistry cancellationRegistry;
+
+function cancelPreviousSellOrders(
+        address addr,
+        address tokenAddr,
+        uint256 tokenId
+    ) external {
+        require((addr == _msgSender() || owner() == _msgSender()), "Caller must be Exchange Owner or Order Signer");
+        cancellationRegistry.cancelPreviousSellOrders(addr, tokenAddr, tokenId);
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function cancelPreviousSellOrders(address seller, address tokenAddr, uint256 tokenId) external;

@@ -1,0 +1,20 @@
+struct PoolInfo {
+        IERC20 lpToken;           // Address of LP token contract.
+        uint256 allocPoint;       // How many allocation points assigned to this pool. Rewards to distribute per block.
+        uint256 lastRewardBlock;  // Last block number that reward distribution occurs.
+        uint256 accRewardPerShare; // Accumulated rewards per share, times 1e12. See below.
+    }
+
+address public devAddr;
+
+PoolInfo[] public poolInfo;
+
+function updatePoolLastRewardBlock(uint256 _pid, uint256 _lastRewardBlock) public onlyDev {
+        PoolInfo storage pool = poolInfo[_pid];
+        pool.lastRewardBlock = _lastRewardBlock;
+    }
+
+modifier onlyDev() {
+        require(msg.sender == devAddr);
+        _;
+    }

@@ -1,0 +1,323 @@
+LibStorage internal ls;
+
+struct LiFiData {
+        bytes32 transactionId;
+        string integrator;
+        address referrer;
+        address sendingAssetId;
+        address receivingAssetId;
+        address receiver;
+        uint256 destinationChainId;
+        uint256 amount;
+    }
+
+uint256 private constant MAX_INT = 2**256 - 1;
+
+address internal constant NATIVE_ASSETID = address(0);
+
+struct LibStorage {
+    mapping(address => bool) dexWhitelist;
+    address[] dexs;
+}
+
+struct SwapData {
+        address callTo;
+        address approveTo;
+        address sendingAssetId;
+        address receivingAssetId;
+        uint256 fromAmount;
+        bytes callData;
+    }
+
+function swapTokensGeneric(LiFiData memory _lifiData, LibSwap.SwapData[] calldata _swapData) public payable {
+        uint256 receivingAssetIdBalance = LibAsset.getOwnBalance(_lifiData.receivingAssetId);
+
+        // Swap
+        _executeSwaps(_lifiData, _swapData);
+
+        uint256 postSwapBalance = LibAsset.getOwnBalance(_lifiData.receivingAssetId) - receivingAssetIdBalance;
+
+        LibAsset.transferAsset(_lifiData.receivingAssetId, payable(msg.sender), postSwapBalance);
+
+        emit LiFiTransferStarted(
+            _lifiData.transactionId,
+            _lifiData.integrator,
+            _lifiData.referrer,
+            _lifiData.sendingAssetId,
+            _lifiData.receivingAssetId,
+            _lifiData.receiver,
+            _lifiData.amount,
+            _lifiData.destinationChainId,
+            block.timestamp
+        );
+    }
+
+function _executeSwaps(LiFiData memory _lifiData, LibSwap.SwapData[] calldata _swapData) internal {
+        // Swap
+        for (uint8 i; i < _swapData.length; i++) {
+            require(
+                ls.dexWhitelist[_swapData[i].approveTo] == true && ls.dexWhitelist[_swapData[i].callTo] == true,
+                "Contract call not allowed!"
+            );
+
+            LibSwap.swap(_lifiData.transactionId, _swapData[i]);
+        }
+    }
+
+function swap(bytes32 transactionId, SwapData calldata _swapData) internal {
+        uint256 fromAmount = _swapData.fromAmount;
+        uint256 toAmount = LibAsset.getOwnBalance(_swapData.receivingAssetId);
+        address fromAssetId = _swapData.sendingAssetId;
+        if (!LibAsset.isNativeAsset(fromAssetId) && LibAsset.getOwnBalance(fromAssetId) < fromAmount) {
+            LibAsset.transferFromERC20(fromAssetId, msg.sender, address(this), fromAmount);
+        }
+
+        if (!LibAsset.isNativeAsset(fromAssetId)) {
+            LibAsset.approveERC20(IERC20(fromAssetId), _swapData.approveTo, fromAmount);
+        }
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory res) = _swapData.callTo.call{ value: msg.value }(_swapData.callData);
+        if (!success) {
+            string memory reason = LibUtil.getRevertMsg(res);
+            revert(reason);
+        }
+
+        toAmount = LibAsset.getOwnBalance(_swapData.receivingAssetId) - toAmount;
+        emit AssetSwapped(
+            transactionId,
+            _swapData.callTo,
+            _swapData.sendingAssetId,
+            _swapData.receivingAssetId,
+            fromAmount,
+            toAmount,
+            block.timestamp
+        );
+    }
+
+function getOwnBalance(address assetId) internal view returns (uint256) {
+        return isNativeAsset(assetId) ? address(this).balance : IERC20(assetId).balanceOf(address(this));
+    }
+
+function isNativeAsset(address assetId) internal pure returns (bool) {
+        return assetId == NATIVE_ASSETID;
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function transferFromERC20(
+        address assetId,
+        address from,
+        address to,
+        uint256 amount
+    ) internal {
+        SafeERC20.safeTransferFrom(IERC20(assetId), from, to, amount);
+    }
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function approveERC20(
+        IERC20 assetId,
+        address spender,
+        uint256 amount
+    ) internal {
+        if (isNativeAsset(address(assetId))) return;
+        uint256 allowance = assetId.allowance(address(this), spender);
+        if (allowance < amount) {
+            if (allowance > 0) SafeERC20.safeApprove(IERC20(assetId), spender, 0);
+            SafeERC20.safeApprove(IERC20(assetId), spender, MAX_INT);
+        }
+    }
+
+function safeApprove(
+        IERC20 token,
+        address spender,
+        uint256 value
+    ) internal {
+        // safeApprove should only be called when setting an initial allowance,
+        // or when resetting it to zero. To increase and decrease it, use
+        // 'safeIncreaseAllowance' and 'safeDecreaseAllowance'
+        require(
+            (value == 0) || (token.allowance(address(this), spender) == 0),
+            "SafeERC20: approve from non-zero to non-zero allowance"
+        );
+        _callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, value));
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function getRevertMsg(bytes memory _res) internal pure returns (string memory) {
+        // If the _res length is less than 68, then the transaction failed silently (without a revert message)
+        if (_res.length < 68) return "Transaction reverted silently";
+        bytes memory revertData = _res.slice(4, _res.length - 4); // Remove the selector which is the first 4 bytes
+        return abi.decode(revertData, (string)); // All that remains is the revert string
+    }
+
+function slice(
+        bytes memory _bytes,
+        uint256 _start,
+        uint256 _length
+    ) internal pure returns (bytes memory) {
+        require(_length + 31 >= _length, "slice_overflow");
+        require(_bytes.length >= _start + _length, "slice_outOfBounds");
+
+        bytes memory tempBytes;
+
+        assembly {
+            switch iszero(_length)
+            case 0 {
+                // Get a location of some free memory and store it in tempBytes as
+                // Solidity does for memory variables.
+                tempBytes := mload(0x40)
+
+                // The first word of the slice result is potentially a partial
+                // word read from the original array. To read it, we calculate
+                // the length of that partial word and start copying that many
+                // bytes into the array. The first word we copy will start with
+                // data we don't care about, but the last `lengthmod` bytes will
+                // land at the beginning of the contents of the new array. When
+                // we're done copying, we overwrite the full first word with
+                // the actual length of the slice.
+                let lengthmod := and(_length, 31)
+
+                // The multiplication in the next line is necessary
+                // because when slicing multiples of 32 bytes (lengthmod == 0)
+                // the following copy loop was copying the origin's length
+                // and then ending prematurely not copying everything it should.
+                let mc := add(add(tempBytes, lengthmod), mul(0x20, iszero(lengthmod)))
+                let end := add(mc, _length)
+
+                for {
+                    // The multiplication in the next line has the same exact purpose
+                    // as the one above.
+                    let cc := add(add(add(_bytes, lengthmod), mul(0x20, iszero(lengthmod))), _start)
+                } lt(mc, end) {
+                    mc := add(mc, 0x20)
+                    cc := add(cc, 0x20)
+                } {
+                    mstore(mc, mload(cc))
+                }
+
+                mstore(tempBytes, _length)
+
+                //update free-memory pointer
+                //allocating the array padded to 32 bytes like the compiler does now
+                mstore(0x40, and(add(mc, 31), not(31)))
+            }
+            //if we want a zero-length slice let's just return a zero-length array
+            default {
+                tempBytes := mload(0x40)
+                //zero out the 32 bytes slice we are about to return
+                //we need to do it because Solidity does not garbage collect
+                mstore(tempBytes, 0)
+
+                mstore(0x40, add(tempBytes, 0x20))
+            }
+        }
+
+        return tempBytes;
+    }
+
+function transferAsset(
+        address assetId,
+        address payable recipient,
+        uint256 amount
+    ) internal {
+        isNativeAsset(assetId) ? transferNativeAsset(recipient, amount) : transferERC20(assetId, recipient, amount);
+    }
+
+function transferNativeAsset(address payable recipient, uint256 amount) internal {
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, ) = recipient.call{ value: amount }("");
+        require(success, "#TNA:028");
+    }
+
+function transferERC20(
+        address assetId,
+        address recipient,
+        uint256 amount
+    ) internal {
+        SafeERC20.safeTransfer(IERC20(assetId), recipient, amount);
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }

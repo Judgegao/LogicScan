@@ -1,0 +1,51 @@
+mapping(address => mapping(address => uint256)) private _allowances;
+
+bool public isLosslessOn;
+
+ILssController public lossless;
+
+function decreaseAllowance(
+        address spender,
+        uint256 subtractedValue
+    )
+        public
+        virtual
+        override
+        lssDecreaseAllowance(spender, subtractedValue)
+        returns (bool)
+    {
+        uint256 currentAllowance = _allowances[_msgSender()][spender];
+        require(
+            currentAllowance >= subtractedValue,
+            "LERC20: decreased allowance below zero"
+        );
+        _approve(_msgSender(), spender, currentAllowance - subtractedValue);
+
+        return true;
+    }
+
+modifier lssDecreaseAllowance(address spender, uint256 subtractedValue) {
+        if (isLosslessOn) {
+            lossless.beforeDecreaseAllowance(
+                _msgSender(),
+                spender,
+                subtractedValue
+            );
+        }
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function beforeDecreaseAllowance(address _msgSender, address _spender, uint256 _subtractedValue) external;
+
+function _approve(
+        address owner,
+        address spender,
+        uint256 amount
+    ) internal virtual {
+        _allowances[owner][spender] = amount;
+        emit Approval(owner, spender, amount);
+    }

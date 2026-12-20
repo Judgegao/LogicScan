@@ -1,0 +1,308 @@
+struct UserInfo {
+        uint256 amount; // How many LP tokens the user has provided.
+        uint256 rewardDebt; // Reward debt. See explanation below.
+        //
+        // We do some fancy math here. Basically, any point in time, the amount of T42s
+        // entitled to a user but is pending to be distributed is:
+        //
+        //   pending reward = (user.amount * pool.accT42PerShare) - user.rewardDebt
+        //
+        // Whenever a user deposits or withdraws LP tokens to a pool. Here's what happens:
+        //   1. The pool's `accT42PerShare` (and `lastRewardBlock`) gets updated.
+        //   2. User receives the pending reward sent to his/her address.
+        //   3. User's `amount` gets updated.
+        //   4. User's `rewardDebt` gets updated.
+    }
+
+struct PoolInfo {
+        IERC20 lpToken;
+        uint256 allocPoint;
+        uint256 lastRewardBlock;
+        uint256 accT42PerShare;
+        IParaTicket ticket;
+        uint256 pooltype;
+    }
+
+uint8[10] public farmPercent;
+
+ParaToken public t42;
+
+address public treasury;
+
+address public feeDistributor;
+
+uint256 public claimFeeRate;
+
+uint256 public bonusEndBlock;
+
+uint256 public constant BONUS_MULTIPLIER = 1;
+
+PoolInfo[] public poolInfo;
+
+mapping(uint256 => mapping(address => UserInfo)) public userInfo;
+
+uint256 public totalAllocPoint;
+
+address public WETH;
+
+IParaRouter02 public paraRouter;
+
+mapping(address => mapping(address => uint)) public userChange;
+
+mapping(address => mapping(uint256 => uint256)) public _totalClaimed;
+
+mapping(uint => uint) public poolsTotalDeposit;
+
+struct DepositVars{
+        uint oldBalance;
+        uint newBalance;
+        uint amountA;
+        uint amountB;
+        uint liquidity;
+    }
+
+function depositByAddLiquidity(uint256 _pid, address[2] memory _tokens, uint256[2] memory _amounts) external{
+        require(_amounts[0] > 0 && _amounts[1] > 0, "!0");
+        address[2] memory tokens;
+        uint256[2] memory amounts;
+        (tokens[0], amounts[0]) = _doTransferIn(msg.sender, _tokens[0], _amounts[0]);
+        (tokens[1], amounts[1]) = _doTransferIn(msg.sender, _tokens[1], _amounts[1]);
+        depositByAddLiquidityInternal(msg.sender, _pid, tokens,amounts);
+    }
+
+function _doTransferIn(address payer, address _token, uint _amount) private returns(address, uint){
+        if(_token == address(0)){
+            _amount = msg.value;
+            IWETH(WETH).deposit{value: _amount}();
+            _token = WETH;
+        }else{
+            IERC20(_token).safeTransferFrom(address(payer), address(this), _amount);
+        }
+        return (_token, _amount);
+    }
+
+function safeTransferFrom(IERC20 token, address from, address to, uint256 value) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) { // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(address target, bytes memory data, string memory errorMessage) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(address target, bytes memory data, uint256 value, string memory errorMessage) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = target.call{ value: value }(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { size := extcodesize(account) }
+        return size > 0;
+    }
+
+function _verifyCallResult(bool success, bytes memory returndata, string memory errorMessage) private pure returns(bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                // solhint-disable-next-line no-inline-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function deposit() external payable;
+
+function depositByAddLiquidityInternal(address _user, uint256 _pid, address[2] memory _tokens, uint256[2] memory _amounts) internal {
+        PoolInfo memory pool = poolInfo[_pid];
+        require(address(pool.ticket) == address(0), "T:E");
+        uint liquidity = addLiquidityInternal(address(pool.lpToken), _user, _tokens, _amounts);
+        _deposit(_pid, liquidity, _user);
+    }
+
+function addLiquidityInternal(address _lpAddress, address _user, address[2] memory _tokens, uint256[2] memory _amounts) internal returns (uint){
+        //Stack too deep, try removing local variables
+        DepositVars memory vars;
+        approveIfNeeded(_tokens[0], address(paraRouter), _amounts[0]);
+        approveIfNeeded(_tokens[1], address(paraRouter), _amounts[1]);
+        vars.oldBalance = IERC20(_lpAddress).balanceOf(address(this));
+        (vars.amountA, vars.amountB, vars.liquidity) = paraRouter.addLiquidity(_tokens[0], _tokens[1], _amounts[0], _amounts[1], 1, 1, address(this), block.timestamp + 600);
+        vars.newBalance = IERC20(_lpAddress).balanceOf(address(this));
+        require(vars.newBalance > vars.oldBalance, "B:E");
+        vars.liquidity = vars.newBalance.sub(vars.oldBalance);
+        addChange(_user, _tokens[0], _amounts[0].sub(vars.amountA));
+        addChange(_user, _tokens[1], _amounts[1].sub(vars.amountB));
+        return vars.liquidity;
+    }
+
+function approveIfNeeded(address _token, address spender, uint _amount) private{
+        if (IERC20(_token).allowance(address(this), spender) < _amount) {
+             IERC20(_token).approve(spender, _amount);
+        }
+    }
+
+function allowance(address owner, address spender) external view returns (uint);
+
+function approve(address spender, uint value) external returns (bool);
+
+function addChange(address user, address _token, uint change) internal returns(uint){
+        if(change > 0){
+            uint changeOld = userChange[user][_token];
+            userChange[user][_token] = changeOld.add(change);
+        }
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+        return c;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        require(b <= a, "SafeMath: subtraction overflow");
+        return a - b;
+    }
+
+function balanceOf(address owner) external view returns (uint);
+
+function addLiquidity(
+        address tokenA,
+        address tokenB,
+        uint amountADesired,
+        uint amountBDesired,
+        uint amountAMin,
+        uint amountBMin,
+        address to,
+        uint deadline
+    ) external returns (uint amountA, uint amountB, uint liquidity);
+
+function _deposit(uint256 _pid, uint256 _amount, address _user) internal {
+        PoolInfo storage pool = poolInfo[_pid];
+        UserInfo storage user = userInfo[_pid][_user];
+        poolsTotalDeposit[_pid] = poolsTotalDeposit[_pid].add(_amount);
+        updatePool(_pid);
+        if (user.amount > 0) {
+            uint256 pending =
+                user.amount.mul(pool.accT42PerShare).div(1e12).sub(
+                    user.rewardDebt
+                );
+            _claim(pool.pooltype, pending);
+        }
+        user.amount = user.amount.add(_amount);
+        user.rewardDebt = user.amount.mul(pool.accT42PerShare).div(1e12);
+        emit Deposit(_user, _pid, _amount);
+    }
+
+function updatePool(uint256 _pid) public {
+        PoolInfo storage pool = poolInfo[_pid];
+        if (block.number <= pool.lastRewardBlock) {
+            return;
+        }
+        uint256 lpSupply = poolsTotalDeposit[_pid];
+        if (lpSupply == 0) {
+            pool.lastRewardBlock = block.number;
+            return;
+        }
+        uint256 multiplier = getMultiplier(pool.lastRewardBlock, block.number);
+        uint256 t42Reward =
+            multiplier.mul(t42PerBlock(1)).mul(pool.allocPoint).div(
+                totalAllocPoint
+            );
+        t42.mint(treasury, t42Reward.div(9));
+        t42.mint(address(this), t42Reward);
+        pool.accT42PerShare = pool.accT42PerShare.add(
+            t42Reward.mul(1e12).div(lpSupply)
+        );
+        pool.lastRewardBlock = block.number;
+    }
+
+function getMultiplier(uint256 _from, uint256 _to)
+        public
+        view
+        returns (uint256)
+    {
+        if (_to <= bonusEndBlock) {
+            return _to.sub(_from).mul(BONUS_MULTIPLIER);
+        } else if (_from >= bonusEndBlock) {
+            return _to.sub(_from);
+        } else {
+            return
+                bonusEndBlock.sub(_from).mul(BONUS_MULTIPLIER).add(
+                    _to.sub(bonusEndBlock)
+                );
+        }
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        if (a == 0) return 0;
+        uint256 c = a * b;
+        require(c / a == b, "SafeMath: multiplication overflow");
+        return c;
+    }
+
+function t42PerBlock(uint8 index) public view returns (uint) {
+        return t42.issuePerBlock().mul(farmPercent[index]).div(100);
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        require(b > 0, "SafeMath: division by zero");
+        return a / b;
+    }
+
+function issuePerBlock() public view returns (uint);
+
+function mint(address _to, uint256 _amount) public;
+
+function _claim(uint256 pooltype, uint pending) internal {
+        uint256 fee = pending.mul(claimFeeRate).div(10000);
+        safeT42Transfer(msg.sender, pending.sub(fee));
+        _totalClaimed[msg.sender][pooltype] += pending.sub(fee);
+        t42.approve(feeDistributor, fee);
+        IFeeDistributor(feeDistributor).incomeClaimFee(msg.sender, address(t42), fee);
+    }
+
+function safeT42Transfer(address _to, uint256 _amount) internal {
+        uint256 t42Bal = t42.balanceOf(address(this));
+        if (_amount > t42Bal) {
+            t42.transfer(_to, t42Bal);
+        } else {
+            t42.transfer(_to, _amount);
+        }
+    }
+
+function balanceOf(address account) public view virtual override returns (uint256);
+
+function transfer(address recipient, uint256 amount) public virtual override returns (bool);
+
+function approve(address spender, uint256 amount) public virtual override returns (bool);
+
+function incomeClaimFee(address user, address token, uint256 fee) external;

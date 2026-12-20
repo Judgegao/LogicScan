@@ -1,0 +1,16 @@
+address private _owner;
+
+uint256 public _CoolDown = 15 seconds;
+
+function setCoolDown(uint256 CoolDown) external onlyOwner() {
+            _CoolDown = (CoolDown * 1 seconds);
+            }
+
+modifier onlyOwner() {
+            require(_owner == _msgSender(), "Ownable: caller is not the owner");
+            _;
+        }
+
+function _msgSender() internal view virtual returns (address payable) {
+            return msg.sender;
+        }

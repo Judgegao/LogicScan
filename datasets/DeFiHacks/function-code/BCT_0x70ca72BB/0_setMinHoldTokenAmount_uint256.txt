@@ -1,0 +1,24 @@
+address private _owner;
+
+uint public minHoldTokenAmount = 100;
+
+function setMinHoldTokenAmount(uint _amount) public onlyOwner {
+        minHoldTokenAmount = _amount;
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

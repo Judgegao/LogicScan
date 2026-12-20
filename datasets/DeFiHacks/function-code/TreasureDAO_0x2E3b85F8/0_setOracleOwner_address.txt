@@ -1,0 +1,22 @@
+address private _owner;
+
+address public oracle;
+
+function setOracleOwner(address _newOwner) public onlyOwner {
+        TreasureNFTOracle(oracle).transferOwnership(_newOwner);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function transferOwnership(address newOwner) public virtual onlyOwner;

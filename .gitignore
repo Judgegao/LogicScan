@@ -1,0 +1,63 @@
+# Local secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Python cache / tooling
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Runtime outputs
+debug_runs/
+reports/
+crytic-export/
+
+# Local databases / indexes / large assets
+data/
+model/
+benchmark/results/
+log_back/
+
+PLAN.md
+codex_prompt.txt
+log/
+
+# Artifact submission: keep only the end-to-end helper script in tools.
+tools/*
+!tools/
+!tools/run_four_steps.sh
+!tools/run_same_family.py
+
+# Temporary files
+*.log
+*.tmp
+*.temp
+
+datasets/web3bugs/repos
+output/
+tests/
+.claude/worktrees/
+CLAUDE.md
+dsl_check_token_freq.csv

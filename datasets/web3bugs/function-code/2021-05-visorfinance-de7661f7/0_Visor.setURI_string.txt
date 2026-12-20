@@ -1,0 +1,27 @@
+address private _nftAddress;
+
+string public uri;
+
+function setURI(string memory _uri) public onlyOwner {
+      uri = _uri;
+    }
+
+modifier onlyOwner() {
+        require(owner() == msg.sender, "OwnableERC721: caller is not the owner");
+        _;
+    }
+
+function owner()
+        public
+        view
+        override(IUniversalVault, OwnableERC721)
+        returns (address ownerAddress)
+    {
+        return OwnableERC721.owner();
+    }
+
+function owner() public view virtual returns (address ownerAddress) {
+        return IERC721(_nftAddress).ownerOf(uint256(address(this)));
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);

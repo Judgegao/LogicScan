@@ -1,0 +1,338 @@
+mapping(uint256 => Pool) private pools;
+
+uint256 private locked = 1;
+
+struct Tokens {
+        uint128 asset;
+        uint128 collateral;
+    }
+
+struct Claims {
+        uint112 bondPrincipal;
+        uint112 bondInterest;
+        uint112 insurancePrincipal;
+        uint112 insuranceInterest;
+    }
+
+struct Due {
+        uint112 debt;
+        uint112 collateral;
+        uint32 startBlock;
+    }
+
+struct State {
+        Tokens reserves;
+        uint256 feeStored;
+        uint256 totalLiquidity;
+        Claims totalClaims;
+        uint120 totalDebtCreated;
+        uint112 x;
+        uint112 y;
+        uint112 z;
+    }
+
+struct Pool {
+        State state;
+        mapping(address => uint256) liquidities;
+        mapping(address => Claims) claims;
+        mapping(address => Due[]) dues;
+    }
+
+struct BurnParam {
+        uint256 maturity;
+        address assetTo;
+        address collateralTo;
+        uint256 liquidityIn;
+    }
+
+function burn(BurnParam calldata param) 
+        external 
+        override 
+        lock 
+        returns (
+            uint256 assetOut, 
+            uint128 collateralOut
+        ) 
+    {
+        require(block.timestamp >= param.maturity, 'E203');
+        require(param.assetTo != address(0), 'E201');
+        require(param.collateralTo != address(0), 'E201');
+        require(param.assetTo != address(this), 'E204');
+        require(param.collateralTo != address(this), 'E204');
+        require(param.liquidityIn != 0, 'E205');
+
+        Pool storage pool = pools[param.maturity];
+        require(pool.state.totalLiquidity > 0, 'E206');
+
+        uint128 _assetOut;
+        uint256 feeOut;
+        (_assetOut, collateralOut, feeOut) = TimeswapMath.burn(
+            pool.state,
+            param.liquidityIn
+        );
+
+        pool.state.totalLiquidity -= param.liquidityIn;
+
+        pool.liquidities[msg.sender] -= param.liquidityIn;
+
+        assetOut = _assetOut;
+        assetOut += feeOut;
+
+        if (assetOut != 0) {
+            pool.state.reserves.asset -= _assetOut;
+            pool.state.feeStored -= feeOut;
+            asset.safeTransfer(param.assetTo, assetOut);
+        }
+        if (collateralOut != 0) {
+            pool.state.reserves.collateral -= collateralOut;
+            collateral.safeTransfer(param.collateralTo, collateralOut);
+        }
+
+        emit Burn(
+            param.maturity,
+            msg.sender, 
+            param.assetTo, 
+            param.collateralTo, 
+            param.liquidityIn, 
+            assetOut, 
+            collateralOut,
+            feeOut
+        );
+    }
+
+modifier lock() {
+        require(locked == 1, 'E211');
+        locked = 2;
+        _;
+        locked = 1;
+    }
+
+function burn(
+        IPair.State memory state,
+        uint256 liquidityIn
+    )
+        external
+        pure
+        returns (
+            uint128 assetOut,
+            uint128 collateralOut,
+            uint256 feeOut
+        )
+    {
+        uint256 totalAsset = state.reserves.asset;
+        uint256 totalCollateral = state.reserves.collateral;
+        uint256 totalBond = state.totalClaims.bondPrincipal;
+        totalBond += state.totalClaims.bondInterest;
+
+        if (totalAsset >= totalBond) {
+            uint256 _assetOut = totalAsset;
+            unchecked { _assetOut -= totalBond; }
+            _assetOut = _assetOut.mulDiv(liquidityIn, state.totalLiquidity);
+            assetOut = _assetOut.toUint128();
+
+            uint256 _collateralOut = totalCollateral;
+            _collateralOut = _collateralOut.mulDiv(liquidityIn, state.totalLiquidity);
+            collateralOut = _collateralOut.toUint128();
+        } else {
+            uint256 deficit = totalBond;
+            unchecked { deficit -= totalAsset; }
+
+            uint256 totalInsurance = state.totalClaims.insurancePrincipal;
+            totalInsurance += state.totalClaims.insuranceInterest;
+
+            if (totalCollateral * totalBond > deficit * totalInsurance) {
+                uint256 _collateralOut = totalCollateral;
+                uint256 subtrahend = deficit;
+                subtrahend *= totalInsurance;
+                subtrahend = subtrahend.divUp(totalBond);
+                _collateralOut -= subtrahend;
+                _collateralOut = _collateralOut.mulDiv(liquidityIn, state.totalLiquidity);
+                collateralOut = _collateralOut.toUint128();
+            }
+        }
+
+        feeOut = state.feeStored.mulDiv(liquidityIn, state.totalLiquidity);
+    }
+
+function mulDiv(
+        uint256 a,
+        uint256 b,
+        uint256 denominator
+    ) internal pure returns (uint256 result) {
+        unchecked {
+            (uint256 prod0, uint256 prod1) = mul512(a, b);
+
+            // Handle non-overflow cases, 256 by 256 division
+            if (prod1 == 0) {
+                require(denominator != 0);
+                assembly {
+                    result := div(prod0, denominator)
+                }
+                return result;
+            }
+
+            // Make sure the result is less than 2**256.
+            // Also prevents denominator == 0
+            require(denominator > prod1);
+
+            ///////////////////////////////////////////////
+            // 512 by 256 division.
+            ///////////////////////////////////////////////
+
+            // Make division exact by subtracting the remainder from [prod1 prod0]
+            // Compute remainder using mulmod
+            uint256 remainder;
+            assembly {
+                remainder := mulmod(a, b, denominator)
+            }
+            // Subtract 256 bit number from 512 bit number
+            assembly {
+                prod1 := sub(prod1, gt(remainder, prod0))
+                prod0 := sub(prod0, remainder)
+            }
+
+            // Factor powers of two out of denominator
+            // Compute largest power of two divisor of denominator.
+            // Always >= 1.
+            uint256 twos;
+            twos = (0 - denominator) & denominator;
+            // Divide denominator by power of two
+            assembly {
+                denominator := div(denominator, twos)
+            }
+
+            // Divide [prod1 prod0] by the factors of two
+            assembly {
+                prod0 := div(prod0, twos)
+            }
+            // Shift in bits from prod1 into prod0. For this we need
+            // to flip `twos` such that it is 2**256 / twos.
+            // If twos is zero, then it becomes one
+            assembly {
+                twos := add(div(sub(0, twos), twos), 1)
+            }
+            prod0 |= prod1 * twos;    
+
+            // Invert denominator mod 2**256
+            // Now that denominator is an odd number, it has an inverse
+            // modulo 2**256 such that denominator * inv = 1 mod 2**256.
+            // Compute the inverse by starting with a seed that is correct
+            // correct for four bits. That is, denominator * inv = 1 mod 2**4
+            uint256 inv;
+            inv = (3 * denominator) ^ 2;
+
+            // Now use Newton-Raphson iteration to improve the precision.
+            // Thanks to Hensel's lifting lemma, this also works in modular
+            // arithmetic, doubling the correct bits in each step.
+            inv *= 2 - denominator * inv; // inverse mod 2**8
+            inv *= 2 - denominator * inv; // inverse mod 2**16
+            inv *= 2 - denominator * inv; // inverse mod 2**32
+            inv *= 2 - denominator * inv; // inverse mod 2**64
+            inv *= 2 - denominator * inv; // inverse mod 2**128
+            inv *= 2 - denominator * inv; // inverse mod 2**256
+
+            // Because the division is now exact we can divide by multiplying
+            // with the modular inverse of denominator. This will give us the
+            // correct result modulo 2**256. Since the precoditions guarantee
+            // that the outcome is less than 2**256, this is the final result.
+            // We don't need to compute the high bits of the result and prod1
+            // is no longer required.
+            result = prod0 * inv;
+
+            return result;
+        }
+    }
+
+function mul512(uint256 a, uint256 b) internal pure returns (uint256 prod0, uint256 prod1) {
+        // 512-bit multiply [prod1 prod0] = a * b
+        // Compute the product mod 2**256 and mod 2**256 - 1
+        // then use the Chinese Remainder Theorem to reconstruct
+        // the 512 bit result. The result is stored in two 256
+        // variables such that product = prod1 * 2**256 + prod0
+        assembly {
+            let mm := mulmod(a, b, not(0))
+            prod0 := mul(a, b)
+            prod1 := sub(sub(mm, prod0), lt(mm, prod0))
+        }
+    }
+
+function toUint128(uint256 x) internal pure returns (uint128 y) {
+        require(x <= type(uint128).max);
+        y = uint128(x);
+    }
+
+function divUp(uint256 x, uint256 y) internal pure returns (uint256 z) {
+        z = x / y;
+        if (x % y != 0) z++;
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function verifyCallResult(
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal pure returns (bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }

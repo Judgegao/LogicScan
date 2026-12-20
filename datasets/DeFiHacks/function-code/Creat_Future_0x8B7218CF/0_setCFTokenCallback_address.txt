@@ -1,0 +1,12 @@
+address public _owner;
+
+address public  callback;
+
+function setCFTokenCallback(address _CFTokenCallback) external onlyOwner {
+        callback = _CFTokenCallback;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

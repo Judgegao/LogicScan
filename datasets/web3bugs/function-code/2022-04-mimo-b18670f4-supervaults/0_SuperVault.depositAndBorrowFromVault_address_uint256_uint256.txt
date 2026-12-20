@@ -1,0 +1,64 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes32 public constant DEFAULT_ADMIN_ROLE = 0x00;
+
+IAddressProvider public a;
+
+IGovernanceAddressProvider public ga;
+
+function depositAndBorrowFromVault(
+    address asset,
+    uint256 depositAmount,
+    uint256 borrowAmount
+  ) external onlyOwner {
+    IERC20 token = IERC20(asset);
+    token.approve(address(a.core()), depositAmount);
+    token.transferFrom(msg.sender, address(this), depositAmount);
+    a.core().depositAndBorrow(asset, depositAmount, borrowAmount);
+    require(IERC20(a.stablex()).transfer(msg.sender, IERC20(a.stablex()).balanceOf(address(this)))); //par
+    checkAndSendMIMO();
+  }
+
+modifier onlyOwner() {
+    require(hasRole(DEFAULT_ADMIN_ROLE, msg.sender), "SV001");
+    _;
+  }
+
+function hasRole(bytes32 role, address account) public view virtual override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function checkAndSendMIMO() internal {
+    if (ga.mimo().balanceOf(address(this)) > 0) {
+      require(ga.mimo().transfer(msg.sender, ga.mimo().balanceOf(address(this))));
+    }
+  }
+
+function mimo() external view returns (IMIMO);
+
+function balanceOf(address account) external view returns (uint256);
+
+function transfer(address to, uint256 amount) external returns (bool);
+
+function core() external view returns (IVaultsCore);
+
+function approve(address spender, uint256 amount) external returns (bool);
+
+function transferFrom(
+        address from,
+        address to,
+        uint256 amount
+    ) external returns (bool);
+
+function depositAndBorrow(
+    address _collateralType,
+    uint256 _depositAmount,
+    uint256 _borrowAmount
+  ) external;
+
+function stablex() external view returns (address);

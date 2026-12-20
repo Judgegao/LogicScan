@@ -1,0 +1,76 @@
+address private _owner;
+
+struct FeeTier {
+        uint256 ecoSystemFee;
+        uint256 liquidityFee;
+        uint256 taxFee;
+        uint256 ownerFee;
+        uint256 burnFee;
+        address ecoSystem;
+        address owner;
+    }
+
+uint256 private _maxFee;
+
+FeeTier public _defaultFees;
+
+FeeTier[] private feeTiers;
+
+function setLiquidityFeePercent(uint256 _tierIndex, uint256 _liquidityFee)
+        external
+        onlyOwner
+        checkTierIndex(_tierIndex)
+    {
+        FeeTier memory tier = feeTiers[_tierIndex];
+        checkFeesChanged(tier, tier.liquidityFee, _liquidityFee);
+        feeTiers[_tierIndex].liquidityFee = _liquidityFee;
+        if (_tierIndex == 0) {
+            _defaultFees.liquidityFee = _liquidityFee;
+        }
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+modifier checkTierIndex(uint256 _index) {
+        require(feeTiers.length > _index, "Safemoon: Invalid tier index");
+        _;
+    }
+
+function checkFeesChanged(
+        FeeTier memory _tier,
+        uint256 _oldFee,
+        uint256 _newFee
+    ) internal view {
+        uint256 _fees = _tier
+            .ecoSystemFee
+            .add(_tier.liquidityFee)
+            .add(_tier.taxFee)
+            .add(_tier.ownerFee)
+            .add(_tier.burnFee)
+            .sub(_oldFee)
+            .add(_newFee);
+
+        require(_fees <= _maxFee, "Safemoon: Fees exceeded max limitation");
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+        return c;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        require(b <= a, "SafeMath: subtraction overflow");
+        return a - b;
+    }

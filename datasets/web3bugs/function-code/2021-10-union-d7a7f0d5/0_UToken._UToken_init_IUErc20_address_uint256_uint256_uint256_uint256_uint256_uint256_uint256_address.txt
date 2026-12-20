@@ -1,0 +1,148 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bool private _initialized;
+
+bool private _initializing;
+
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private _status;
+
+bytes32 public constant ROLE_ADMIN = keccak256("ROLE_ADMIN");
+
+mapping(address => address) private _admins;
+
+bool private _paused;
+
+address public pauseGuardian;
+
+uint256 public constant WAD = 1e18;
+
+uint256 internal constant RESERVE_FACTORY_MAX_MANTISSA = 1e18;
+
+address public underlying;
+
+uint256 internal initialExchangeRateMantissa;
+
+uint256 public reserveFactorMantissa;
+
+uint256 public accrualBlockNumber;
+
+uint256 public borrowIndex;
+
+uint256 public overdueBlocks;
+
+uint256 public originationFee;
+
+uint256 public debtCeiling;
+
+uint256 public maxBorrow;
+
+uint256 public minBorrow;
+
+IUErc20 public uErc20;
+
+function __UToken_init(
+        IUErc20 uErc20_,
+        address underlying_,
+        uint256 initialExchangeRateMantissa_,
+        uint256 reserveFactorMantissa_,
+        uint256 originationFee_,
+        uint256 debtCeiling_,
+        uint256 maxBorrow_,
+        uint256 minBorrow_,
+        uint256 overdueBlocks_,
+        address admin_
+    ) public initializer {
+        require(initialExchangeRateMantissa_ > 0, "initial exchange rate must be greater than zero.");
+        require(address(underlying_) != address(0), "underlying token is zero");
+        require(
+            reserveFactorMantissa_ >= 0 && reserveFactorMantissa_ <= RESERVE_FACTORY_MAX_MANTISSA,
+            "reserveFactorMantissa error"
+        );
+        uErc20 = uErc20_;
+        Controller.__Controller_init(admin_);
+        ReentrancyGuardUpgradeable.__ReentrancyGuard_init();
+        underlying = underlying_;
+        originationFee = originationFee_;
+        debtCeiling = debtCeiling_;
+        maxBorrow = maxBorrow_;
+        minBorrow = minBorrow_;
+        overdueBlocks = overdueBlocks_;
+        initialExchangeRateMantissa = initialExchangeRateMantissa_;
+        reserveFactorMantissa = reserveFactorMantissa_;
+        accrualBlockNumber = getBlockNumber();
+        borrowIndex = WAD;
+    }
+
+modifier initializer() {
+        require(_initializing || !_initialized, "Initializable: contract is already initialized");
+
+        bool isTopLevelCall = !_initializing;
+        if (isTopLevelCall) {
+            _initializing = true;
+            _initialized = true;
+        }
+
+        _;
+
+        if (isTopLevelCall) {
+            _initializing = false;
+        }
+    }
+
+function __Controller_init(address admin_) public initializer {
+        require(admin_ != address(0), "Controller: address zero");
+        _paused = false;
+        _admins[admin_] = admin_;
+        __UUPSUpgradeable_init();
+        _setupRole(ROLE_ADMIN, admin_);
+        pauseGuardian = admin_;
+    }
+
+function __UUPSUpgradeable_init() internal initializer {
+        __ERC1967Upgrade_init_unchained();
+        __UUPSUpgradeable_init_unchained();
+    }
+
+function __ERC1967Upgrade_init_unchained() internal initializer {
+    }
+
+function __UUPSUpgradeable_init_unchained() internal initializer {
+    }
+
+function _setupRole(bytes32 role, address account) internal virtual {
+        _grantRole(role, account);
+    }
+
+function _grantRole(bytes32 role, address account) private {
+        if (!hasRole(role, account)) {
+            _roles[role].members[account] = true;
+            emit RoleGranted(role, account, _msgSender());
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view override returns (bool) {
+        return _roles[role].members[account];
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function __ReentrancyGuard_init() internal initializer {
+        __ReentrancyGuard_init_unchained();
+    }
+
+function __ReentrancyGuard_init_unchained() internal initializer {
+        _status = _NOT_ENTERED;
+    }
+
+function getBlockNumber() internal view returns (uint256) {
+        return block.number;
+    }

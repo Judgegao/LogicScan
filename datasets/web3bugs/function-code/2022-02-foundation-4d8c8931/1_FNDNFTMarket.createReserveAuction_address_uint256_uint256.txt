@@ -1,0 +1,127 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+uint256 private nextAuctionId;
+
+struct BuyPrice {
+    /// @notice The current owner of this NFT which set a buy price.
+    /// @dev A zero price is acceptable so a non-zero address determines whether a price has been set.
+    address payable seller;
+    /// @notice The current buy price set for this NFT.
+    uint96 price;
+  }
+
+mapping(address => mapping(uint256 => BuyPrice)) private nftContractToTokenIdToBuyPrice;
+
+struct ReserveAuction {
+    /// @notice The address of the NFT contract.
+    address nftContract;
+    /// @notice The id of the NFT.
+    uint256 tokenId;
+    /// @notice The owner of the NFT which listed it in auction.
+    address payable seller;
+    /// @notice The duration for this auction.
+    uint256 duration;
+    /// @notice The extension window for this auction.
+    uint256 extensionDuration;
+    /// @notice The time at which this auction will not accept any new bids.
+    /// @dev This is `0` until the first bid is placed.
+    uint256 endTime;
+    /// @notice The current highest bidder in this auction.
+    /// @dev This is `address(0)` until the first bid is placed.
+    address payable bidder;
+    /// @notice The latest price of the NFT in this auction.
+    /// @dev This is set to the reserve price, and then to the highest bid once the auction has started.
+    uint256 amount;
+  }
+
+mapping(address => mapping(uint256 => uint256)) private nftContractToTokenIdToAuctionId;
+
+mapping(uint256 => ReserveAuction) private auctionIdToAuction;
+
+uint256 private constant EXTENSION_DURATION = 15 minutes;
+
+function createReserveAuction(
+    address nftContract,
+    uint256 tokenId,
+    uint256 reservePrice
+  ) external nonReentrant onlyValidAuctionConfig(reservePrice) {
+    uint256 auctionId = _getNextAndIncrementAuctionId();
+
+    // If the `msg.sender` is not the owner of the NFT, transferring into escrow should fail.
+    _transferToEscrow(nftContract, tokenId);
+
+    // Store the auction details
+    nftContractToTokenIdToAuctionId[nftContract][tokenId] = auctionId;
+    auctionIdToAuction[auctionId] = ReserveAuction(
+      nftContract,
+      tokenId,
+      payable(msg.sender),
+      DURATION,
+      EXTENSION_DURATION,
+      0, // endTime is only known once the reserve price is met
+      payable(0), // bidder is only known once a bid has been placed
+      reservePrice
+    );
+
+    emit ReserveAuctionCreated(msg.sender, nftContract, tokenId, DURATION, EXTENSION_DURATION, reservePrice, auctionId);
+  }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+modifier onlyValidAuctionConfig(uint256 reservePrice) {
+    if (reservePrice == 0) {
+      revert NFTMarketReserveAuction_Must_Set_Non_Zero_Reserve_Price();
+    }
+    _;
+  }
+
+function _getNextAndIncrementAuctionId() internal returns (uint256) {
+    // AuctionId cannot overflow 256 bits.
+    unchecked {
+      return nextAuctionId++;
+    }
+  }
+
+function _transferToEscrow(address nftContract, uint256 tokenId)
+    internal
+    override(NFTMarketCore, NFTMarketReserveAuction, NFTMarketBuyPrice)
+  {
+    super._transferToEscrow(nftContract, tokenId);
+  }
+
+function _transferToEscrow(address nftContract, uint256 tokenId) internal virtual override {
+    BuyPrice storage buyPrice = nftContractToTokenIdToBuyPrice[nftContract][tokenId];
+    if (buyPrice.seller == address(0)) {
+      // The NFT is not in escrow for buy now.
+      super._transferToEscrow(nftContract, tokenId);
+    } else if (buyPrice.seller != msg.sender) {
+      // When there is a buy price set, the `buyPrice.seller` is the owner of the NFT.
+      revert NFTMarketBuyPrice_Seller_Mismatch(buyPrice.seller);
+    }
+  }
+
+function _transferToEscrow(address nftContract, uint256 tokenId) internal virtual {
+    IERC721(nftContract).transferFrom(msg.sender, address(this), tokenId);
+  }
+
+function transferFrom(
+        address from,
+        address to,
+        uint256 tokenId
+    ) external;

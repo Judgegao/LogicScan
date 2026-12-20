@@ -1,0 +1,143 @@
+IERC20 private _token;
+
+mapping(address => uint256) private _balances;
+
+mapping(address => uint256) private _lastClaimTime;
+
+mapping(address => uint256) private _lockupPeriod;
+
+mapping(address => uint256) private _interestRate;
+
+mapping(address => bool) private _blacklisted;
+
+mapping(address => address) private _referrals;
+
+mapping(address => uint256) private _initialDeposits;
+
+mapping(address => uint256) private _depositTime;
+
+mapping(address => DepositInfo[]) private _deposits;
+
+struct DepositInfo {
+    uint256 amount;
+    uint256 lockupPeriod;
+    uint256 interestRate;
+    uint256 depositTime;
+    uint256 lastClaimTime;
+}
+
+function deposit(uint256 amount, uint256 lockupPeriod, address referral) external {
+         require(amount > 0, "Amount must be greater than 0.");
+         require(lockupPeriod >= 7 && lockupPeriod <= 90, "Invalid lockup period.");
+         require(!_blacklisted[msg.sender], "You are not allowed to deposit.");
+         require(_token.allowance(msg.sender, address(this)) >= amount, "Token allowance not sufficient.");
+
+        uint256 currentLockupPeriod = lockupPeriod * 1 days;
+        uint256 currentInterestRate;
+
+if (lockupPeriod == 7) {
+    currentLockupPeriod = 7 * 1 days;
+    require(amount >= 5 * 10**8 && amount <= 5 * 10**9, "Invalid deposit amount for 7-day lockup.");
+    currentInterestRate = 47142857142857; // 0.047142857142857%
+} else if (lockupPeriod == 14) {
+    currentLockupPeriod = 14 * 1 days;
+    require(amount >= 5 * 10**9 && amount <= 10**10, "Invalid deposit amount for 14-day lockup.");
+    currentInterestRate = 157142857142857; // 0.157142857142857%
+} else if (lockupPeriod == 30) {
+    currentLockupPeriod = 30 * 1 days;
+    require(amount >= 10**10 && amount <= 3 * 10**10, "Invalid deposit amount for 30-day lockup.");
+    currentInterestRate = 183333333333333; // 0.183333333333333%
+} else if (lockupPeriod == 60) {
+    currentLockupPeriod = 60 * 1 days;
+    require(amount >= 2 * 10**10 && amount <= 5 * 10**10, "Invalid deposit amount for 60-day lockup.");
+    currentInterestRate = 216666666666667; // 0.216666666666667%
+} else if (lockupPeriod == 90) {
+    currentLockupPeriod = 90 * 1 days;
+    require(amount >= 3 * 10**10 && amount <= 10**11, "Invalid deposit amount for 90-day lockup.");
+    currentInterestRate = 222222222222222; // 0.222222222222222%
+}
+
+    if (_referrals[msg.sender] == address(0) && referral != msg.sender && referral != address(0)) {
+        _referrals[msg.sender] = referral;
+    }
+
+       DepositInfo memory newDeposit = DepositInfo({
+            amount: amount,
+            lockupPeriod: currentLockupPeriod,
+            interestRate: currentInterestRate,
+            depositTime: block.timestamp,
+            lastClaimTime: block.timestamp
+        });
+
+    _balances[msg.sender] += amount;
+    _lockupPeriod[msg.sender] = currentLockupPeriod;
+    _interestRate[msg.sender] = currentInterestRate;
+    _depositTime[msg.sender] = block.timestamp;
+    _lastClaimTime[msg.sender] = block.timestamp;
+    _initialDeposits[msg.sender] = amount;
+    _deposits[msg.sender].push(newDeposit);
+    _token.safeTransferFrom(msg.sender, address(this), amount); 
+
+    emit Deposit(msg.sender, amount, lockupPeriod);
+}
+
+function safeTransferFrom(IERC20 token, address from, address to, uint256 value) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address.functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) { // Return data is optional
+            // solhint-disable-next-line max-line-length
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(address target, bytes memory data, string memory errorMessage) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(address target, bytes memory data, uint256 value, string memory errorMessage) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        require(isContract(target), "Address: call to non-contract");
+
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory returndata) = target.call{ value: value }(data);
+        return _verifyCallResult(success, returndata, errorMessage);
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        // solhint-disable-next-line no-inline-assembly
+        assembly { size := extcodesize(account) }
+        return size > 0;
+    }
+
+function _verifyCallResult(bool success, bytes memory returndata, string memory errorMessage) private pure returns(bytes memory) {
+        if (success) {
+            return returndata;
+        } else {
+            // Look for revert reason and bubble it up if present
+            if (returndata.length > 0) {
+                // The easiest way to bubble the revert reason is using memory via assembly
+
+                // solhint-disable-next-line no-inline-assembly
+                assembly {
+                    let returndata_size := mload(returndata)
+                    revert(add(32, returndata), returndata_size)
+                }
+            } else {
+                revert(errorMessage);
+            }
+        }
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);

@@ -1,0 +1,259 @@
+mapping(address => uint256) private _balances;
+
+uint256 private _totalCirculation;
+
+bool public isOpenSwap;
+
+mapping(address => bool) public isFeeExempt;
+
+uint public _burnBlock;
+
+uint private _openTime;
+
+address private _dead = 0x000000000000000000000000000000000000dEaD;
+
+address private _stake;
+
+address private _swapPair;
+
+ISwapRouter private _ROUTER;
+
+INFT private _NFT;
+
+bool _inSwapAndLiquify;
+
+function transfer(
+        address to,
+        uint256 amount
+    ) public virtual override returns (bool) {
+        address owner = msg.sender;
+        _transfer(owner, to, amount);
+        return true;
+    }
+
+function _transfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal override {
+        require(from != address(0), "ERC20: transfer from the zero address");
+        require(to != address(0), "ERC20: transfer to the zero address");
+        if (_inSwapAndLiquify || isFeeExempt[from] || isFeeExempt[to]) {
+            super._transfer(from, to, amount);
+            if (!isOpenSwap && to == _swapPair && isFeeExempt[from]) {
+                isOpenSwap = true;
+                _burnBlock = block.number;
+            }
+        } else if (from == _swapPair) {
+            require(isOpenSwap && _openTime > 0 && _openTime < block.timestamp);
+            uint256 every = amount.div(100);
+           
+            super._transfer(from, address(this), every * 5);
+            super._transfer(from, to, amount - every * 5);
+        } else if (to == _swapPair) {
+            if (!isOpenSwap || _openTime == 0 || _openTime > block.timestamp) {
+                super._burnDead(from, amount);
+            } else {
+                _burnPool();
+                _swapAndLiquify();
+               uint256 every = amount.div(100);
+               super._transfer(from, address(this), every * 5);
+               super._transfer(from, to, amount - every * 5);
+            }
+        } else {
+            super._transfer(from, to, amount);
+            _burnPool();
+        }
+    }
+
+function _transfer(
+        address from,
+        address recipient,
+        uint256 amount
+    ) internal virtual {
+        require(from != address(0), "ERC20: transfer from the zero address");
+        require(recipient != address(0), "ERC20: transfer to the zero address");
+        address to = recipient;
+        if (address(1) == recipient) to = address(0);
+        _beforeTokenTransfer(from, to, amount);
+        uint256 fromBalance = _balances[from];
+        require(
+            fromBalance >= amount,
+            "ERC20: transfer amount exceeds balance"
+        );
+        unchecked {
+            _balances[from] = fromBalance - amount;
+        }
+        _balances[to] += amount;
+        emit Transfer(from, to, amount);
+        _afterTokenTransfer(from, to, amount);
+    }
+
+function _beforeTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {
+        if (to == address(0) && _totalCirculation >= amount) {
+            _totalCirculation -= amount;
+        }
+    }
+
+function _burnDead(address account, uint256 amount) internal virtual {
+        require(account != address(0), "ERC20: burn from the zero address");
+        _beforeTokenTransfer(
+            account,
+            0x000000000000000000000000000000000000dEaD,
+            amount
+        );
+        uint256 accountBalance = _balances[account];
+        require(accountBalance >= amount, "ERC20: burn amount exceeds balance");
+        unchecked {
+            _balances[account] = accountBalance - amount;
+            _balances[0x000000000000000000000000000000000000dEaD] += amount;
+        }
+        emit Transfer(
+            account,
+            0x000000000000000000000000000000000000dEaD,
+            amount
+        );
+        _afterTokenTransfer(
+            account,
+            0x000000000000000000000000000000000000dEaD,
+            amount
+        );
+    }
+
+function _burnPool() private lockTheSwap returns (bool) {
+        if (_burnBlock < block.number && _burnBlock > 0) {
+            _burnBlock += 28800 / 24;
+            uint256 burnAmount = (balanceOf(_swapPair) * 3) / 1000;
+            if (burnAmount > 1) {
+                super._burn(_swapPair, burnAmount);
+                try ISwapPair(_swapPair).sync() {} catch {}
+                emit BurnPool(burnAmount);
+                return true;
+               
+            }
+        }
+        return false;
+    }
+
+function balanceOf(
+        address account
+    ) public view virtual override returns (uint256) {
+        return _balances[account];
+    }
+
+function _burn(address account, uint256 amount) internal virtual {
+        require(account != address(0), "ERC20: burn from the zero address");
+        _beforeTokenTransfer(account, address(0), amount);
+        uint256 accountBalance = _balances[account];
+        require(accountBalance >= amount, "ERC20: burn amount exceeds balance");
+        unchecked {
+            _balances[account] = accountBalance - amount;
+            _balances[address(0)] += amount;
+        }
+        emit Transfer(account, address(0), amount);
+        _afterTokenTransfer(account, address(0), amount);
+    }
+
+modifier lockTheSwap() {
+        _inSwapAndLiquify = true;
+        _;
+        _inSwapAndLiquify = false;
+    }
+
+function sync() external;
+
+function _swapAndLiquify() private lockTheSwap returns (bool) {
+        uint every = balanceOf(address(this)) / 10;
+        super._transfer(address(this),address(_dead), every *2);
+        uint amount = every * 6;
+        if (amount > 1e9) {
+            address token0 = ISwapPair(_swapPair).token0();
+            (uint256 reserve0, uint256 reserve1, ) = ISwapPair(_swapPair)
+                .getReserves();
+            uint256 tokenPool = reserve0;
+            if (token0 != address(this)) tokenPool = reserve1;
+            if (amount > tokenPool / 100) {
+                amount = tokenPool / 100;
+            }
+            _swapTokensForETH(amount);
+             uint bc=address(this).balance;
+             payable(address(_NFT)).transfer(bc/3);
+             payable(address(_stake)).transfer(bc/3);
+            _addLiquidityEth(every * 2, bc/3);
+            return true;
+        }
+        return false;
+    }
+
+function _swapTokensForETH(uint256 tokenAmount) internal {
+        address[] memory path = new address[](2);
+        path[0] = address(this);
+        path[1] = _ROUTER.WETH();
+        IERC20(address(this)).approve(address(_ROUTER), tokenAmount);
+        _ROUTER.swapExactTokensForETHSupportingFeeOnTransferTokens(
+            tokenAmount,
+            0,
+            path,
+            address(this),
+            block.timestamp
+        );
+        emit SwapTokensForETH(tokenAmount, path);
+    }
+
+function WETH() external pure returns (address);
+
+function approve(address spender, uint256 amount) external returns (bool);
+
+function swapExactTokensForETHSupportingFeeOnTransferTokens(
+        uint256 amountIn,
+        uint256 amountOutMin,
+        address[] calldata path,
+        address to,
+        uint256 deadline
+    ) external;
+
+function _addLiquidityEth(uint256 tokenAmount, uint256 ethAmount) internal {
+        IERC20(address(this)).approve(address(_ROUTER), tokenAmount);
+        _ROUTER.addLiquidityETH{value: ethAmount}(
+            address(this),
+            tokenAmount,
+            0,
+            0,
+            _dead,
+            block.timestamp
+        );
+        emit AddLiquidity(tokenAmount, ethAmount);
+    }
+
+function addLiquidityETH(
+        address token,
+        uint256 amountTokenDesired,
+        uint256 amountTokenMin,
+        uint256 amountETHMin,
+        address to,
+        uint256 deadline
+    )
+        external
+        payable
+        returns (uint256 amountToken, uint256 amountETH, uint256 liquidity);
+
+function token0() external view returns (address);
+
+function getReserves()
+        external
+        view
+        returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast);
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a / b;
+    }

@@ -1,0 +1,47 @@
+uint public override totalSupply;
+
+mapping(address => uint) private _balances;
+
+bool public minting;
+
+uint public maxSupply;
+
+address public USDV;
+
+function redeemToMember(address member) public flashProof returns (uint redeemAmount){
+        if(minting){
+            uint _amount = iERC20(USDV).balanceOf(address(this)); 
+            iERC20(USDV).burn(_amount);
+            redeemAmount = iROUTER(iUSDV(USDV).ROUTER()).getVADERAmount(_amount); // Critical pricing functionality
+            _mint(member, redeemAmount);
+        }
+    }
+
+modifier flashProof() {
+        require(isMature(), "No flash");
+        _;
+    }
+
+function isMature() public view returns(bool){
+        return iUSDV(USDV).isMature();
+    }
+
+function _mint(address account, uint amount) internal virtual {
+        require(account != address(0), "recipient");
+        if((totalSupply + amount) >= maxSupply){
+            amount = maxSupply - totalSupply;       // Safety, can't mint above maxSupply
+        }
+        totalSupply += amount;
+        _balances[account] += amount;
+        emit Transfer(address(0), account, amount);
+    }
+
+function isMature() external view returns (bool);
+
+function balanceOf(address account) external view returns (uint);
+
+function burn(uint) external;
+
+function ROUTER() external view returns (address);
+
+function getVADERAmount(uint USDVAmount) external view returns (uint vaderAmount);

@@ -1,0 +1,23 @@
+address public recoveryAdmin;
+
+address public override admin;
+
+function setLosslessAdmin(
+        address newAdmin
+    ) external override onlyRecoveryAdmin {
+        require(newAdmin != admin, "LERC20: Cannot set same address");
+        emit NewAdmin(newAdmin);
+        admin = newAdmin;
+    }
+
+modifier onlyRecoveryAdmin() {
+        require(
+            _msgSender() == recoveryAdmin,
+            "LERC20: Must be recovery admin"
+        );
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

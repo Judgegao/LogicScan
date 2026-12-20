@@ -1,0 +1,17 @@
+address internal _owner;
+
+uint256 internal _dividendCrondTime = 6 hours;
+
+function setDividendCrondTime(uint256 sec) external onlyOwner {
+    require(sec > 0, "invalid parameter: sec");
+    _dividendCrondTime = sec;
+  }
+
+modifier onlyOwner() {
+    require(_owner == _msgSender(), "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }

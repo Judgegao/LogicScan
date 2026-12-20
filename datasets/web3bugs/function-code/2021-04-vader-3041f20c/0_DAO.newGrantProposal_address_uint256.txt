@@ -1,0 +1,21 @@
+struct GrantDetails{
+        address recipient;
+        uint amount;
+    }
+
+uint public proposalCount;
+
+mapping(uint => GrantDetails) public mapPID_grant;
+
+mapping(uint => string) public mapPID_type;
+
+function newGrantProposal(address recipient, uint amount) public {
+        string memory typeStr = "GRANT";
+        proposalCount += 1;
+        mapPID_type[proposalCount] = typeStr;
+        GrantDetails memory grant;
+        grant.recipient = recipient;
+        grant.amount = amount;
+        mapPID_grant[proposalCount] = grant;
+        emit NewProposal(msg.sender, proposalCount, typeStr);
+    }

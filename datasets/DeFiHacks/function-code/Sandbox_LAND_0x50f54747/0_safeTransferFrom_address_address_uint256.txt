@@ -1,0 +1,122 @@
+mapping(address => bool) internal _metaTransactionContracts;
+
+mapping(address => bool) internal _superOperators;
+
+bytes4 internal constant _ERC721_RECEIVED = 0x150b7a02;
+
+mapping (address => uint256) public _numNFTPerAddress;
+
+mapping (uint256 => uint256) public _owners;
+
+mapping (address => mapping(address => bool)) public _operatorsForAll;
+
+mapping (uint256 => address) public _operators;
+
+uint256 internal constant GRID_SIZE = 408;
+
+uint256 internal constant LAYER =          0xFF00000000000000000000000000000000000000000000000000000000000000;
+
+uint256 internal constant LAYER_3x3 =      0x0100000000000000000000000000000000000000000000000000000000000000;
+
+uint256 internal constant LAYER_6x6 =      0x0200000000000000000000000000000000000000000000000000000000000000;
+
+uint256 internal constant LAYER_12x12 =    0x0300000000000000000000000000000000000000000000000000000000000000;
+
+uint256 internal constant LAYER_24x24 =    0x0400000000000000000000000000000000000000000000000000000000000000;
+
+function safeTransferFrom(address from, address to, uint256 id) external {
+        safeTransferFrom(from, to, id, "");
+    }
+
+function safeTransferFrom(address from, address to, uint256 id, bytes memory data) public {
+        bool metaTx = _checkTransfer(from, to, id);
+        _transferFrom(from, to, id);
+        if (to.isContract()) {
+            require(
+                _checkOnERC721Received(metaTx ? from : msg.sender, from, to, id, data),
+                "ERC721: transfer rejected by to"
+            );
+        }
+    }
+
+function _checkTransfer(address from, address to, uint256 id) internal view returns (bool isMetaTx) {
+        (address owner, bool operatorEnabled) = _ownerAndOperatorEnabledOf(id);
+        require(owner != address(0), "token does not exist");
+        require(owner == from, "not owner in _checkTransfer");
+        require(to != address(0), "can't send to zero address");
+        isMetaTx = msg.sender != from && _metaTransactionContracts[msg.sender];
+        if (msg.sender != from && !isMetaTx) {
+            require(
+                _superOperators[msg.sender] ||
+                _operatorsForAll[from][msg.sender] ||
+                (operatorEnabled && _operators[id] == msg.sender),
+                "not approved to transfer"
+            );
+        }
+    }
+
+function _ownerAndOperatorEnabledOf(uint256 id) internal view returns (address owner, bool operatorEnabled) {
+        require(id & LAYER == 0, "Invalid token id");
+        uint256 x = id % GRID_SIZE;
+        uint256 y = id / GRID_SIZE;
+        uint256 owner1x1 = _owners[id];
+
+        if (owner1x1 != 0) {
+            owner = address(owner1x1);
+            operatorEnabled = (owner1x1 / 2**255) == 1;
+        } else {
+            address owner3x3 = address(_owners[LAYER_3x3 + (x/3) * 3 + ((y/3) * 3) * GRID_SIZE]);
+            if (owner3x3 != address(0)) {
+                owner = owner3x3;
+                operatorEnabled = false;
+            } else {
+                address owner6x6 = address(_owners[LAYER_6x6 + (x/6) * 6 + ((y/6) * 6) * GRID_SIZE]);
+                if (owner6x6 != address(0)) {
+                    owner = owner6x6;
+                    operatorEnabled = false;
+                } else {
+                    address owner12x12 = address(_owners[LAYER_12x12 + (x/12) * 12 + ((y/12) * 12) * GRID_SIZE]);
+                    if (owner12x12 != address(0)) {
+                        owner = owner12x12;
+                        operatorEnabled = false;
+                    } else {
+                        owner = address(_owners[LAYER_24x24 + (x/24) * 24 + ((y/24) * 24) * GRID_SIZE]);
+                        operatorEnabled = false;
+                    }
+                }
+            }
+        }
+    }
+
+function _transferFrom(address from, address to, uint256 id) internal {
+        _numNFTPerAddress[from]--;
+        _numNFTPerAddress[to]++;
+        _owners[id] = uint256(to);
+        emit Transfer(from, to, id);
+    }
+
+function _checkOnERC721Received(address operator, address from, address to, uint256 tokenId, bytes memory _data)
+        internal returns (bool)
+    {
+        bytes4 retval = ERC721TokenReceiver(to).onERC721Received(operator, from, tokenId, _data);
+        return (retval == _ERC721_RECEIVED);
+    }
+
+function onERC721Received(
+        address operator,
+        address from,
+        uint256 tokenId,
+        bytes calldata data
+    ) external returns (bytes4);
+
+function isContract(address addr) internal view returns (bool) {
+        // for accounts without code, i.e. `keccak256('')`:
+        bytes32 accountHash = 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470;
+
+        bytes32 codehash;
+        // solium-disable-next-line security/no-inline-assembly
+        assembly {
+            codehash := extcodehash(addr)
+        }
+        return (codehash != 0x0 && codehash != accountHash);
+    }

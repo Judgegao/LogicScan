@@ -1,0 +1,39 @@
+address public owner;
+
+mapping (address => bool) public etherTokens;
+
+function registerEtherToken(IEtherToken _token, bool _register)
+        public
+        ownerOnly
+        validAddress(_token)
+        notThis(_token)
+    {
+        etherTokens[_token] = _register;
+    }
+
+modifier ownerOnly {
+        _ownerOnly();
+        _;
+    }
+
+function _ownerOnly() internal view {
+        require(msg.sender == owner, "ERR_ACCESS_DENIED");
+    }
+
+modifier validAddress(address _address) {
+        _validAddress(_address);
+        _;
+    }
+
+function _validAddress(address _address) internal pure {
+        require(_address != address(0), "ERR_INVALID_ADDRESS");
+    }
+
+modifier notThis(address _address) {
+        _notThis(_address);
+        _;
+    }
+
+function _notThis(address _address) internal view {
+        require(_address != address(this), "ERR_ADDRESS_IS_SELF");
+    }

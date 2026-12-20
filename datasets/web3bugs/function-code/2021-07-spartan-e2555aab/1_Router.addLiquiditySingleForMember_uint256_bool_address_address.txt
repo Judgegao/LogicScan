@@ -1,0 +1,51 @@
+address public BASE;
+
+address public WBNB;
+
+function addLiquiditySingleForMember(uint inputToken, bool fromBase, address token, address member) public payable{
+        require(inputToken > 0); // Must be valid input amount
+        address _pool = iPOOLFACTORY(_DAO().POOLFACTORY()).getPool(token); // Get pool address
+        address _token = token;
+        if(token == address(0)){_token = WBNB;} // Handle BNB -> WBNB
+        if(fromBase){
+            _handleTransferIn(BASE, inputToken, _pool); // Transfer SPARTA into pool
+            Pool(_pool).addForMember(member); // Add liquidity and send LPs to user
+        } else {
+            _handleTransferIn(token, inputToken, _pool); // Transfer TOKEN into pool
+            Pool(_pool).addForMember(member); // Add liquidity and send LPs to user
+        }
+    }
+
+function _DAO() internal view returns(iDAO) {
+        return iBASE(BASE).DAO();
+    }
+
+function DAO() external view returns (iDAO);
+
+function _handleTransferIn(address _token, uint256 _amount, address _pool) internal returns(uint256 actual){
+        if(_amount > 0) {
+            if(_token == address(0)){
+                require((_amount == msg.value));
+                (bool success, ) = payable(WBNB).call{value: _amount}(""); // Wrap BNB
+                require(success, "!send");
+                iBEP20(WBNB).transfer(_pool, _amount); // Transfer WBNB from ROUTER to pool
+                actual = _amount;
+            } else {
+                uint startBal = iBEP20(_token).balanceOf(_pool); // Get prior TOKEN balance of pool
+                iBEP20(_token).transferFrom(msg.sender, _pool, _amount); // Transfer TOKEN to pool
+                actual = iBEP20(_token).balanceOf(_pool)-(startBal); // Get received TOKEN amount
+            }
+        }
+    }
+
+function transfer(address, uint256) external returns (bool);
+
+function balanceOf(address) external view returns (uint256);
+
+function transferFrom(address, address, uint256) external returns (bool);
+
+function POOLFACTORY() external view returns(address);
+
+function getPool(address) external view returns(address);
+
+function addForMember(address member) public returns(uint liquidityUnits);

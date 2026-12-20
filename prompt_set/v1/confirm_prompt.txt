@@ -1,0 +1,22 @@
+Target Solidity version: {compiler_version}
+
+Target function and its call chain:
+```solidity
+{target_function_source_code}
+```
+
+Reference templates:
+
+{templates}
+
+First audit:
+
+{audit_report}
+
+Review each finding (`F<n>`) of the first audit with three questions:
+1. Rule support: is the rule it relies on really supported by a template that performs the same business action as the target?
+2. Absence: does the target really lack it? Look for an equivalent in modifiers, internal or inherited functions, or a later check that reverts the whole call.
+3. Attack: does the attack path work against this code? Every step must be possible in the code shown, not in assumed external code. Consider the Solidity version (0.8 and later revert on overflow), access modifiers and every check on the path.
+Reject a finding if any answer is no.
+
+Work through the questions in your reasoning. Your answer contains only one line per finding, `F<n>: confirmed | rejected - <short reason>`, choosing one of the options, and ends with exactly one line: `FINAL: VULNERABLE | NOT_VULNERABLE | UNCERTAIN`. VULNERABLE if any finding is confirmed; UNCERTAIN if none is confirmed but whether one holds depends on code that is not shown (unseen code that only affects the size of the loss or whether a transaction succeeds does not count); otherwise NOT_VULNERABLE.

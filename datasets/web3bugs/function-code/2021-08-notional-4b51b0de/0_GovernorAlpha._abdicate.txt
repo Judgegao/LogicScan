@@ -1,0 +1,7 @@
+address public guardian;
+
+function __abdicate() external {
+        require(msg.sender == guardian, "GovernorAlpha::__abdicate: sender must be gov guardian");
+        guardian = address(0);
+        emit Abdicate();
+    }

@@ -1,0 +1,13 @@
+uint256 public feeDeveloper = 1;
+
+address public owner;
+
+function setFeeDeveloper(uint256 newFeeDeveloper) external onlyOwner {
+        require(newFeeDeveloper <= 100, "Invalid fee percentage");
+        feeDeveloper = newFeeDeveloper;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == owner, "Only contract owner can call this function");
+        _;
+    }

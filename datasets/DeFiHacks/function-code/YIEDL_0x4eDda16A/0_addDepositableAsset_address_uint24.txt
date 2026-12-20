@@ -1,0 +1,83 @@
+struct RoleData {
+        mapping(address account => bool) hasRole;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 role => RoleData) private _roles;
+
+bytes32 public constant OPERATOR = keccak256('OPERATOR');
+
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position is the index of the value in the `values` array plus 1.
+        // Position 0 is used to mean a value is not in the set.
+        mapping(bytes32 value => uint256) _positions;
+    }
+
+struct AddressSet {
+        Set _inner;
+    }
+
+IOracleConnector public oracle;
+
+mapping (address => uint24) public directPoolSwapFee;
+
+EnumerableSet.AddressSet private depositableAssets;
+
+function addDepositableAsset(address token, uint24 fee) external onlyRole(OPERATOR) {
+        require(oracle.isTokenSupported(token), "st");
+        depositableAssets.add(token);
+        directPoolSwapFee[token] = fee;
+        if (token != NATIVE_TOKEN) {
+            ERC20(token).approve(DIRECT_SWAP_ROUTER, type(uint256).max);
+        }
+        emit DepositableAssetUpdated(token, true);
+    }
+
+modifier onlyRole(bytes32 role) {
+        _checkRole(role);
+        _;
+    }
+
+function _checkRole(bytes32 role) internal view virtual {
+        _checkRole(role, _msgSender());
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _checkRole(bytes32 role, address account) internal view virtual {
+        if (!hasRole(role, account)) {
+            revert AccessControlUnauthorizedAccount(account, role);
+        }
+    }
+
+function hasRole(bytes32 role, address account) public view virtual returns (bool) {
+        return _roles[role].hasRole[account];
+    }
+
+function add(AddressSet storage set, address value) internal returns (bool) {
+        return _add(set._inner, bytes32(uint256(uint160(value))));
+    }
+
+function _add(Set storage set, bytes32 value) private returns (bool) {
+        if (!_contains(set, value)) {
+            set._values.push(value);
+            // The value is stored at length-1, but we add 1 to all indexes
+            // and use 0 as a sentinel value
+            set._positions[value] = set._values.length;
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function _contains(Set storage set, bytes32 value) private view returns (bool) {
+        return set._positions[value] != 0;
+    }
+
+function isTokenSupported(address token) external view returns (bool);
+
+function approve(address spender, uint256 value) public virtual returns (bool);

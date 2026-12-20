@@ -1,0 +1,24 @@
+address private _owner;
+
+uint256 public constant BASIS_POINTS = 10000;
+
+uint256 public fee;
+
+function setFee(uint256 _fee) public onlyOwner {
+        require(_fee < BASIS_POINTS, "max fee");
+        fee = _fee;
+        emit UpdateFee(_fee);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

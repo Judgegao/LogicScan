@@ -1,0 +1,23 @@
+mapping(address => bool) internal _admins;
+
+function transfer(
+    address token,
+    address to,
+    uint256 amount
+  ) external onlyAdmin returns (bool) {
+    return IBEP20(token).transfer(to, amount);
+  }
+
+modifier onlyAdmin() {
+    require(_admins[_msgSender()], "Ownable: caller is not the owner");
+    _;
+  }
+
+function _msgSender() internal view returns (address payable) {
+    return payable(msg.sender);
+  }
+
+function transfer(
+    address recipient,
+    uint256 amount
+  ) external virtual returns (bool);

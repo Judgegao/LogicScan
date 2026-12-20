@@ -1,0 +1,24 @@
+address private _owner;
+
+address public override nonStakersAddress;
+
+function updateNonStakersAddress(address _nonStakers) external override onlyOwner {
+    if (address(_nonStakers) == address(0)) revert ZeroArgument();
+    if (nonStakersAddress == _nonStakers) revert InvalidArgument();
+
+    emit NonStakerAddressUpdated(nonStakersAddress, _nonStakers);
+    nonStakersAddress = _nonStakers;
+  }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

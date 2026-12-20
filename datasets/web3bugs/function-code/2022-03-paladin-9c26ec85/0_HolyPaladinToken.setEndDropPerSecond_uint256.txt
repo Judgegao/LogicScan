@@ -1,0 +1,21 @@
+uint256 public endDropPerSecond;
+
+address private _owner;
+
+function setEndDropPerSecond(uint256 newEndDropPerSecond) external onlyOwner {
+        if(block.timestamp < startDropTimestamp + dropDecreaseDuration) revert DecreaseDurationNotOver();
+        endDropPerSecond = newEndDropPerSecond;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

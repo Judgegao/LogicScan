@@ -1,0 +1,25 @@
+address private _owner;
+
+IStrategyController private _strategyController;
+
+function setStrategyController(IStrategyController _newStrategyController)
+        external
+        override
+        onlyOwner
+    {
+        _strategyController = _newStrategyController;
+        emit StrategyControllerChanged(address(_strategyController));
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

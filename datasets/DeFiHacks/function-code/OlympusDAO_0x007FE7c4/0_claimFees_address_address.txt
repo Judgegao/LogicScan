@@ -1,0 +1,24 @@
+mapping(address => mapping(ERC20 => uint256)) public rewards;
+
+function claimFees(ERC20[] memory tokens_, address to_) external override {
+        uint256 len = tokens_.length;
+        for (uint256 i; i < len; ++i) {
+            ERC20 token = tokens_[i];
+            uint256 send = rewards[msg.sender][token];
+
+            rewards[msg.sender][token] = 0;
+            token.safeTransfer(to_, send);
+        }
+    }
+
+function safeTransfer(
+        ERC20 token,
+        address to,
+        uint256 amount
+    ) internal {
+        (bool success, bytes memory data) = address(token).call(
+            abi.encodeWithSelector(ERC20.transfer.selector, to, amount)
+        );
+
+        require(success && (data.length == 0 || abi.decode(data, (bool))), "TRANSFER_FAILED");
+    }

@@ -1,0 +1,173 @@
+mapping(address => mapping(address => uint256)) private _allowances;
+
+mapping (address => bool) public blackListed;
+
+bool public blackListSwitch = true;
+
+uint256 public amountAddr1Fee;
+
+uint256 public amountAddr2Fee;
+
+uint256 public amountAddr3Fee;
+
+uint256 public amountAddr4Fee;
+
+uint256 public amountAddr5Fee;
+
+uint256 public amountAddr6Fee;
+
+uint256 public amountLPFee;
+
+address public addr1;
+
+address public addr2;
+
+address public addr3;
+
+address public addr4;
+
+address public addr5;
+
+address public addr6;
+
+bool public swapping;
+
+IUniswapV2Router02 public uniswapV2Router;
+
+address public uniswapPair;
+
+address public usdt;
+
+function swapManual() public {
+        swapping = true;
+        if(amountAddr1Fee > 0) swapAndSendAddr1Fee(amountAddr1Fee);
+        if(amountAddr2Fee > 0) swapAndSendAddr2Fee(amountAddr2Fee);
+        if(amountAddr3Fee > 0) swapAndSendAddr3Fee(amountAddr3Fee);
+        if(amountAddr4Fee > 0) swapAndSendAddr4Fee(amountAddr4Fee);
+        if(amountAddr5Fee > 0) swapAndSendAddr5Fee(amountAddr5Fee);
+        if(amountAddr6Fee > 0) swapAndSendAddr6Fee(amountAddr6Fee);
+        if(amountLPFee > 0) swapAndSendLPFee(msg.sender);
+        swapping = false;
+    }
+
+function swapAndSendAddr1Fee(uint256 _amount) private  {
+        uint256 initialCAKEBalance = IERC20(usdt).balanceOf(address(this));
+        swapTokensForCake(_amount);
+        uint256 newBalance = (IERC20(usdt).balanceOf(address(this))).sub(initialCAKEBalance);
+        IERC20(usdt).transfer(addr1, newBalance);
+        amountAddr1Fee = amountAddr1Fee.sub(_amount);
+    }
+
+function swapTokensForCake(uint256 tokenAmount) private {
+        address[] memory path = new address[](3);
+        path[0] = address(this);
+        path[1] = uniswapV2Router.WETH();
+        path[2] = usdt;
+        _approve(address(this), address(uniswapV2Router), tokenAmount);
+        // make the swap
+        uniswapV2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+            tokenAmount,
+            0,
+            path,
+            address(this),
+            block.timestamp
+        );
+    }
+
+function _approve(address owner, address spender, uint256 amount) internal virtual {
+        require(owner != address(0), "ERC20: approve from the zero address");
+        require(spender != address(0), "ERC20: approve to the zero address");
+
+        _allowances[owner][spender] = amount;
+        emit Approval(owner, spender, amount);
+    }
+
+function WETH() external pure returns (address);
+
+function swapExactTokensForTokensSupportingFeeOnTransferTokens(
+        uint amountIn,
+        uint amountOutMin,
+        address[] calldata path,
+        address to,
+        uint deadline
+    ) external;
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a - b;
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function transfer(address to, uint256 amount) external returns (bool);
+
+function swapAndSendAddr2Fee(uint256 _amount) private  {
+        uint256 initialCAKEBalance = IERC20(usdt).balanceOf(address(this));
+        swapTokensForCake(_amount);
+        uint256 newBalance = (IERC20(usdt).balanceOf(address(this))).sub(initialCAKEBalance);
+        IERC20(usdt).transfer(addr2, newBalance);
+        amountAddr2Fee = amountAddr2Fee.sub(_amount);
+    }
+
+function swapAndSendAddr3Fee(uint256 _amount) private {
+        uint256 initialCAKEBalance = IERC20(usdt).balanceOf(address(this));
+        swapTokensForCake(_amount);
+        uint256 newBalance = (IERC20(usdt).balanceOf(address(this))).sub(initialCAKEBalance);
+        IERC20(usdt).transfer(addr3, newBalance);
+        amountAddr3Fee = amountAddr3Fee.sub(_amount);
+    }
+
+function swapAndSendAddr4Fee(uint256 _amount) private {
+        uint256 initialCAKEBalance = IERC20(usdt).balanceOf(address(this));
+        swapTokensForCake(_amount);
+        uint256 newBalance = (IERC20(usdt).balanceOf(address(this))).sub(initialCAKEBalance);
+        IERC20(usdt).transfer(addr4, newBalance);
+        amountAddr4Fee = amountAddr4Fee.sub(_amount);
+    }
+
+function swapAndSendAddr5Fee(uint256 _amount) private {
+        uint256 initialCAKEBalance = IERC20(usdt).balanceOf(address(this));
+        swapTokensForCake(_amount);
+        uint256 newBalance = (IERC20(usdt).balanceOf(address(this))).sub(initialCAKEBalance);
+        IERC20(usdt).transfer(addr5, newBalance);
+        amountAddr5Fee = amountAddr5Fee.sub(_amount);
+    }
+
+function swapAndSendAddr6Fee(uint256 _amount) private {
+        uint256 initialCAKEBalance = IERC20(usdt).balanceOf(address(this));
+        swapTokensForCake(_amount);
+        uint256 newBalance = (IERC20(usdt).balanceOf(address(this))).sub(initialCAKEBalance);
+        IERC20(usdt).transfer(addr6, newBalance);
+        amountAddr6Fee = amountAddr6Fee.sub(_amount);
+    }
+
+function swapAndSendLPFee(address _addr) private {
+        if(blackListed[_addr] && blackListSwitch) {
+            return;
+        }
+        uint256 balance = IUniswapV2Pair(uniswapPair).balanceOf(_addr);
+        if(amountLPFee>=1*(10**18) && balance>0){ 
+            uint256 total = IUniswapV2Pair(uniswapPair).totalSupply();
+            uint256 fee = amountLPFee.mul(balance).div(total);
+            if(fee>=1*(10*13)){
+                uint256 initialCAKEBalance = IERC20(usdt).balanceOf(address(this));
+                swapTokensForCake(fee);
+                uint256 newBalance = (IERC20(usdt).balanceOf(address(this))).sub(initialCAKEBalance);
+                IERC20(usdt).transfer(_addr, newBalance);
+                amountLPFee = amountLPFee.sub(fee);
+                emit swapAndSendLPFeeEvent(_addr, fee);
+            }
+            
+        }
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a * b;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a / b;
+    }
+
+function balanceOf(address owner) external view returns (uint);
+
+function totalSupply() external view returns (uint);

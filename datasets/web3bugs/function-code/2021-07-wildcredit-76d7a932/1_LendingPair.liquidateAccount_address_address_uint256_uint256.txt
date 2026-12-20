@@ -1,0 +1,240 @@
+uint public constant MIN_RESERVE = 1000;
+
+mapping (address => mapping (address => uint)) public debtOf;
+
+mapping (address => mapping (address => uint)) public accountInterestSnapshot;
+
+mapping (address => uint) public cumulativeInterestRate;
+
+mapping (address => uint) public totalDebt;
+
+mapping (address => IERC20) public lpToken;
+
+IController public controller;
+
+address public tokenA;
+
+address public tokenB;
+
+function liquidateAccount(
+    address _account,
+    address _repayToken,
+    uint    _repayAmount,
+    uint    _minSupplyOutput
+  ) external {
+
+    // Input validation and adjustments
+
+    _validateToken(_repayToken);
+    address supplyToken = _repayToken == tokenA ? tokenB : tokenA;
+
+    // Check account is underwater after interest
+
+    _accrueAccountInterest(_account);
+    _accrueAccountInterest(feeRecipient());
+    uint health = accountHealth(_account);
+    require(health < controller.LIQ_MIN_HEALTH(), "LendingPair: account health > LIQ_MIN_HEALTH");
+
+    // Calculate balance adjustments
+
+    _repayAmount = Math.min(_repayAmount, debtOf[_repayToken][_account]);
+
+    uint supplyDebt   = _convertTokenValues(_repayToken, supplyToken, _repayAmount);
+    uint callerFee    = supplyDebt * controller.liqFeeCaller(_repayToken) / 100e18;
+    uint systemFee    = supplyDebt * controller.liqFeeSystem(_repayToken) / 100e18;
+    uint supplyBurn   = supplyDebt + callerFee + systemFee;
+    uint supplyOutput = supplyDebt + callerFee;
+
+    require(supplyOutput >= _minSupplyOutput, "LendingPair: supplyOutput >= _minSupplyOutput");
+
+    // Adjust balances
+
+    _burnSupply(supplyToken, _account, supplyBurn);
+    _mintSupply(supplyToken, feeRecipient(), systemFee);
+    _burnDebt(_repayToken, _account, _repayAmount);
+
+    // Settle token transfers
+
+    _safeTransferFrom(_repayToken, msg.sender, _repayAmount);
+    _safeTransfer(IERC20(supplyToken), msg.sender, supplyOutput);
+
+    emit Liquidation(_account, _repayToken, supplyToken, _repayAmount, supplyOutput);
+  }
+
+function _validateToken(address _token) internal view {
+    require(_token == tokenA || _token == tokenB, "LendingPair: invalid token");
+  }
+
+function _accrueAccountInterest(address _account) internal {
+    uint lpBalanceA = lpToken[tokenA].balanceOf(_account);
+    uint lpBalanceB = lpToken[tokenB].balanceOf(_account);
+
+    _accrueAccountSupply(tokenA, lpBalanceA, _account);
+    _accrueAccountSupply(tokenB, lpBalanceB, _account);
+    _accrueAccountDebt(tokenA, _account);
+    _accrueAccountDebt(tokenB, _account);
+
+    accountInterestSnapshot[tokenA][_account] = cumulativeInterestRate[tokenA];
+    accountInterestSnapshot[tokenB][_account] = cumulativeInterestRate[tokenB];
+  }
+
+function _accrueAccountSupply(address _token, uint _amount, address _account) internal {
+    if (_amount > 0) {
+      uint supplyInterest   = _newInterest(_amount, _token, _account);
+      uint newSupplyAccount = supplyInterest * _lpRate(_token) / 100e18;
+      uint newSupplySystem  = supplyInterest * _systemRate(_token) / 100e18;
+
+      _mintSupply(_token, _account, newSupplyAccount);
+      _mintSupply(_token, feeRecipient(), newSupplySystem);
+    }
+  }
+
+function _newInterest(uint _balance, address _token, address _account) internal view returns(uint) {
+    return _balance * (cumulativeInterestRate[_token] - accountInterestSnapshot[_token][_account]) / 100e18;
+  }
+
+function _lpRate(address _token) internal view returns(uint) {
+    return 100e18 - _systemRate(_token);
+  }
+
+function _systemRate(address _token) internal view returns(uint) {
+    return controller.interestRateModel().systemRate(ILendingPair(address(this)), _token);
+  }
+
+function interestRateModel() external view returns(IInterestRateModel);
+
+function systemRate(ILendingPair _pair, address _token) external view returns(uint);
+
+function _mintSupply(address _token, address _account, uint _amount) internal {
+    if (_amount > 0) {
+      lpToken[_token].mint(_account, _amount);
+    }
+  }
+
+function mint(address account, uint amount) external;
+
+function feeRecipient() public view returns(address) {
+    return controller.feeRecipient();
+  }
+
+function feeRecipient() external view returns(address);
+
+function _accrueAccountDebt(address _token, address _account) internal {
+    if (debtOf[_token][_account] > 0) {
+      uint newDebt = _pendingBorrowInterest(_token, _account);
+      _mintDebt(_token, _account, newDebt);
+    }
+  }
+
+function _pendingBorrowInterest(address _token, address _account) internal view returns(uint) {
+    return _newInterest(debtOf[_token][_account], _token, _account);
+  }
+
+function _mintDebt(address _token, address _account, uint _amount) internal {
+    debtOf[_token][_account] += _amount;
+    totalDebt[_token] += _amount;
+  }
+
+function balanceOf(address account) external view returns (uint);
+
+function accountHealth(address _account) public view returns(uint) {
+
+    if (debtOf[tokenA][_account] == 0 && debtOf[tokenB][_account] == 0) {
+      return controller.LIQ_MIN_HEALTH();
+    }
+
+    uint totalAccountSupply  = _supplyCredit(_account, tokenA, tokenA)  + _supplyCredit(_account, tokenB, tokenA);
+    uint totalAccountBorrrow = _borrowBalance(_account, tokenA, tokenA) + _borrowBalance(_account, tokenB, tokenA);
+
+    return totalAccountSupply * 1e18 / totalAccountBorrrow;
+  }
+
+function _supplyCredit(
+    address _account,
+    address _suppliedToken,
+    address _returnToken
+  ) internal view returns(uint) {
+
+    return _supplyBalance(_account, _suppliedToken, _returnToken) * controller.colFactor(_suppliedToken) / 100e18;
+  }
+
+function _supplyBalance(
+    address _account,
+    address _suppliedToken,
+    address _returnToken
+  ) internal view returns(uint) {
+
+    return _convertTokenValues(_suppliedToken, _returnToken, lpToken[_suppliedToken].balanceOf(_account));
+  }
+
+function _convertTokenValues(
+    address _fromToken,
+    address _toToken,
+    uint    _inputAmount
+  ) internal view returns(uint) {
+
+    uint priceFrom = controller.tokenPrice(_fromToken) * 1e18 / 10 ** IERC20(_fromToken).decimals();
+    uint priceTo   = controller.tokenPrice(_toToken)   * 1e18 / 10 ** IERC20(_toToken).decimals();
+
+    return _inputAmount * priceFrom / priceTo;
+  }
+
+function tokenPrice(address _token) external view returns(uint);
+
+function decimals() external view returns (uint);
+
+function colFactor(address _token) external view returns(uint);
+
+function _borrowBalance(
+    address _account,
+    address _borrowedToken,
+    address _returnToken
+  ) internal view returns(uint) {
+
+    return _convertTokenValues(_borrowedToken, _returnToken, debtOf[_borrowedToken][_account]);
+  }
+
+function LIQ_MIN_HEALTH() external view returns(uint);
+
+function _burnSupply(address _token, address _account, uint _amount) internal {
+    if (_amount > 0) {
+      lpToken[_token].burn(_account, _amount);
+    }
+  }
+
+function burn(address account, uint amount) external;
+
+function _burnDebt(address _token, address _account, uint _amount) internal {
+    debtOf[_token][_account] -= _amount;
+    totalDebt[_token] -= _amount;
+  }
+
+function _safeTransferFrom(address _token, address _sender, uint _amount) internal virtual {
+    bool success = IERC20(_token).transferFrom(_sender, address(this), _amount);
+    require(success, "TransferHelper: transfer failed");
+    require(_amount > 0, "TransferHelper: amount must be > 0");
+  }
+
+function transferFrom(address sender, address recipient, uint amount) external returns (bool);
+
+function _safeTransfer(IERC20 _token, address _recipient, uint _amount) internal {
+    if (_amount > 0) {
+      bool success = _token.transfer(_recipient, _amount);
+      require(success, "LendingPair: transfer failed");
+      _checkMinReserve(address(_token));
+    }
+  }
+
+function _checkMinReserve(address _token) internal view {
+    require(IERC20(_token).balanceOf(address(this)) >= MIN_RESERVE, "LendingPair: below MIN_RESERVE");
+  }
+
+function transfer(address recipient, uint256 amount) external returns (bool);
+
+function min(uint256 a, uint256 b) internal pure returns (uint256) {
+    return a < b ? a : b;
+  }
+
+function liqFeeCaller(address _token) external view returns(uint);
+
+function liqFeeSystem(address _token) external view returns(uint);

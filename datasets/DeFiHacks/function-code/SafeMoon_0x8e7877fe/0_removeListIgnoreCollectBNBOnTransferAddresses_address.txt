@@ -1,0 +1,27 @@
+address private _owner;
+
+mapping(address => bool) public listIgnoreCollectBNBAddresses;
+
+function removeListIgnoreCollectBNBOnTransferAddresses(address[] calldata _addresses) external onlyOwner {
+        uint256 len = _addresses.length;
+        for (uint256 i = 0; i < len; i++) {
+            address addr = _addresses[i];
+            if (!listIgnoreCollectBNBAddresses[addr]) continue;
+
+            listIgnoreCollectBNBAddresses[addr] = false;
+            emit RemoveIgnoreCollectBNBAddress(addr);
+        }
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

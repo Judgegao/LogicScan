@@ -1,0 +1,50 @@
+IWhitelist whitelist;
+
+struct newColls {
+        // tokens and amounts should be the same length
+        address[] tokens;
+        uint256[] amounts;
+    }
+
+newColls internal totalColl;
+
+function receiveCollateral(address[] memory _tokens, uint256[] memory _amounts)
+        external
+        override
+    {
+        totalColl.amounts = _leftSumColls(totalColl, _tokens, _amounts);
+        emit StabilityPoolBalancesUpdated(_tokens, _amounts);
+    }
+
+function _leftSumColls(
+        newColls memory _coll1,
+        address[] memory _tokens,
+        uint256[] memory _amounts
+    ) internal view returns (uint[] memory) {
+        uint[] memory sumAmounts = _getArrayCopy(_coll1.amounts);
+
+        // assumes that sumAmounts length = whitelist tokens length.
+        for (uint256 i = 0; i < _tokens.length; i++) {
+            uint tokenIndex = whitelist.getIndex(_tokens[i]);
+            sumAmounts[tokenIndex] = sumAmounts[tokenIndex].add(_amounts[i]);
+        }
+
+        return sumAmounts;
+    }
+
+function _getArrayCopy(uint[] memory _arr) internal pure returns (uint[] memory){
+        uint[] memory copy = new uint[](_arr.length);
+        for (uint i = 0; i < _arr.length; i++) {
+            copy[i] = _arr[i];
+        }
+        return copy;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+
+        return c;
+    }
+
+function getIndex(address _collateral) external view returns (uint256);

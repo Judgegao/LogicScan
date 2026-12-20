@@ -1,0 +1,28 @@
+address private _owner;
+
+function selfApprove(
+        IERC20 _token,
+        address _spender,
+        uint256 _amount
+    ) public onlyOwner {
+        _token.approve(_spender, _amount);
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function approve(address spender, uint256 amount) external returns (bool);

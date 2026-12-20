@@ -1,0 +1,69 @@
+uint public pooledVADER;
+
+uint public pooledUSDV;
+
+address public VADER;
+
+address public USDV;
+
+mapping(address => uint) public mapToken_baseAmount;
+
+mapping(address => uint) public mapToken_tokenAmount;
+
+function swap(address base, address token, address member, bool toBase) external returns (uint outputAmount) {
+        if(toBase){
+            uint _actualInput = getAddedAmount(token, token);
+            outputAmount = iUTILS(UTILS()).calcSwapOutput(_actualInput, mapToken_tokenAmount[token], mapToken_baseAmount[token]);
+            uint _swapFee = iUTILS(UTILS()).calcSwapFee(_actualInput, mapToken_tokenAmount[token], mapToken_baseAmount[token]);
+            mapToken_tokenAmount[token] += _actualInput;
+            mapToken_baseAmount[token] -= outputAmount;
+            emit Swap(member, token, _actualInput, base, outputAmount, _swapFee);
+            transferOut(base, outputAmount, member);
+        } else {
+            uint _actualInput = getAddedAmount(base, token);
+            outputAmount = iUTILS(UTILS()).calcSwapOutput(_actualInput, mapToken_baseAmount[token], mapToken_tokenAmount[token]);
+            uint _swapFee = iUTILS(UTILS()).calcSwapFee(_actualInput, mapToken_baseAmount[token], mapToken_tokenAmount[token]);
+            mapToken_baseAmount[token] += _actualInput;
+            mapToken_tokenAmount[token] -= outputAmount;
+            emit Swap(member, base, _actualInput, token, outputAmount, _swapFee);
+            transferOut(token, outputAmount, member);
+        }
+    }
+
+function getAddedAmount(address _token, address _pool) internal returns(uint addedAmount) {
+        uint _balance = iERC20(_token).balanceOf(address(this));
+        if(_token == VADER && _pool != VADER){  // Want to know added VADER
+            addedAmount = _balance - pooledVADER;
+            pooledVADER = pooledVADER + addedAmount;
+        } else if(_token == USDV) {             // Want to know added USDV
+            addedAmount = _balance - pooledUSDV;
+            pooledUSDV = pooledUSDV + addedAmount;
+        } else {                                // Want to know added Asset/Anchor
+            addedAmount = _balance - mapToken_tokenAmount[_pool];
+        }
+    }
+
+function balanceOf(address account) external view returns (uint);
+
+function UTILS() public view returns(address){
+        return iVADER(VADER).UTILS();
+    }
+
+function UTILS() external view returns (address);
+
+function transferOut(address _token, uint _amount, address _recipient) internal {
+        if(_token == VADER){
+            pooledVADER = pooledVADER - _amount; // Accounting
+        } else if(_token == USDV) {
+            pooledUSDV = pooledUSDV - _amount;  // Accounting
+        }
+        if(_recipient != address(this)){
+            iERC20(_token).transfer(_recipient, _amount);
+        }
+    }
+
+function transfer(address, uint) external returns (bool);
+
+function calcSwapOutput(uint x, uint X, uint Y) external pure returns (uint);
+
+function calcSwapFee(uint x, uint X, uint Y) external pure returns (uint);

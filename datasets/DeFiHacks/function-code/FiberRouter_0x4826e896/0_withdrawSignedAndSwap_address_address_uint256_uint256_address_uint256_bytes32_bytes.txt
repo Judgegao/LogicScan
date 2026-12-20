@@ -1,0 +1,58 @@
+address public pool;
+
+function withdrawSignedAndSwap(
+        address to,
+        address swapRouter,
+        uint256 amountIn,
+        uint256 amountOutMin, // amountOutMin on uniswap
+        address[] calldata path,
+        uint256 deadline,
+        bytes32 salt,
+        bytes memory multiSignature
+    ) external {
+        require(path.length > 1, "BR: path too short");
+        FundManager(pool).withdrawSigned(
+            path[0],
+            to,
+            amountIn,
+            salt,
+            multiSignature
+        );
+        amountIn = IERC20(path[0]).balanceOf(address(this)); // Actual amount received
+        IERC20(path[0]).approve(swapRouter, amountIn);
+        IUniswapV2Router02(swapRouter)
+            .swapExactTokensForTokensSupportingFeeOnTransferTokens(
+                amountIn,
+                amountOutMin,
+                path,
+                to,
+                deadline
+            );
+        emit Withdraw(
+            path[path.length - 1],
+            to,
+            amountOutMin,
+            salt,
+            multiSignature
+        );
+    }
+
+function withdrawSigned(
+        address token,
+        address payee,
+        uint256 amount,
+        bytes32 salt,
+        bytes memory signature
+    ) external onlyRouter returns (uint256);
+
+function balanceOf(address account) external view returns (uint256);
+
+function approve(address spender, uint256 amount) external returns (bool);
+
+function swapExactTokensForTokensSupportingFeeOnTransferTokens(
+        uint amountIn,
+        uint amountOutMin,
+        address[] calldata path,
+        address to,
+        uint deadline
+    ) external;

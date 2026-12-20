@@ -1,0 +1,26 @@
+address public recoveryAdmin;
+
+address private recoveryAdminCandidate;
+
+bytes32 private recoveryAdminKeyHash;
+
+function transferRecoveryAdminOwnership(
+        address candidate,
+        bytes32 keyHash
+    ) external override onlyRecoveryAdmin {
+        recoveryAdminCandidate = candidate;
+        recoveryAdminKeyHash = keyHash;
+        emit NewRecoveryAdminProposal(candidate);
+    }
+
+modifier onlyRecoveryAdmin() {
+        require(
+            _msgSender() == recoveryAdmin,
+            "LERC20: Must be recovery admin"
+        );
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

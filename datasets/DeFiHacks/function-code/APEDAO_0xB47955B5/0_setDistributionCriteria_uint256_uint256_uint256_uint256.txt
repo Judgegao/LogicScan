@@ -1,0 +1,21 @@
+mapping(address => bool) public operators;
+
+uint256 public minPeriod = 1 minutes;
+
+uint256 public minDistribution = 1 * 1e18;
+
+uint256 public minDistributionForNFT = 0.58 * 1e18;
+
+uint256 public numTokenToSwapUsdt = 0.1 * 1e18;
+
+function setDistributionCriteria( uint256 _minPeriod, uint256 _minDistribution,uint256 _minDistributionForNFT, uint256 _numTokenToSwapUsdt) public onlyOperator {
+        minPeriod = _minPeriod;
+        minDistribution = _minDistribution;
+        minDistributionForNFT = _minDistributionForNFT;
+        numTokenToSwapUsdt = _numTokenToSwapUsdt;
+    }
+
+modifier onlyOperator() {
+        require(operators[msg.sender], "Operator: caller is not the operator");
+        _;
+    }

@@ -1,0 +1,307 @@
+bool public isAlive;
+
+struct Key {
+    uint tokenId;
+    uint expirationTimestamp;
+  }
+
+mapping (address => Key) internal keyByOwner;
+
+mapping (uint => address) internal _ownerOf;
+
+address[] public owners;
+
+mapping (uint => address) public keyManagerOf;
+
+mapping (uint => address) private approved;
+
+mapping (address => mapping (address => bool)) private managerToOperatorApproved;
+
+uint internal constant BASIS_POINTS_DEN = 10000;
+
+bytes4 private constant _ERC721_RECEIVED = 0x150b7a02;
+
+uint public transferFeeBasisPoints;
+
+function safeTransferFrom(
+    address _from,
+    address _to,
+    uint _tokenId
+  )
+    public
+  {
+    safeTransferFrom(_from, _to, _tokenId, '');
+  }
+
+function safeTransferFrom(
+    address _from,
+    address _to,
+    uint _tokenId,
+    bytes memory _data
+  )
+    public
+  {
+    transferFrom(_from, _to, _tokenId);
+    require(_checkOnERC721Received(_from, _to, _tokenId, _data), 'NON_COMPLIANT_ERC721_RECEIVER');
+
+  }
+
+function transferFrom(
+    address _from,
+    address _recipient,
+    uint _tokenId
+  )
+    public
+    onlyIfAlive
+    hasValidKey(_from)
+    onlyKeyManagerOrApproved(_tokenId)
+  {
+    require(ownerOf(_tokenId) == _from, 'TRANSFER_FROM: NOT_KEY_OWNER');
+    require(transferFeeBasisPoints < BASIS_POINTS_DEN, 'KEY_TRANSFERS_DISABLED');
+    require(_recipient != address(0), 'INVALID_ADDRESS');
+    uint fee = getTransferFee(_from, 0);
+
+    Key storage fromKey = keyByOwner[_from];
+    Key storage toKey = keyByOwner[_recipient];
+
+    uint previousExpiration = toKey.expirationTimestamp;
+    // subtract the fee from the senders key before the transfer
+    _timeMachine(_tokenId, fee, false);
+
+    if (toKey.tokenId == 0) {
+      toKey.tokenId = _tokenId;
+      _recordOwner(_recipient, _tokenId);
+      // Clear any previous approvals
+      _clearApproval(_tokenId);
+    }
+
+    if (previousExpiration <= block.timestamp) {
+      // The recipient did not have a key, or had a key but it expired. The new expiration is the sender's key expiration
+      // An expired key is no longer a valid key, so the new tokenID is the sender's tokenID
+      toKey.expirationTimestamp = fromKey.expirationTimestamp;
+      toKey.tokenId = _tokenId;
+
+      // Reset the key Manager to the key owner
+      _setKeyManagerOf(_tokenId, address(0));
+
+      _recordOwner(_recipient, _tokenId);
+    } else {
+      // The recipient has a non expired key. We just add them the corresponding remaining time
+      // SafeSub is not required since the if confirms `previousExpiration - block.timestamp` cannot underflow
+      toKey.expirationTimestamp = fromKey.expirationTimestamp + previousExpiration - block.timestamp;
+    }
+
+    // Effectively expiring the key for the previous owner
+    fromKey.expirationTimestamp = block.timestamp;
+
+    // Set the tokenID to 0 for the previous owner to avoid duplicates
+    fromKey.tokenId = 0;
+
+    // trigger event
+    emit Transfer(
+      _from,
+      _recipient,
+      _tokenId
+    );
+  }
+
+function ownerOf(
+    uint _tokenId
+  ) public view
+    returns(address)
+  {
+    return _ownerOf[_tokenId];
+  }
+
+function getTransferFee(
+    address _keyOwner,
+    uint _time
+  )
+    public view
+    returns (uint)
+  {
+    if(! getHasValidKey(_keyOwner)) {
+      return 0;
+    } else {
+      Key storage key = keyByOwner[_keyOwner];
+      uint timeToTransfer;
+      uint fee;
+      // Math: safeSub is not required since `hasValidKey` confirms timeToTransfer is positive
+      // this is for standard key transfers
+      if(_time == 0) {
+        timeToTransfer = key.expirationTimestamp - block.timestamp;
+      } else {
+        timeToTransfer = _time;
+      }
+      fee = timeToTransfer * transferFeeBasisPoints / BASIS_POINTS_DEN;
+      return fee;
+    }
+  }
+
+function getHasValidKey(
+    address _keyOwner
+  )
+    public
+    view
+    returns (bool)
+  {
+    return keyByOwner[_keyOwner].expirationTimestamp > block.timestamp;
+  }
+
+function _timeMachine(
+    uint _tokenId,
+    uint256 _deltaT,
+    bool _addTime
+  ) internal
+  {
+    address tokenOwner = ownerOf(_tokenId);
+    require(tokenOwner != address(0), 'NON_EXISTENT_KEY');
+    Key storage key = keyByOwner[tokenOwner];
+    uint formerTimestamp = key.expirationTimestamp;
+    bool validKey = getHasValidKey(tokenOwner);
+    if(_addTime) {
+      if(validKey) {
+        key.expirationTimestamp = formerTimestamp + _deltaT;
+      } else {
+        key.expirationTimestamp = block.timestamp + _deltaT;
+      }
+    } else {
+      key.expirationTimestamp = formerTimestamp - _deltaT;
+    }
+    emit ExpirationChanged(_tokenId, _deltaT, _addTime);
+  }
+
+function _recordOwner(
+    address _keyOwner,
+    uint _tokenId
+  ) internal
+  {
+    if (ownerOf(_tokenId) != _keyOwner) {
+      // TODO: this may include duplicate entries
+      owners.push(_keyOwner);
+      // We register the owner of the tokenID
+      _ownerOf[_tokenId] = _keyOwner;
+    }
+  }
+
+function _clearApproval(
+    uint256 _tokenId
+  ) internal
+  {
+    if (approved[_tokenId] != address(0)) {
+      approved[_tokenId] = address(0);
+    }
+  }
+
+function _setKeyManagerOf(
+    uint _tokenId,
+    address _keyManager
+  ) internal
+  {
+    if(keyManagerOf[_tokenId] != _keyManager) {
+      keyManagerOf[_tokenId] = _keyManager;
+      _clearApproval(_tokenId);
+      emit KeyManagerChanged(_tokenId, address(0));
+    }
+  }
+
+modifier onlyIfAlive() {
+    require(isAlive, 'LOCK_DEPRECATED');
+    _;
+  }
+
+modifier hasValidKey(
+    address _user
+  ) {
+    require(
+      getHasValidKey(_user), 'KEY_NOT_VALID'
+    );
+    _;
+  }
+
+modifier onlyKeyManagerOrApproved(
+    uint _tokenId
+  )
+  {
+    require(
+      _isKeyManager(_tokenId, msg.sender) ||
+      _isApproved(_tokenId, msg.sender) ||
+      isApprovedForAll(_ownerOf[_tokenId], msg.sender),
+      'ONLY_KEY_MANAGER_OR_APPROVED'
+    );
+    _;
+  }
+
+function _isKeyManager(
+    uint _tokenId,
+    address _keyManager
+  ) internal view
+    returns (bool)
+  {
+    if(keyManagerOf[_tokenId] == _keyManager ||
+      (keyManagerOf[_tokenId] == address(0) && ownerOf(_tokenId) == _keyManager)) {
+      return true;
+    } else {
+      return false;
+    }
+  }
+
+function _isApproved(
+    uint _tokenId,
+    address _user
+  ) internal view
+    returns (bool)
+  {
+    return approved[_tokenId] == _user;
+  }
+
+function isApprovedForAll(
+    address _owner,
+    address _operator
+  ) public view
+    returns (bool)
+  {
+    uint tokenId = keyByOwner[_owner].tokenId;
+    address keyManager = keyManagerOf[tokenId];
+    if(keyManager == address(0)) {
+      return managerToOperatorApproved[_owner][_operator];
+    } else {
+      return managerToOperatorApproved[keyManager][_operator];
+    }
+  }
+
+function _checkOnERC721Received(
+    address from,
+    address to,
+    uint256 tokenId,
+    bytes memory _data
+  )
+    internal
+    returns (bool)
+  {
+    if (!to.isContract()) {
+      return true;
+    }
+    bytes4 retval = IERC721ReceiverUpgradeable(to).onERC721Received(
+      msg.sender, from, tokenId, _data);
+    return (retval == _ERC721_RECEIVED);
+  }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize, which returns 0 for contracts in
+        // construction, since the code is only stored at the end of the
+        // constructor execution.
+
+        uint256 size;
+        assembly {
+            size := extcodesize(account)
+        }
+        return size > 0;
+    }
+
+function onERC721Received(
+        address operator,
+        address from,
+        uint256 tokenId,
+        bytes calldata data
+    ) external returns (bytes4);

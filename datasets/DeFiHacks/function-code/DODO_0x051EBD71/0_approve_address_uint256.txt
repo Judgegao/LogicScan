@@ -1,0 +1,15 @@
+mapping(address => mapping(address => uint256)) internal _ALLOWED_;
+
+function approve(address spender, uint256 amount) public returns (bool) {
+        _approve(msg.sender, spender, amount);
+        return true;
+    }
+
+function _approve(
+        address owner,
+        address spender,
+        uint256 amount
+    ) private {
+        _ALLOWED_[owner][spender] = amount;
+        emit Approval(owner, spender, amount);
+    }

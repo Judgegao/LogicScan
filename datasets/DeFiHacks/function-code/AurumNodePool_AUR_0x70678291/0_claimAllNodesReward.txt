@@ -1,0 +1,35 @@
+struct NodeEntity {
+        uint256 nodeId;
+        uint256 creationTime;
+        uint256 lastClaimTime; 
+    }
+
+mapping(address => NodeEntity[]) private _nodesOfUser;
+
+uint256 public rewardPerDay;
+
+IERC20 public AURUM = IERC20(0x73A1163EA930A0a67dFEFB9C3713Ef0923755B78);
+
+function claimAllNodesReward() external {
+        address account = msg.sender;
+        NodeEntity[] storage nodes = _nodesOfUser[account];
+        uint256 nodesCount = nodes.length;
+        require(nodesCount > 0, "NODE: CREATIME must be higher than zero");
+        NodeEntity storage _node;
+        uint256 rewardsTotal = 0;
+        for (uint256 i = 0; i < nodesCount; i++) {
+            _node = nodes[i];
+            uint nodeReward = getNodeReward(_node);
+            rewardsTotal += nodeReward;
+            _node.lastClaimTime = block.timestamp;
+        }
+        AURUM.transfer(account, rewardsTotal);
+    }
+
+function getNodeReward(NodeEntity memory node) internal view returns (uint256) {
+        return rewardPerDay * (block.timestamp - node.lastClaimTime) / 86400;
+    }
+
+function transfer(address recipient, uint256 amount)
+        external
+        returns (bool);

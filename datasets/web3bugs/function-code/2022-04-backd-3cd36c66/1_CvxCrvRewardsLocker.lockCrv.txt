@@ -1,0 +1,73 @@
+address public constant CVX_CRV = address(0x62B9c7356A2Dc64a1969e19C23e4f579F9810Aa7);
+
+address public constant CRV = address(0xD533a949740bb3306d119CC777fa900bA034cd52);
+
+address public constant CVX_CRV_CRV_CURVE_POOL =
+        address(0x9D0464996170c6B9e75eED71c68B99dDEDf279e8);
+
+address public constant CRV_DEPOSITOR = address(0x8014595F2AB54cD7c604B00E9fb932176fDc86Ae);
+
+address public constant CVX_CRV_STAKING = address(0x3Fe65692bfCD0e6CF84cB1E7d24108E434A7587e);
+
+bool public prepareWithdrawal;
+
+int128 private constant _CRV_INDEX = 0;
+
+int128 private constant _CVX_CRV_INDEX = 1;
+
+function lockCrv() external override {
+        _lockCrv();
+    }
+
+function _lockCrv() internal {
+        if (prepareWithdrawal) return;
+
+        uint256 currentBalance = IERC20(CRV).balanceOf(address(this));
+        if (currentBalance != 0) {
+            // Checks if we can get a better rate on Curve Pool
+            uint256 amountOut = ICurveSwap(CVX_CRV_CRV_CURVE_POOL).get_dy(
+                _CRV_INDEX,
+                _CVX_CRV_INDEX,
+                currentBalance
+            );
+            if (amountOut > currentBalance) {
+                ICurveSwap(CVX_CRV_CRV_CURVE_POOL).exchange(
+                    _CRV_INDEX,
+                    _CVX_CRV_INDEX,
+                    currentBalance,
+                    0
+                );
+            } else {
+                // Swap CRV for cxvCRV and stake
+                ICrvDepositor(CRV_DEPOSITOR).deposit(currentBalance, false, address(0));
+            }
+            IRewardStaking(CVX_CRV_STAKING).stakeAll();
+            return;
+        }
+
+        if (IERC20(CVX_CRV).balanceOf(address(this)) > 0)
+            IRewardStaking(CVX_CRV_STAKING).stakeAll();
+    }
+
+function balanceOf(address account) external view returns (uint256);
+
+function get_dy(
+        int128 i,
+        int128 j,
+        uint256 _dx
+    ) external view returns (uint256);
+
+function exchange(
+        int128 from,
+        int128 to,
+        uint256 _from_amount,
+        uint256 _min_to_amount
+    ) external;
+
+function deposit(
+        uint256 _amount,
+        bool _lock,
+        address _stakeAddress
+    ) external;
+
+function stakeAll() external returns (bool);

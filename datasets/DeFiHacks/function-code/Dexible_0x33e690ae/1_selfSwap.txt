@@ -1,0 +1,751 @@
+bytes16 private constant _SYMBOLS = "0123456789abcdef";
+
+struct FeeDetails {
+
+        //the fee token to pay
+        IERC20 feeToken;
+
+        //affiliate address to pay affiliate fee
+        address affiliate;
+
+        //fee to pay affiliate
+        uint affiliatePortion;
+    }
+
+struct ExecutionRequest {
+        //account requesting this execution
+        address requester;
+
+        //fees info
+        FeeDetails fee;
+    }
+
+struct RouterRequest {
+        //router contract that handles the specific route data
+        address router;
+
+        //any spend allowance approval required
+        address spender;
+
+        //the amount to send to the router
+        TokenTypes.TokenAmount routeAmount;
+
+        //the data to use for calling the router
+        bytes routerData;
+    }
+
+struct SwapRequest {
+
+        //general execution request details
+        ExecutionTypes.ExecutionRequest executionRequest;
+
+        //input token and amount
+        TokenTypes.TokenAmount tokenIn;
+
+        //expected min output and amount
+        TokenTypes.TokenAmount tokenOut;
+
+        //array of routes to call to perform swaps
+        RouterRequest[] routes;
+    }
+
+struct SelfSwap {
+        //fee token paying in
+        IERC20 feeToken;
+
+        //input token and full amount
+        /*
+         * NOTE: it's possible to swap native asset vs. wrapped asset when self-submitting. Could
+         * use some standard "ETH" address to represent native asset and then verify value sent
+         * with txn. Then wrap that in the token for swapping as part of the trade.
+         */
+        TokenTypes.TokenAmount tokenIn;
+
+        //output token and minimum amount out expected
+        TokenTypes.TokenAmount tokenOut;
+
+        //the routers to call
+        RouterRequest[] routes;
+    }
+
+struct TokenAmount {
+        uint112 amount;
+        IERC20 token;
+    }
+
+bytes32 constant DEXIBLE_STORAGE_KEY = 0x949817a987a8e038ef345d3c9d4fd28e49d8e4e09456e57c05a8b2ce2e62866c;
+
+struct DexibleData {
+
+        //whether contract has been paused
+        bool paused;
+
+        //how much of fee goes to revshare vault
+        uint8 revshareSplitRatio;
+         
+        //standard bps fee rate
+        uint16 stdBpsRate;
+
+        //minimum fee applied regardless of tokens held
+        uint16 minBpsRate;
+
+        //min fee to charge if bps too low
+        uint112 minFeeUSD;
+        
+        //vault address
+        ICommunityVault communityVault;
+
+        //treasury address
+        address treasury;
+
+        //multi-sig that manages this contract
+        address adminMultiSig;
+
+        //the DXBL token
+        IDXBL dxblToken;
+
+        //gas oracle for arb network
+        IArbitrumGasOracle arbitrumGasOracle;
+
+        IStandardGasAdjustments stdGasAdjustment;
+
+        //whitelisted relay wallets
+        mapping(address => bool) relays;
+    }
+
+uint constant ARB = 42161;
+
+uint constant OPT = 10;
+
+IOptimismGasOracle constant optGasOracle = IOptimismGasOracle(0x420000000000000000000000000000000000000F);
+
+struct SwapMeta {
+        bool feeIsInput;
+        bool isSelfSwap;
+        //if a migration occurs during a swap, we don't want to charge
+        //the trader for the txn if possible
+        address preSwapVault;
+        uint startGas;
+        uint toProtocol;
+        uint toRevshare;
+        uint outToTrader;
+        uint outAmount;
+        uint bpsAmount;
+        uint gasAmount;
+        uint nativeGasAmount;
+        uint preDXBLBalance;
+        uint inputAmountDue;
+    }
+
+address constant CONSOLE_ADDRESS = address(0x000000000000000000636F6e736F6c652e6c6f67);
+
+function selfSwap(SwapTypes.SelfSwap calldata request) external notPaused {
+        //we create a swap request that has no affiliate attached and thus no
+        //automatic discount.
+        SwapTypes.SwapRequest memory swapReq = SwapTypes.SwapRequest({
+            executionRequest: ExecutionTypes.ExecutionRequest({
+                fee: ExecutionTypes.FeeDetails({
+                    feeToken: request.feeToken,
+                    affiliate: address(0),
+                    affiliatePortion: 0
+                }),
+                requester: msg.sender
+            }),
+            tokenIn: request.tokenIn,
+            tokenOut: request.tokenOut,
+            routes: request.routes
+        });
+        SwapMeta memory details = SwapMeta({
+            feeIsInput: false,
+            isSelfSwap: true,
+            startGas: 0,
+            preSwapVault: address(DexibleStorage.load().communityVault),
+            bpsAmount: 0,
+            gasAmount: 0,
+            nativeGasAmount: 0,
+            toProtocol: 0,
+            toRevshare: 0,
+            outToTrader: 0,
+            preDXBLBalance: 0,
+            outAmount: 0,
+            inputAmountDue: 0
+        });
+        details = this.fill(swapReq, details);
+        postFill(swapReq, details, true);
+    }
+
+modifier notPaused() {
+        require(!DexibleStorage.load().paused, "Contract operations are paused");
+        _;
+    }
+
+function load() internal pure returns (DexibleData storage ds) {
+        assembly { ds.slot := DEXIBLE_STORAGE_KEY }
+    }
+
+function postFill(SwapTypes.SwapRequest memory request, SwapMeta memory meta, bool success) internal  {
+
+        if(success) {
+            //if we succeeded, then do successful post-swap ops
+            handleSwapSuccess(request, meta); 
+        }  else {
+            //otherwise, handle as a failure
+            handleSwapFailure(request, meta);
+        }
+        //pay the relayer their gas fee if we have funds for it
+        payRelayGas(meta.nativeGasAmount);
+    }
+
+function handleSwapSuccess(SwapTypes.SwapRequest memory request, 
+                SwapMeta memory meta) internal {
+        
+        //reward trader with DXBL tokens
+        collectDXBL(request, meta.feeIsInput, meta.outAmount);
+
+        //pay fees
+        payAndDistribute(request, meta);
+    }
+
+function collectDXBL(SwapTypes.SwapRequest memory request, bool feeIsInput, uint outAmount) internal {
+        DexibleStorage.DexibleData storage dd = DexibleStorage.load();
+
+        uint value = 0;
+        if(feeIsInput) {
+            //when input, the total input amount is used to determine reward rate
+            value = request.tokenIn.amount;
+        } else {
+            //otherwise, it's the output generated from the swap
+            value = outAmount;
+        }
+        //Dexible is the only one allowed to ask the vault to mint tokens on behalf of a trader
+        //See RevshareVault for logic of minting rewards
+
+        //NOTE: a migration to a new vault could occur as part of this call. It would just 
+        //change the address of the vault in storage and all proceeds would be forwarded to 
+        //the new vault address. All minting occurs before the migration so mint rates and 
+        //token balances are all forwarded to the new vault as part of the migration. It is 
+        //possible, however, that gas estimates would not account for the migration.
+        dd.communityVault.rewardTrader(request.executionRequest.requester, address(request.executionRequest.fee.feeToken), value);
+    }
+
+function rewardTrader(address trader, address feeToken, uint amount) external;
+
+function payAndDistribute(SwapTypes.SwapRequest memory request, 
+                                SwapMeta memory meta) internal  {
+        allocateRevshareAndAffiliate(request, meta);
+        payProtocolAndTrader(request, meta);
+    }
+
+function allocateRevshareAndAffiliate(SwapTypes.SwapRequest memory request, 
+                                SwapMeta memory meta) internal view {
+
+        DexibleStorage.DexibleData storage dd = DexibleStorage.load();
+
+        //assume trader gets all output
+        meta.outToTrader = meta.outAmount;
+
+        //the bps portion of fee. 
+        meta.bpsAmount = computeBpsFee(request, meta.feeIsInput, meta.preDXBLBalance, meta.outAmount);
+    
+        //console.log("Total bps fee", payments.bpsAmount);
+        uint minFee = LibFees.computeMinFeeUnits(address(request.executionRequest.fee.feeToken));
+        if(minFee > meta.bpsAmount) {
+            //console.log("Trade too small. Charging minimum flat fee", minFee);
+            meta.bpsAmount = minFee;
+        }
+
+        //revshare pool gets portion of bps fee collected
+        meta.toRevshare = (meta.bpsAmount * dd.revshareSplitRatio) / 100;
+
+        //console.log("To revshare", meta.toRevshare);
+
+        //protocol gets remaining bps but affiliate fees come out of its portion. Will revert if
+        //Dexible miscalculated the affiliate reward portion. However, the call would revert here and
+        //Dexible relay would pay the gas fee for its mistake. Self-swap has no affiliate so no revert
+        //would happen.
+        require(request.executionRequest.fee.affiliatePortion < meta.bpsAmount-meta.toRevshare, "Miscalculated affiliate portion");
+        meta.toProtocol = (meta.bpsAmount-meta.toRevshare) - request.executionRequest.fee.affiliatePortion;
+
+        //console.log("Protocol pre-gas", meta.toProtocol);
+
+        //fees accounted for thus far
+        uint total = meta.toRevshare + meta.toProtocol + request.executionRequest.fee.affiliatePortion;
+            
+        if(!meta.feeIsInput) {
+            //this is an interim calculation. Gas fees get deducted later as well. This will
+            //also revert if insufficient output was generated to cover all fees
+            //console.log("Out amount", meta.outAmount, "Total fees so far", total);
+            if(meta.outAmount < total) {
+                revert(
+                    string(
+                        abi.encodePacked(
+                            _concatUintString("Insufficient output to pay bps fees. Required: ", total),
+                            _concatUintString(" Output amount: ", meta.outAmount)
+                        )
+                    )
+                );
+            }
+            meta.outToTrader = meta.outAmount - total;
+        } else {
+            //input debits are handled later so we keep track of what's due so far in bps fees
+            meta.inputAmountDue = total;
+        }
+    }
+
+function computeBpsFee(SwapTypes.SwapRequest memory request, bool feeIsInput, uint preDXBL, uint outAmount) internal view returns (uint) {
+        //apply any discounts
+        DexibleStorage.DexibleData storage ds = DexibleStorage.load();
+        
+        return ds.dxblToken.computeDiscountedFee(
+            IDXBL.FeeRequest({
+                trader: request.executionRequest.requester,
+                amt: feeIsInput ? request.tokenIn.amount : outAmount,
+                referred: request.executionRequest.fee.affiliate != address(0),
+                dxblBalance: preDXBL,
+                stdBpsRate: ds.stdBpsRate,
+                minBpsRate: ds.minBpsRate
+            }));
+    }
+
+function computeDiscountedFee(FeeRequest calldata request) external view returns(uint);
+
+function _concatUintString(string memory s, uint val) private pure returns(string memory) {
+        return string(abi.encodePacked(s, Strings.toString(val)));
+    }
+
+function toString(uint256 value) internal pure returns (string memory) {
+        unchecked {
+            uint256 length = Math.log10(value) + 1;
+            string memory buffer = new string(length);
+            uint256 ptr;
+            /// @solidity memory-safe-assembly
+            assembly {
+                ptr := add(buffer, add(32, length))
+            }
+            while (true) {
+                ptr--;
+                /// @solidity memory-safe-assembly
+                assembly {
+                    mstore8(ptr, byte(mod(value, 10), _SYMBOLS))
+                }
+                value /= 10;
+                if (value == 0) break;
+            }
+            return buffer;
+        }
+    }
+
+function log10(uint256 value) internal pure returns (uint256) {
+        uint256 result = 0;
+        unchecked {
+            if (value >= 10**64) {
+                value /= 10**64;
+                result += 64;
+            }
+            if (value >= 10**32) {
+                value /= 10**32;
+                result += 32;
+            }
+            if (value >= 10**16) {
+                value /= 10**16;
+                result += 16;
+            }
+            if (value >= 10**8) {
+                value /= 10**8;
+                result += 8;
+            }
+            if (value >= 10**4) {
+                value /= 10**4;
+                result += 4;
+            }
+            if (value >= 10**2) {
+                value /= 10**2;
+                result += 2;
+            }
+            if (value >= 10**1) {
+                result += 1;
+            }
+        }
+        return result;
+    }
+
+function computeMinFeeUnits(address feeToken) internal view returns (uint) {
+        DexibleStorage.DexibleData storage rs = DexibleStorage.load();
+        if(rs.minFeeUSD == 0) {
+            return 0;
+        }
+
+        //fee token price is in 30-dec units.
+        uint usdPrice = rs.communityVault.feeTokenPriceUSD(feeToken);
+
+        uint8 ftDecs = IERC20Metadata(feeToken).decimals();
+
+        //fee USD configuration is expressed in 18-decimals. Have to convert to fee-token units and 
+        //account for price units
+        uint minFeeUSD = (rs.minFeeUSD * (ftDecs != 18 ? ((10**ftDecs) / 1e18) : 1)) * LibConstants.PRICE_PRECISION;
+
+        //then simply divide to get fee token units that equate to min fee USD
+        return  minFeeUSD / usdPrice;
+    }
+
+function feeTokenPriceUSD(address feeToken) external view returns (uint);
+
+function decimals() external view returns (uint8);
+
+function payProtocolAndTrader(SwapTypes.SwapRequest memory request,
+                            SwapMeta memory meta) internal {
+        
+        DexibleStorage.DexibleData storage dd = DexibleStorage.load();
+
+        if(!meta.isSelfSwap) {
+            //If this was a relay-based swap, we need to pay treasury an estimated gas fee
+            
+            //we leave unguarded for gas savings since we know start gas is always higher 
+            //than used and will never rollover without costing an extremely large amount of $$
+            unchecked { 
+                //console.log("Start gas", meta.startGas, "Left", gasleft());
+
+                //the total gas used thus far plus some post-op buffer for transfers and events
+                uint totalGas = (meta.startGas - gasleft());
+                if(address(dd.communityVault) != meta.preSwapVault && totalGas > 200_000) {
+                    totalGas -= 200_000; //give credit for estimated migration gas
+                }
+                
+                console.log("Estimated gas used for trader gas payment", totalGas);
+                meta.nativeGasAmount = LibFees.computeGasCost(totalGas, true); //(totalGas * tx.gasprice);
+            }
+            //use price oracle in vault to get native price in fee token
+            meta.gasAmount = dd.communityVault.convertGasToFeeToken(address(request.executionRequest.fee.feeToken), meta.nativeGasAmount);
+            //console.log("Gas paid by trader in fee token", meta.gasAmount);
+
+            //add gas payment to treasury portion
+            meta.toProtocol += meta.gasAmount;
+            //console.log("Payment to protocol", meta.toProtocol);
+
+            if(!meta.feeIsInput) {
+                //if output was fee, deduct gas payment from proceeds, revert if there isn't enough output
+                //for it (should have been caught offchain before submit). We make sure the trader gets 
+                //something out of the deal by ensuring output is more than gas.
+                if(meta.outToTrader <= meta.gasAmount) {
+                    revert(
+                        string(
+                            abi.encodePacked(
+                                _concatUintString("Insufficient output to pay gas fees. Required: ", meta.gasAmount),
+                                _concatUintString(" Trader output proceeds: ", meta.outToTrader)
+                            )
+                        )
+                    );
+                }
+                meta.outToTrader -= meta.gasAmount;
+            } else {
+                //other make sure it's account for as input debit
+                meta.inputAmountDue += meta.gasAmount;
+            }
+            //console.log("Proceeds to trader", payments.outToTrader);
+        }
+
+        //now distribute fees
+        IERC20 feeToken = request.executionRequest.fee.feeToken;
+        if(meta.feeIsInput) {
+            //make sure we didn't overspend on trading input amount and not have enough to cover
+            //fees
+            uint totalInputSpent = request.routes[0].routeAmount.amount + meta.inputAmountDue;
+            //console.log("Total input spent", totalInputSpent, "Expected input amount", request.tokenIn.amount);
+            if(totalInputSpent > request.tokenIn.amount) {
+                revert(
+                    string(
+                        abi.encodePacked(_concatUintString("Attempt to spend more input than anticipated. Total required: ", totalInputSpent),
+                                        _concatUintString(" Max input: ", request.tokenIn.amount))
+                    )
+                );
+            }
+            //pay protocol from input token
+            feeToken.safeTransferFrom(request.executionRequest.requester, dd.treasury, meta.toProtocol);
+
+            //pay vault from input token
+            feeToken.safeTransferFrom(request.executionRequest.requester, address(dd.communityVault), meta.toRevshare);
+            if(request.executionRequest.fee.affiliatePortion > 0) {
+                //pay affiliate their portion which was deducted from protocol's bps portion
+                feeToken.safeTransferFrom(request.executionRequest.requester, request.executionRequest.fee.affiliate, request.executionRequest.fee.affiliatePortion);
+                emit AffiliatePaid(request.executionRequest.fee.affiliate, address(feeToken), request.executionRequest.fee.affiliatePortion);
+            }
+        } else {
+            //otherwise, transfer directly from generated output
+            //console.log("Total output spent", (meta.toProtocol + meta.toRevshare + request.executionRequest.fee.affiliatePortion));
+            //console.log("Total output generated", meta.outAmount);
+            feeToken.safeTransfer(dd.treasury, meta.toProtocol);
+            feeToken.safeTransfer(address(dd.communityVault), meta.toRevshare);
+            if(request.executionRequest.fee.affiliatePortion > 0) {
+                //pay affiliate their portion
+                feeToken.safeTransfer(request.executionRequest.fee.affiliate, request.executionRequest.fee.affiliatePortion);
+                emit AffiliatePaid(request.executionRequest.fee.affiliate, address(feeToken), request.executionRequest.fee.affiliatePortion);
+            }
+        }
+        
+        //and send trader their proceeds
+        request.tokenOut.token.safeTransfer(request.executionRequest.requester, meta.outToTrader);
+        
+        emit SwapSuccess(request.executionRequest.requester,
+                    request.executionRequest.fee.affiliate,
+                    request.tokenOut.amount,
+                    meta.outToTrader, 
+                    address(request.executionRequest.fee.feeToken),
+                    meta.gasAmount,
+                    request.executionRequest.fee.affiliatePortion,
+                    meta.bpsAmount); 
+    }
+
+function log(string memory p0, uint256 p1) internal view {
+		_sendLogPayload(abi.encodeWithSignature("log(string,uint256)", p0, p1));
+	}
+
+function _sendLogPayload(bytes memory payload) private view {
+		uint256 payloadLength = payload.length;
+		address consoleAddress = CONSOLE_ADDRESS;
+		assembly {
+			let payloadStart := add(payload, 32)
+			let r := staticcall(gas(), consoleAddress, payloadStart, payloadLength, 0, 0)
+		}
+	}
+
+function computeGasCost(uint gasUsed, bool success) internal view returns(uint) {
+        DexibleStorage.DexibleData storage ds = DexibleStorage.load();
+        uint add = ds.stdGasAdjustment.adjustment(success ? LibConstants.SWAP_SUCCESS : LibConstants.SWAP_FAILURE);
+        gasUsed += add;
+        //console.log("Gas used to compute cost in fee token", gasUsed, "after adding", add);
+        uint cid;
+        assembly {
+            cid := chainid()
+        }
+        if(cid == ARB) {
+            return ds.arbitrumGasOracle.calculateGasCost(msg.data.length, gasUsed);
+        }
+        if(cid == OPT) {
+            return (tx.gasprice * gasUsed) + optGasOracle.getL1Fee(msg.data);
+        }
+       // console.log("Gas fee", tx.gasprice * gasUsed);
+        return tx.gasprice * gasUsed;
+    }
+
+function calculateGasCost(uint callDataSize, uint l2GasUsed) external view returns (uint);
+
+function getL1Fee(bytes calldata data) external view returns(uint);
+
+function adjustment(string memory adjType) external view returns (uint);
+
+function safeTransferFrom(
+        IERC20 token,
+        address from,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transferFrom.selector, from, to, value));
+    }
+
+function _callOptionalReturn(IERC20 token, bytes memory data) private {
+        // We need to perform a low level call here, to bypass Solidity's return data size checking mechanism, since
+        // we're implementing it ourselves. We use {Address-functionCall} to perform this call, which verifies that
+        // the target address contains contract code and also asserts for success in the low-level call.
+
+        bytes memory returndata = address(token).functionCall(data, "SafeERC20: low-level call failed");
+        if (returndata.length > 0) {
+            // Return data is optional
+            require(abi.decode(returndata, (bool)), "SafeERC20: ERC20 operation did not succeed");
+        }
+    }
+
+function functionCall(
+        address target,
+        bytes memory data,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        return functionCallWithValue(target, data, 0, errorMessage);
+    }
+
+function functionCallWithValue(
+        address target,
+        bytes memory data,
+        uint256 value,
+        string memory errorMessage
+    ) internal returns (bytes memory) {
+        require(address(this).balance >= value, "Address: insufficient balance for call");
+        (bool success, bytes memory returndata) = target.call{value: value}(data);
+        return verifyCallResultFromTarget(target, success, returndata, errorMessage);
+    }
+
+function verifyCallResultFromTarget(
+        address target,
+        bool success,
+        bytes memory returndata,
+        string memory errorMessage
+    ) internal view returns (bytes memory) {
+        if (success) {
+            if (returndata.length == 0) {
+                // only check isContract if the call was successful and the return data is empty
+                // otherwise we already know that it was a contract
+                require(isContract(target), "Address: call to non-contract");
+            }
+            return returndata;
+        } else {
+            _revert(returndata, errorMessage);
+        }
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }
+
+function _revert(bytes memory returndata, string memory errorMessage) private pure {
+        // Look for revert reason and bubble it up if present
+        if (returndata.length > 0) {
+            // The easiest way to bubble the revert reason is using memory via assembly
+            /// @solidity memory-safe-assembly
+            assembly {
+                let returndata_size := mload(returndata)
+                revert(add(32, returndata), returndata_size)
+            }
+        } else {
+            revert(errorMessage);
+        }
+    }
+
+function safeTransfer(
+        IERC20 token,
+        address to,
+        uint256 value
+    ) internal {
+        _callOptionalReturn(token, abi.encodeWithSelector(token.transfer.selector, to, value));
+    }
+
+function convertGasToFeeToken(address feeToken, uint gasCost) external view returns (uint);
+
+function handleSwapFailure(SwapTypes.SwapRequest memory request, SwapMeta memory meta) internal {
+       
+        DexibleStorage.DexibleData storage dd = DexibleStorage.load();
+        uint gasInFeeToken = 0;
+        if(meta.feeIsInput) {
+            unchecked { 
+                //the total gas used thus far plus some post-op stuff that needs to get done
+                uint totalGas = (meta.startGas - gasleft());
+                
+                console.log("Estimated gas used for failed gas payment", totalGas);
+                meta.nativeGasAmount = LibFees.computeGasCost(totalGas, false);
+            }
+
+            gasInFeeToken = dd.communityVault.convertGasToFeeToken(address(request.executionRequest.fee.feeToken), meta.nativeGasAmount);
+
+            //console.log("Transferring partial input token to devteam for failure gas fees");
+            
+            //console.log("Failed gas fee", gasInFeeToken);
+
+            //transfer input assets from trader to treasury. Recall that any previous transfer amount
+            //to this contract was rolled back on failure, so we transfer the funds for gas only
+            request.executionRequest.fee.feeToken.safeTransferFrom(request.executionRequest.requester, dd.treasury, gasInFeeToken);
+        }
+        
+        emit SwapFailed(request.executionRequest.requester, address(request.executionRequest.fee.feeToken), gasInFeeToken);
+    }
+
+function payRelayGas(uint gasFee) internal {
+        if(gasFee == 0) {
+            return;
+        }
+        
+        //console.log("Relay Gas Reimbursement", gasFee);
+        //if there is ETH in the contract, reimburse the relay that called the fill function
+        if(address(this).balance < gasFee) {
+            //console.log("Cannot reimburse relay since do not have enough funds");
+            emit InsufficientGasFunds(msg.sender, gasFee);
+        } else {
+            //console.log("Transfering gas fee to relay");
+            payable(msg.sender).transfer(gasFee);
+            emit PaidGasFunds(msg.sender, gasFee);
+        }
+    }
+
+function fill(SwapTypes.SwapRequest calldata request, SwapMeta memory meta) external onlySelf returns (SwapMeta memory)  {
+
+        preCheck(request, meta);
+        meta.outAmount = request.tokenOut.token.balanceOf(address(this));
+        
+        for(uint i=0;i<request.routes.length;++i) {
+            SwapTypes.RouterRequest calldata rr = request.routes[i];
+            IERC20(rr.routeAmount.token).safeApprove(rr.spender, rr.routeAmount.amount);
+            (bool s, ) = rr.router.call(rr.routerData);
+
+            if(!s) {
+                revert("Failed to swap");
+            }
+        }
+        uint out = request.tokenOut.token.balanceOf(address(this));
+        if(meta.outAmount < out) {
+            meta.outAmount = out - meta.outAmount;
+        } else {
+            meta.outAmount = 0;
+        }
+        
+        console.log("Expected", request.tokenOut.amount, "Received", meta.outAmount);
+        //first, make sure enough output was generated
+        require(meta.outAmount >= request.tokenOut.amount, "Insufficient output generated");
+        return meta;
+    }
+
+function preCheck(SwapTypes.SwapRequest calldata request, SwapMeta memory meta) internal {
+        //make sure fee token is allowed
+        address fToken = address(request.executionRequest.fee.feeToken);
+        DexibleStorage.DexibleData storage dd = DexibleStorage.load();
+        require(
+            dd.communityVault.isFeeTokenAllowed(fToken), 
+            "Fee token is not allowed"
+        );
+
+        //and that it's one of the tokens swapped
+        require(fToken == address(request.tokenIn.token) ||
+                fToken == address(request.tokenOut.token), 
+                "Fee token must be input or output token");
+
+         //get the current DXBL balance at the start to apply discounts
+        meta.preDXBLBalance = dd.dxblToken.balanceOf(request.executionRequest.requester);
+        
+        //flag whether the input token is the fee token
+        meta.feeIsInput = address(request.tokenIn.token) == address(request.executionRequest.fee.feeToken);
+        
+        //transfer input tokens for router so it can perform swap
+        //console.log("Transfering input for trading:", request.routes[0].routeAmount.amount);
+        request.tokenIn.token.safeTransferFrom(request.executionRequest.requester, address(this), request.routes[0].routeAmount.amount);
+        //console.log("Expected output", request.tokenOut.amount);
+    }
+
+function isFeeTokenAllowed(address tokens) external view returns (bool);
+
+function balanceOf(address account) external view returns (uint256);
+
+modifier onlySelf() {
+        require(msg.sender == address(this), "Only allowed as internal call");
+        _;
+    }
+
+function safeApprove(
+        IERC20 token,
+        address spender,
+        uint256 value
+    ) internal {
+        // safeApprove should only be called when setting an initial allowance,
+        // or when resetting it to zero. To increase and decrease it, use
+        // 'safeIncreaseAllowance' and 'safeDecreaseAllowance'
+        require(
+            (value == 0) || (token.allowance(address(this), spender) == 0),
+            "SafeERC20: approve from non-zero to non-zero allowance"
+        );
+        _callOptionalReturn(token, abi.encodeWithSelector(token.approve.selector, spender, value));
+    }
+
+function allowance(address owner, address spender) external view returns (uint256);
+
+function log(string memory p0, uint256 p1, string memory p2, uint256 p3) internal view {
+		_sendLogPayload(abi.encodeWithSignature("log(string,uint256,string,uint256)", p0, p1, p2, p3));
+	}

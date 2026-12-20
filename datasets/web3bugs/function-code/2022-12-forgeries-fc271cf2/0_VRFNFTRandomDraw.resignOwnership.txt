@@ -1,0 +1,24 @@
+address internal _owner;
+
+address internal _pendingOwner;
+
+function resignOwnership() public onlyOwner {
+        _transferOwnership(address(0));
+    }
+
+modifier onlyOwner() {
+        if (msg.sender != _owner) {
+            revert ONLY_OWNER();
+        }
+        _;
+    }
+
+function _transferOwnership(address _newOwner) internal {
+        emit OwnerUpdated(_owner, _newOwner);
+
+        _owner = _newOwner;
+
+        if (_pendingOwner != address(0)) {
+            delete _pendingOwner;
+        }
+    }

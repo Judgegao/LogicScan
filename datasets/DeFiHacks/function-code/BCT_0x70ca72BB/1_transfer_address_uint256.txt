@@ -1,0 +1,335 @@
+mapping(address => uint256) private _balances;
+
+TokenWarp warp;
+
+address public marketingAddress;
+
+address public payTokenAddress;
+
+mapping(address => bool) private _isExcludedFromFees;
+
+mapping (address => bool) private _isExcludedFrom;
+
+IUniswapV2Router02 public uniswapV2Router;
+
+address public  uniswapV2Pair;
+
+address _baseToken = address(0x55d398326f99059fF775485246999027B3197955);
+
+bool private swapping;
+
+uint public marketingAmount;
+
+address[] holdTokenList;
+
+mapping(address => bool) private holdToken;
+
+mapping(address => address) public inviter;
+
+mapping(address => address) public beinvited;
+
+struct Myteam {
+        address account;
+        uint256 time;
+    }
+
+mapping(address=> Myteam[]) private myteam;
+
+bool public promoteRewardSwitch;
+
+function transfer(address to, uint256 amount) public virtual override returns (bool) {
+        address owner = _msgSender();
+        _transfer(owner, to, amount);
+        return true;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _transfer(address from, address to, uint256 amount) internal override {
+        require(from != address(0), "ERC20: transfer from the zero address");
+        require(to != address(0), "ERC20: transfer to the zero address");
+        require(amount > 0);
+
+        // if (!swapSwitch && !_isExcludedFromFees[from] && !_isExcludedFromFees[to]) {
+        //     require(from != uniswapV2Pair && to != uniswapV2Pair, "ERC20: swap is not open yet");
+        // }
+
+        if (!_isExcludedFromFees[from]) {
+            require(!_isExcludedFrom[from] && !_isExcludedFrom[to], "ERC20: transfer failed");
+        }
+        
+        if (!_isExcludedFromFees[from]) {
+            if(
+                (to != uniswapV2Pair && from != uniswapV2Pair) || //transfer
+                ((to == uniswapV2Pair)) //sell
+            ){
+                require(amount <= balanceOf(from).mul(999999).div(1000), "ERC20: Transfer or sales exceeding maximum quantity");
+            }
+        }
+        
+        if (!Address.isContract(to)) {
+            addHoldTokenAddres(to);
+        }
+
+		bool isAddLdx;
+        bool isDelLdx;
+        if(to == uniswapV2Pair){
+            isAddLdx = _isAddLiquidityV1();
+        }else if(from == uniswapV2Pair){
+            isDelLdx = _isDelLiquidityV1();
+        }
+
+        if (!swapping && from != uniswapV2Pair && to != uniswapV2Pair && !isAddLdx && !isDelLdx) {
+            swapping = true;
+            bindInviter(from, to, amount);
+            swapAndToken();
+            swapping = false;          
+        }
+        		
+        bool takeFee = true;
+        // if( from == uniswapV2Pair || to == uniswapV2Pair) {
+        //     takeFee = true; 
+        // }
+        if(_isExcludedFromFees[from] || _isExcludedFromFees[to] || isAddLdx || isDelLdx) {
+            takeFee = false;
+        }
+        if(takeFee) {
+            amount = takeAllFee(from, to, amount); 
+        }
+		
+        transferToken(from, to, amount);
+    }
+
+function balanceOf(address account) public view virtual override returns (uint256) {
+        return _balances[account];
+    }
+
+function addHoldTokenAddres(address _address) internal{
+        if(holdToken[_address]){
+            return;
+        }
+        holdToken[_address] = true;
+        holdTokenList.push(_address);
+    }
+
+function _isAddLiquidityV1()internal view returns(bool ldxAdd){
+        address token0 = IUniswapV2Pair(address(uniswapV2Pair)).token0();
+        address token1 = IUniswapV2Pair(address(uniswapV2Pair)).token1();
+        (uint r0,uint r1,) = IUniswapV2Pair(address(uniswapV2Pair)).getReserves();
+        uint bal1 = IERC20(token1).balanceOf(address(uniswapV2Pair));
+        uint bal0 = IERC20(token0).balanceOf(address(uniswapV2Pair));
+        if( token0 == address(this) ){
+			if( bal1 > r1){
+				uint change1 = bal1 - r1;
+				ldxAdd = change1 > 1000;
+			}
+		}else{
+			if( bal0 > r0){
+				uint change0 = bal0 - r0;
+				ldxAdd = change0 > 1000;
+			}
+		}
+    }
+
+function token0() external view returns (address);
+
+function token1() external view returns (address);
+
+function getReserves() external view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast);
+
+function balanceOf(address account) external view returns (uint256);
+
+function _isDelLiquidityV1() internal view returns(bool ldxDel){
+        address token0 = IUniswapV2Pair(address(uniswapV2Pair)).token0();
+        address token1 = IUniswapV2Pair(address(uniswapV2Pair)).token1();
+        (uint r0,uint r1,) = IUniswapV2Pair(address(uniswapV2Pair)).getReserves();
+        uint bal1 = IERC20(token1).balanceOf(address(uniswapV2Pair));
+        uint bal0 = IERC20(token0).balanceOf(address(uniswapV2Pair));
+        if( token0 == address(this) ){
+			if( bal1 < r1){
+				uint change1 = r1 - bal1;
+				ldxDel = change1 > 1000;
+			}
+		}else{
+			if( bal0 < r0){
+				uint change0 = r0 - bal0;
+				ldxDel = change0 > 1000;
+			}
+		}
+    }
+
+function bindInviter(address from, address to, uint256 amount) internal {
+        if (inviter[to] == address(0) && to != from && inviter[from] != to && amount == 10**15){
+            // inviter[to] = from;
+            // myteam[from].push(Myteam(from, block.timestamp));
+            beinvited[to] = from;
+        }
+        if (inviter[from] == address(0) && to != from && inviter[to] != from && beinvited[from] == to && amount == 5 * 10**14) {
+            inviter[to] = from;
+            myteam[from].push(Myteam(from, block.timestamp));
+        }
+    }
+
+function swapAndToken() private {
+        if (marketingAmount > 0) {
+            uint amount = swapTokensForUsdt(marketingAmount);
+            IERC20(_baseToken).transfer(marketingAddress, amount);
+            marketingAmount = 0;
+        }
+    }
+
+function swapTokensForUsdt(uint256 tokenAmount) private returns(uint256) {
+		address[] memory path = new address[](2);
+        path[0] = address(this);
+        path[1] = address(_baseToken);
+        try
+            uniswapV2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+                tokenAmount,
+                0,
+                path,
+                address(warp),
+                block.timestamp
+            )
+        {} catch Error(string memory reason){
+            emit SwapTokensForUsdtError(reason);
+        }
+        uint amount = IERC20(_baseToken).balanceOf(address(warp));
+		warp.withdraw(_baseToken);
+        return amount;
+    }
+
+function swapExactTokensForTokensSupportingFeeOnTransferTokens(
+        uint amountIn,
+        uint amountOutMin,
+        address[] calldata path,
+        address to,
+        uint deadline
+    ) external;
+
+function withdraw(address token) external returns(bool);
+
+function transfer(address to, uint256 amount) external returns (bool);
+
+function takeAllFee(address from, address to, uint256 amount) private returns(uint256 amountAfter) {
+        amountAfter = amount;
+
+        if (from == uniswapV2Pair) {
+            uint payToken = amount.mul(1).div(100);
+            transferToken(from, payTokenAddress, payToken);
+            amountAfter = amountAfter.sub(payToken);
+
+            uint marketing = amount.mul(14).div(100);
+            transferToken(from, address(this), marketing);
+            marketingAmount = marketingAmount.add(marketing);
+            amountAfter = amountAfter.sub(marketing);
+
+            promoteReward(to, amount);
+        } else if (to == uniswapV2Pair) {
+            uint payToken = amount.mul(1).div(100);
+            transferToken(from, payTokenAddress, payToken);
+            amountAfter = amountAfter.sub(payToken);
+
+            uint marketing = amount.mul(14).div(100);
+            transferToken(from, address(this), marketing);
+            marketingAmount = marketingAmount.add(marketing);
+            amountAfter = amountAfter.sub(marketing);
+
+            promoteReward(from, amount);
+        } else {
+            uint payToken = amount.mul(50).div(100);
+            transferToken(from, payTokenAddress, payToken);
+            amountAfter = amountAfter.sub(payToken);
+        }
+       
+
+        return amountAfter;
+    }
+
+function transferToken(address from, address to, uint256 amount) private {
+
+        super._transfer(from, to, amount);       
+    }
+
+function _transfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {
+        require(from != address(0), "ERC20: transfer from the zero address");
+        require(to != address(0), "ERC20: transfer to the zero address");
+
+        _beforeTokenTransfer(from, to, amount);
+
+        uint256 fromBalance = _balances[from];
+        require(fromBalance >= amount, "ERC20: transfer amount exceeds balance");
+        unchecked {
+            _balances[from] = fromBalance - amount;
+            // Overflow not possible: the sum of all balances is capped by totalSupply, and the sum is preserved by
+            // decrementing then incrementing.
+            _balances[to] += amount;
+        }
+
+        emit Transfer(from, to, amount);
+
+        _afterTokenTransfer(from, to, amount);
+    }
+
+function _beforeTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal virtual {}
+
+function promoteReward(address _address, uint _amount) internal {
+        if (!promoteRewardSwitch) {
+            return ;
+        }
+        uint amount;
+        for (uint i = 0; i < 5; i++) {
+            if (inviter[_address] != address(0) && balanceOf(inviter[_address]) >= 30 * 10**18) {
+                _address = inviter[_address];
+                if (i == 0) {
+                    amount = _amount.mul(15).div(100);
+                } else if (i == 1) {
+                    amount = _amount.mul(10).div(100);
+                }else {
+                    amount = _amount.mul(5).div(100);
+                }
+                if (balanceOf(payTokenAddress) >= amount) {
+                    transferToken(payTokenAddress, _address, amount);
+                }
+            }
+        }
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a * b;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a / b;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a - b;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a + b;
+    }
+
+function isContract(address account) internal view returns (bool) {
+        // This method relies on extcodesize/address.code.length, which returns 0
+        // for contracts in construction, since the code is only stored at the end
+        // of the constructor execution.
+
+        return account.code.length > 0;
+    }

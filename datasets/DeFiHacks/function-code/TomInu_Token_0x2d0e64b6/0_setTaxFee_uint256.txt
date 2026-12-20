@@ -1,0 +1,17 @@
+address private _owner;
+
+uint256 private _taxFee = 0;
+
+function _setTaxFee(uint256 taxFee) external onlyOwner() {
+            require(taxFee >= 1 && taxFee <= 10, 'taxFee should be in 1 - 10');
+            _taxFee = taxFee;
+        }
+
+modifier onlyOwner() {
+            require(_owner == _msgSender(), "Ownable: caller is not the owner");
+            _;
+        }
+
+function _msgSender() internal view virtual returns (address payable) {
+            return msg.sender;
+        }

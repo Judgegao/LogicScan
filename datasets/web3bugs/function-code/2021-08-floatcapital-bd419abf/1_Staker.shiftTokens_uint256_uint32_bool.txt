@@ -1,0 +1,201 @@
+uint256 public constant FLOAT_ISSUANCE_FIXED_DECIMAL = 1e42;
+
+address public floatCapital;
+
+uint256 public floatPercentage;
+
+address public longShort;
+
+address public floatToken;
+
+mapping(uint32 => mapping(bool => address)) public syntheticTokens;
+
+mapping(uint32 => uint256) public latestRewardIndex;
+
+mapping(uint32 => mapping(uint256 => AccumulativeIssuancePerStakedSynthSnapshot))
+    public accumulativeFloatPerSyntheticTokenSnapshots;
+
+struct AccumulativeIssuancePerStakedSynthSnapshot {
+    uint256 timestamp;
+    uint256 accumulativeFloatPerSyntheticToken_long;
+    uint256 accumulativeFloatPerSyntheticToken_short;
+  }
+
+mapping(uint32 => mapping(address => uint256)) public userIndexOfLastClaimedReward;
+
+mapping(address => mapping(address => uint256)) public userAmountStaked;
+
+mapping(uint32 => uint256) public batched_stakerNextTokenShiftIndex;
+
+mapping(uint256 => uint256) public stakerTokenShiftIndex_to_accumulativeFloatIssuanceSnapshotIndex_mapping;
+
+mapping(uint256 => uint256) public stakerTokenShiftIndex_to_longShortMarketPriceSnapshotIndex_mapping;
+
+mapping(uint32 => mapping(address => uint256)) public userNextPrice_stakedSyntheticTokenShiftIndex;
+
+mapping(uint32 => mapping(address => uint256)) public userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_long;
+
+mapping(uint32 => mapping(address => uint256)) public userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_short;
+
+function shiftTokens(
+    uint256 amountSyntheticTokensToShift,
+    uint32 marketIndex,
+    bool isShiftFromLong
+  ) external virtual {
+    address token = syntheticTokens[marketIndex][isShiftFromLong];
+    require(userAmountStaked[token][msg.sender] >= amountSyntheticTokensToShift, "Not enough tokens to shift");
+
+    // If the user has outstanding token shift that have already been confirmed in the LongShort
+    // contract, execute them first.
+    if (
+      userNextPrice_stakedSyntheticTokenShiftIndex[marketIndex][msg.sender] != 0 &&
+      userNextPrice_stakedSyntheticTokenShiftIndex[marketIndex][msg.sender] <
+      batched_stakerNextTokenShiftIndex[marketIndex]
+    ) {
+      _mintAccumulatedFloat(marketIndex, msg.sender);
+    }
+
+    if (isShiftFromLong) {
+      ILongShort(longShort).shiftPositionFromLongNextPrice(marketIndex, amountSyntheticTokensToShift);
+      userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_long[marketIndex][
+        msg.sender
+      ] += amountSyntheticTokensToShift;
+    } else {
+      ILongShort(longShort).shiftPositionFromShortNextPrice(marketIndex, amountSyntheticTokensToShift);
+      userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_short[marketIndex][
+        msg.sender
+      ] += amountSyntheticTokensToShift;
+    }
+
+    userNextPrice_stakedSyntheticTokenShiftIndex[marketIndex][msg.sender] = batched_stakerNextTokenShiftIndex[
+      marketIndex
+    ];
+  }
+
+function _mintAccumulatedFloat(uint32 marketIndex, address user) internal virtual {
+    uint256 floatToMint = _calculateAccumulatedFloat(marketIndex, user);
+
+    if (floatToMint > 0) {
+      // Set the user has claimed up until now, stops them setting this forward
+      userIndexOfLastClaimedReward[marketIndex][user] = latestRewardIndex[marketIndex];
+
+      _mintFloat(user, floatToMint);
+      emit FloatMinted(user, marketIndex, floatToMint);
+    }
+  }
+
+function _calculateAccumulatedFloat(uint32 marketIndex, address user) internal virtual returns (uint256 floatReward) {
+    address longToken = syntheticTokens[marketIndex][true];
+    address shortToken = syntheticTokens[marketIndex][false];
+
+    uint256 amountStakedLong = userAmountStaked[longToken][user];
+    uint256 amountStakedShort = userAmountStaked[shortToken][user];
+
+    uint256 usersLastRewardIndex = userIndexOfLastClaimedReward[marketIndex][user];
+
+    // Don't do the calculation and return zero immediately if there is no change
+    if (usersLastRewardIndex == latestRewardIndex[marketIndex]) {
+      return 0;
+    }
+
+    uint256 usersShiftIndex = userNextPrice_stakedSyntheticTokenShiftIndex[marketIndex][user];
+    // if there is a change in the users tokens held due to a token shift (or possibly another action in the future)
+    if (usersShiftIndex > 0 && usersShiftIndex < batched_stakerNextTokenShiftIndex[marketIndex]) {
+      floatReward = _calculateAccumulatedFloatInRange(
+        marketIndex,
+        amountStakedLong,
+        amountStakedShort,
+        usersLastRewardIndex,
+        stakerTokenShiftIndex_to_accumulativeFloatIssuanceSnapshotIndex_mapping[usersShiftIndex]
+      );
+
+      // Update the users balances
+      if (userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_long[marketIndex][user] > 0) {
+        amountStakedShort += ILongShort(longShort).getAmountSyntheticTokenToMintOnTargetSide(
+          marketIndex,
+          userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_long[marketIndex][user],
+          true,
+          stakerTokenShiftIndex_to_longShortMarketPriceSnapshotIndex_mapping[usersShiftIndex]
+        );
+
+        amountStakedLong -= userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_long[marketIndex][user];
+        userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_long[marketIndex][user] = 0;
+      }
+
+      if (userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_short[marketIndex][user] > 0) {
+        amountStakedLong += ILongShort(longShort).getAmountSyntheticTokenToMintOnTargetSide(
+          marketIndex,
+          userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_short[marketIndex][user],
+          false,
+          stakerTokenShiftIndex_to_longShortMarketPriceSnapshotIndex_mapping[usersShiftIndex]
+        );
+
+        amountStakedShort -= userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_short[marketIndex][user];
+        userNextPrice_amountStakedSyntheticToken_toShiftAwayFrom_short[marketIndex][user] = 0;
+      }
+
+      // Save the users updated staked amounts
+      userAmountStaked[longToken][user] = amountStakedLong;
+      userAmountStaked[shortToken][user] = amountStakedShort;
+
+      floatReward += _calculateAccumulatedFloatInRange(
+        marketIndex,
+        amountStakedLong,
+        amountStakedShort,
+        stakerTokenShiftIndex_to_accumulativeFloatIssuanceSnapshotIndex_mapping[usersShiftIndex],
+        latestRewardIndex[marketIndex]
+      );
+
+      userNextPrice_stakedSyntheticTokenShiftIndex[marketIndex][user] = 0;
+    } else {
+      floatReward = _calculateAccumulatedFloatInRange(
+        marketIndex,
+        amountStakedLong,
+        amountStakedShort,
+        usersLastRewardIndex,
+        latestRewardIndex[marketIndex]
+      );
+    }
+  }
+
+function _calculateAccumulatedFloatInRange(
+    uint32 marketIndex,
+    uint256 amountStakedLong,
+    uint256 amountStakedShort,
+    uint256 rewardIndexFrom,
+    uint256 rewardIndexTo
+  ) internal view virtual returns (uint256 floatReward) {
+    if (amountStakedLong > 0) {
+      uint256 accumDeltaLong = accumulativeFloatPerSyntheticTokenSnapshots[marketIndex][rewardIndexTo]
+      .accumulativeFloatPerSyntheticToken_long -
+        accumulativeFloatPerSyntheticTokenSnapshots[marketIndex][rewardIndexFrom]
+        .accumulativeFloatPerSyntheticToken_long;
+      floatReward += (accumDeltaLong * amountStakedLong) / FLOAT_ISSUANCE_FIXED_DECIMAL;
+    }
+
+    if (amountStakedShort > 0) {
+      uint256 accumDeltaShort = accumulativeFloatPerSyntheticTokenSnapshots[marketIndex][rewardIndexTo]
+      .accumulativeFloatPerSyntheticToken_short -
+        accumulativeFloatPerSyntheticTokenSnapshots[marketIndex][rewardIndexFrom]
+        .accumulativeFloatPerSyntheticToken_short;
+      floatReward += (accumDeltaShort * amountStakedShort) / FLOAT_ISSUANCE_FIXED_DECIMAL;
+    }
+  }
+
+function getAmountSyntheticTokenToMintOnTargetSide(
+    uint32 marketIndex,
+    uint256 amountSyntheticTokenShiftedFromOneSide,
+    bool isShiftFromLong,
+    uint256 priceSnapshotIndex
+  ) public view virtual returns (uint256 amountSynthShiftedToOtherSide);
+
+function _mintFloat(address user, uint256 floatToMint) internal virtual {
+    IFloatToken(floatToken).mint(user, floatToMint);
+    IFloatToken(floatToken).mint(floatCapital, (floatToMint * floatPercentage) / 1e18);
+  }
+
+function mint(address to, uint256 amount) public virtual;
+
+function shiftPositionFromLongNextPrice(uint32 marketIndex, uint256 amountSyntheticTokensToShift) external virtual;
+
+function shiftPositionFromShortNextPrice(uint32 marketIndex, uint256 amountSyntheticTokensToShift) external virtual;

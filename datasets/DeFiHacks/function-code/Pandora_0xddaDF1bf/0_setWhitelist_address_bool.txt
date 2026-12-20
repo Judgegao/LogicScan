@@ -1,0 +1,13 @@
+address public owner;
+
+mapping(address => bool) public whitelist;
+
+function setWhitelist(address target, bool state) public onlyOwner {
+        whitelist[target] = state;
+    }
+
+modifier onlyOwner() virtual {
+        if (msg.sender != owner) revert("unauthorized");
+
+        _;
+    }

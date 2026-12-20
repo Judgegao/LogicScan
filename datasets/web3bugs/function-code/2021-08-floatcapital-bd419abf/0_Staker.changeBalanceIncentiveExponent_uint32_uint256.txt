@@ -1,0 +1,34 @@
+address public admin;
+
+mapping(uint32 => uint256) public balanceIncentiveCurve_exponent;
+
+function changeBalanceIncentiveExponent(uint32 marketIndex, uint256 _balanceIncentiveCurve_exponent)
+    external
+    onlyAdmin
+  {
+    _changeBalanceIncentiveExponent(marketIndex, _balanceIncentiveCurve_exponent);
+
+    emit BalanceIncentiveExponentUpdated(marketIndex, _balanceIncentiveCurve_exponent);
+  }
+
+modifier onlyAdmin() {
+    onlyAdminModifierLogic();
+    _;
+  }
+
+function onlyAdminModifierLogic() internal virtual {
+    require(msg.sender == admin, "not admin");
+  }
+
+function _changeBalanceIncentiveExponent(uint32 marketIndex, uint256 _balanceIncentiveCurve_exponent)
+    internal
+    virtual
+  {
+    require(
+      // The exponent has to be less than 5 in these versions of the contracts.
+      _balanceIncentiveCurve_exponent > 0 && _balanceIncentiveCurve_exponent < 6,
+      "balanceIncentiveCurve_exponent out of bounds"
+    );
+
+    balanceIncentiveCurve_exponent[marketIndex] = _balanceIncentiveCurve_exponent;
+  }

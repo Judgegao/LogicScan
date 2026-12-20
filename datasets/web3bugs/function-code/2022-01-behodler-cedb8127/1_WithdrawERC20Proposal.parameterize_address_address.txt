@@ -1,0 +1,24 @@
+LimboDAOLike DAO;
+
+struct Parameters {
+        address token;
+        address destination;
+    }
+
+Parameters params;
+
+function parameterize(address token, address destination)
+        public
+        notCurrent
+    {
+        params.token = token;
+        params.destination = destination;
+    }
+
+modifier notCurrent() {
+    (, , , , address proposal) = DAO.currentProposalState();
+    require(proposal != address(this), "LimboDAO: proposal locked");
+    _;
+  }
+
+function currentProposalState() public view virtual returns (uint,uint,address,uint,address);

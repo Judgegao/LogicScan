@@ -1,0 +1,13 @@
+address public governance;
+
+address public pendingGovernance;
+
+function setPendingGovernance(address _pendingGovernance) external onlyGovernance {
+        pendingGovernance = _pendingGovernance;
+        emit SetPendingGovernance(pendingGovernance);
+    }
+
+modifier onlyGovernance() {
+        require(msg.sender == governance, "onlyGovernance");
+        _;
+    }

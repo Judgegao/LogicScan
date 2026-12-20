@@ -1,0 +1,8 @@
+address public crvVoterRewardPool;
+
+function changecrvVoterRewardPool(address _pool) external {
+        require(msg.sender == engine.governance(), "!gov");
+        crvVoterRewardPool = _pool;
+    }
+
+function governance() external view returns (address);

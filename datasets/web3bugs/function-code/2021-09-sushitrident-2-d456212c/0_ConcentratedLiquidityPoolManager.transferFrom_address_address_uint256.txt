@@ -1,0 +1,26 @@
+mapping(address => uint256) public balanceOf;
+
+mapping(uint256 => address) public ownerOf;
+
+mapping(uint256 => address) public getApproved;
+
+mapping(address => mapping(address => bool)) public isApprovedForAll;
+
+function transferFrom(
+        address,
+        address recipient,
+        uint256 tokenId
+    ) public {
+        address owner = ownerOf[tokenId];
+        require(msg.sender == owner || msg.sender == getApproved[tokenId] || isApprovedForAll[owner][msg.sender], "NOT_APPROVED");
+        /// @dev This is safe from under/overflow -
+        // ownership is checked against decrement,
+        // and sum of all user balances can't reasonably exceed type(uint256).max (see {_mint}).
+        unchecked {
+            balanceOf[owner]--;
+            balanceOf[recipient]++;
+        }
+        delete getApproved[tokenId];
+        ownerOf[tokenId] = recipient;
+        emit Transfer(owner, recipient, tokenId);
+    }

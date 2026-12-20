@@ -1,0 +1,71 @@
+mapping(IProduct => OptimisticLedger) private _products;
+
+mapping(address => UFixed18) public fees;
+
+struct OptimisticLedger {
+    /// @dev Individual account collateral balances
+    mapping(address => UFixed18) balances;
+
+    /// @dev Total ledger collateral balance
+    UFixed18 total;
+
+    /// @dev Total ledger collateral shortfall
+    UFixed18 shortfall;
+}
+
+bytes32 private constant FACTORY_SLOT = keccak256("equilibria.perennial.UFactoryProvider.factory");
+
+uint256 private constant BASE = 1e18;
+
+function settleProduct(UFixed18 amount) onlyProduct external {
+        IProduct product = IProduct(msg.sender);
+
+        address protocolTreasury = factory().treasury();
+        address productTreasury = factory().treasury(product);
+
+        UFixed18 protocolFee = amount.mul(factory().fee());
+        UFixed18 productFee = amount.sub(protocolFee);
+
+        _products[product].debit(amount);
+        fees[protocolTreasury] = fees[protocolTreasury].add(protocolFee);
+        fees[productTreasury] = fees[productTreasury].add(productFee);
+
+        emit ProductSettle(product, protocolFee, productFee);
+    }
+
+modifier onlyProduct {
+        if (!factory().isProduct(IProduct(msg.sender))) revert NotProductError(msg.sender);
+
+        _;
+    }
+
+function factory() public view virtual returns (IFactory result) {
+        bytes32 slot = FACTORY_SLOT;
+        assembly {
+            result := sload(slot)
+        }
+    }
+
+function isProduct(IProduct product) external view returns (bool);
+
+function mul(UFixed18 a, UFixed18 b) internal pure returns (UFixed18) {
+        return UFixed18.wrap(UFixed18.unwrap(a) * UFixed18.unwrap(b) / BASE);
+    }
+
+function sub(UFixed18 a, UFixed18 b) internal pure returns (UFixed18) {
+        return UFixed18.wrap(UFixed18.unwrap(a) - UFixed18.unwrap(b));
+    }
+
+function debit(OptimisticLedger storage self, UFixed18 amount) internal {
+        self.total = self.total.sub(amount);
+    }
+
+function add(UFixed18 a, UFixed18 b) internal pure returns (UFixed18) {
+        return UFixed18.wrap(UFixed18.unwrap(a) + UFixed18.unwrap(b));
+    }
+
+function treasury() external view returns (address);
+
+function treasury(IProduct product) external view returns (address);
+
+function fee() external view returns (UFixed18);

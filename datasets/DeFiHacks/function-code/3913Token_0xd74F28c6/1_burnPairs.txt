@@ -1,0 +1,333 @@
+mapping(address => uint256) internal _balances;
+
+mapping(address => mapping(address => uint256)) internal _allowances;
+
+mapping(address => uint256) internal _burnTime;
+
+IUniswapV2Router internal _v2Router;
+
+SmartVault internal _smartVault_usdt;
+
+SmartVault internal _smartVault_9419;
+
+SmartVault internal _smartVault_dividend_1;
+
+SmartVault internal _smartVault_invite;
+
+SmartVault internal _smartVault_transit;
+
+IBEP20 internal _USDT;
+
+IBEP20 internal _T9419;
+
+address internal _v2Pair_usdt;
+
+address internal _v2Pair_9419;
+
+uint256 internal constant RBASE = 10000;
+
+uint256 internal _burnCycleLP = 30 minutes;
+
+uint256 internal _burnRateLP = 15;
+
+uint256 internal _burnAssignRateDividend = 2500;
+
+uint256 internal _burnAssignRatePool = 1800;
+
+function burnPairs() public {
+    address pair;
+    address to;
+    uint256 amount;
+    uint256 amountDividend;
+    address[] memory pairList = new address[](2);
+    pairList[0] = _v2Pair_usdt;
+    pairList[1] = _v2Pair_9419;
+    for (uint256 i = 0; i < pairList.length; i++) {
+      pair = pairList[i];
+      amount = burnAmountPair(pair);
+      if (amount > 0) {
+        to = pair == _v2Pair_usdt
+          ? address(_smartVault_usdt)
+          : address(_smartVault_9419);
+
+        _burnTime[pair] = block.timestamp;
+        _balances[pair] -= amount;
+
+        amountDividend = amount.mul(_burnAssignRateDividend).div(RBASE);
+        uint256 amount_pool = amount.mul(_burnAssignRatePool).div(RBASE);
+        uint256 amount_invite = amount.sub(amountDividend).sub(amount_pool);
+
+        // c2 pool
+        _balances[to] += amount_pool;
+        emit Transfer(pair, to, amount_pool);
+
+        // c1
+        _balances[address(_smartVault_dividend_1)] += amountDividend;
+        emit Transfer(pair, address(_smartVault_dividend_1), amountDividend);
+        // c2 invite
+        _balances[address(_smartVault_invite)] += amount_invite;
+        emit Transfer(pair, address(_smartVault_invite), amount_invite);
+
+        IUniswapV2Pair(pair).sync();
+        addLiquidity(pair);
+      }
+    }
+  }
+
+function burnAmountPair(address uid) private view returns (uint256) {
+    if (block.timestamp.sub(_burnTime[uid]) < _burnCycleLP) return 0;
+    uint256 multi = block.timestamp.sub(_burnTime[uid]).div(_burnCycleLP);
+    return _balances[uid].mul(_burnRateLP).div(100000).mul(multi);
+  }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+    return sub(a, b, "SafeMath: subtraction overflow");
+  }
+
+function sub(
+    uint256 a,
+    uint256 b,
+    string memory errorMessage
+  ) internal pure returns (uint256) {
+    require(b <= a, errorMessage);
+    uint256 c = a - b;
+
+    return c;
+  }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+    return div(a, b, "SafeMath: division by zero");
+  }
+
+function div(
+    uint256 a,
+    uint256 b,
+    string memory errorMessage
+  ) internal pure returns (uint256) {
+    // Solidity only automatically asserts when dividing by 0
+    require(b > 0, errorMessage);
+    uint256 c = a / b;
+    // assert(a == b * c + a % b); // There is no case in which this doesn't hold
+
+    return c;
+  }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+    // Gas optimization: this is cheaper than requiring 'a' not being zero, but the
+    // benefit is lost if 'b' is also tested.
+    // See: https://github.com/OpenZeppelin/openzeppelin-contracts/pull/522
+    if (a == 0) {
+      return 0;
+    }
+
+    uint256 c = a * b;
+    require(c / a == b, "SafeMath: multiplication overflow");
+
+    return c;
+  }
+
+function addLiquidity(address pair) public {
+    if (pair == _v2Pair_usdt) {
+      uint256 t3913_value = getTokenPrice(
+        address(this),
+        address(_USDT),
+        _balances[address(_smartVault_usdt)]
+      );
+
+      if (t3913_value == 0) return;
+
+      uint256 sell_3913 = getTokenPrice(
+        address(_USDT),
+        address(this),
+        t3913_value.div(2)
+      );
+
+      _smartVault_usdt.transfer(address(this), address(this), 0);
+
+      _tokenSell(
+        address(this),
+        address(_USDT),
+        address(_smartVault_transit),
+        sell_3913
+      );
+
+      uint256 usdt_num = _USDT.balanceOf(address(_smartVault_transit));
+      _smartVault_transit.transfer(address(_USDT), address(this), 0);
+
+      uint256 _amountA = usdt_num;
+      uint256 _amountB = getTokenPrice(address(_USDT), address(this), _amountA);
+      if (_amountB > _balances[address(this)]) return;
+      _addLiquidityUSDT(_amountA, _amountB);
+    } else {
+      uint256 t3913_value = getTokenPrice(
+        address(this),
+        address(_T9419),
+        _balances[address(_smartVault_9419)]
+      );
+
+      if (t3913_value == 0) return;
+
+      uint256 sell_3913 = getTokenPrice(
+        address(_T9419),
+        address(this),
+        t3913_value.div(2)
+      );
+
+      _smartVault_9419.transfer(address(this), address(this), 0);
+
+      _tokenSell(
+        address(this),
+        address(_T9419),
+        address(_smartVault_transit),
+        sell_3913
+      );
+
+      uint256 t9419_num = _T9419.balanceOf(address(_smartVault_transit));
+      _smartVault_transit.transfer(address(_T9419), address(this), 0);
+
+      uint256 _amountA = t9419_num;
+      uint256 _amountB = getTokenPrice(
+        address(_T9419),
+        address(this),
+        _amountA
+      );
+
+      if (_amountB > _balances[address(this)]) return;
+      _addLiquidity9419(_amountA, _amountB);
+    }
+  }
+
+function getTokenPrice(
+    address token1,
+    address token2,
+    uint256 amount
+  ) public view returns (uint256 price) {
+    if (block.chainid == 1337) return amount;
+    amount = amount == 0 ? 1e18 : amount;
+    address[] memory _path = new address[](2);
+    _path[0] = address(token1);
+    _path[1] = address(token2);
+    uint256[] memory _amounts = _v2Router.getAmountsOut(amount, _path);
+    return _amounts[1];
+  }
+
+function getAmountsOut(
+    uint256 amountIn,
+    address[] calldata path
+  ) external view returns (uint256[] memory amounts);
+
+function _tokenSell(
+    address token1,
+    address token2,
+    address to,
+    uint256 swapAmount
+  ) internal {
+    address[] memory path = new address[](2);
+    path[0] = address(token1);
+    path[1] = address(token2);
+    IBEP20(token1).approve(address(_v2Router), swapAmount);
+    _v2Router.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+      swapAmount,
+      0,
+      path,
+      to,
+      block.timestamp.add(60)
+    );
+  }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+    uint256 c = a + b;
+    require(c >= a, "SafeMath: addition overflow");
+
+    return c;
+  }
+
+function approve(
+    address spender,
+    uint256 amount
+  ) external virtual returns (bool);
+
+function swapExactTokensForTokensSupportingFeeOnTransferTokens(
+    uint256 amountIn,
+    uint256 amountOutMin,
+    address[] calldata path,
+    address to,
+    uint256 deadline
+  ) external;
+
+function _addLiquidityUSDT(uint256 amountA, uint256 amountB) private {
+    uint256 amountADesired = amountA;
+    uint256 amountBDesired = amountB;
+    uint256 amountAMin = 0;
+    uint256 amountBMin = 0;
+    uint256 deadline = block.timestamp;
+    address to = address(0);
+
+    address tokenA = address(_USDT);
+    address tokenB = address(this);
+
+    _USDT.approve(address(_v2Router), amountA);
+    _approve(address(this), address(_v2Router), amountB);
+
+    _v2Router.addLiquidity(
+      tokenA,
+      tokenB,
+      amountADesired,
+      amountBDesired,
+      amountAMin,
+      amountBMin,
+      to,
+      deadline
+    );
+  }
+
+function _approve(address owner, address spender, uint256 amount) internal {
+    require(owner != address(0), "BEP20: approve from the zero address");
+    require(spender != address(0), "BEP20: approve to the zero address");
+
+    _allowances[owner][spender] = amount;
+    emit Approval(owner, spender, amount);
+  }
+
+function addLiquidity(
+    address tokenA,
+    address tokenB,
+    uint256 amountADesired,
+    uint256 amountBDesired,
+    uint256 amountAMin,
+    uint256 amountBMin,
+    address to,
+    uint256 deadline
+  ) external returns (uint256 amountA, uint256 amountB, uint256 liquidity);
+
+function _addLiquidity9419(uint256 amountA, uint256 amountB) private {
+    uint256 amountADesired = amountA;
+    uint256 amountBDesired = amountB;
+    uint256 amountAMin = 0;
+    uint256 amountBMin = 0;
+    uint256 deadline = block.timestamp;
+    address to = address(0);
+
+    address tokenA = address(_T9419);
+    address tokenB = address(this);
+
+    _T9419.approve(address(_v2Router), amountA);
+    _approve(address(this), address(_v2Router), amountB);
+
+    _v2Router.addLiquidity(
+      tokenA,
+      tokenB,
+      amountADesired,
+      amountBDesired,
+      amountAMin,
+      amountBMin,
+      to,
+      deadline
+    );
+  }
+
+function transfer(address token, address to, uint256 amount) public;
+
+function balanceOf(address account) external view virtual returns (uint256);
+
+function sync() external;

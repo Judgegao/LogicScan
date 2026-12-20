@@ -1,0 +1,21 @@
+address private _owner;
+
+address public factoryAddress;
+
+function setFactoryAddress(address _newAddress) public onlyOwner {
+        require(_newAddress != address(0), "Must set an address");
+        factoryAddress = _newAddress;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

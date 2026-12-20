@@ -1,0 +1,23 @@
+UFixed18 public liquidationFee;
+
+bytes32 private constant FACTORY_SLOT = keccak256("equilibria.perennial.UFactoryProvider.factory");
+
+function updateLiquidationFee(UFixed18 newLiquidationFee) onlyOwner external {
+        liquidationFee = newLiquidationFee;
+        emit LiquidationFeeUpdated(newLiquidationFee);
+    }
+
+modifier onlyOwner() {
+        if (msg.sender != factory().owner()) revert NotOwnerError(msg.sender);
+
+        _;
+    }
+
+function factory() public view virtual returns (IFactory result) {
+        bytes32 slot = FACTORY_SLOT;
+        assembly {
+            result := sload(slot)
+        }
+    }
+
+function owner() external view returns (address);

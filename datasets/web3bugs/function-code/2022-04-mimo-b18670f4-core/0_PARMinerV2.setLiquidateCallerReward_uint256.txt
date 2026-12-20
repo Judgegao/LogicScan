@@ -1,0 +1,20 @@
+IGovernanceAddressProvider internal _a;
+
+uint256 internal _liquidateCallerReward;
+
+function setLiquidateCallerReward(uint256 amount) external onlyManager {
+    _liquidateCallerReward = amount;
+  }
+
+modifier onlyManager {
+    require(_a.parallel().controller().hasRole(_a.parallel().controller().MANAGER_ROLE(), msg.sender), "LM010");
+    _;
+  }
+
+function parallel() external view returns (IAddressProvider);
+
+function controller() external view returns (IAccessController);
+
+function MANAGER_ROLE() external view returns (bytes32);
+
+function hasRole(bytes32 role, address account) external view returns (bool);

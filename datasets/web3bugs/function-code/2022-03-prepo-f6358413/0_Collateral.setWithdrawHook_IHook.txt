@@ -1,0 +1,25 @@
+address private _owner;
+
+IHook private _withdrawHook;
+
+function setWithdrawHook(IHook _newWithdrawHook)
+        external
+        override
+        onlyOwner
+    {
+        _withdrawHook = _newWithdrawHook;
+        emit WithdrawHookChanged(address(_withdrawHook));
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

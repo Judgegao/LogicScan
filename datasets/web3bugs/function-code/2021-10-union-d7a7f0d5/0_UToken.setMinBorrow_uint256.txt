@@ -1,0 +1,23 @@
+struct RoleData {
+        mapping(address => bool) members;
+        bytes32 adminRole;
+    }
+
+mapping(bytes32 => RoleData) private _roles;
+
+bytes32 public constant ROLE_ADMIN = keccak256("ROLE_ADMIN");
+
+uint256 public minBorrow;
+
+function setMinBorrow(uint256 minBorrow_) external onlyAdmin {
+        minBorrow = minBorrow_;
+    }
+
+modifier onlyAdmin() {
+        require(hasRole(ROLE_ADMIN, msg.sender), "Controller: not admin");
+        _;
+    }
+
+function hasRole(bytes32 role, address account) public view override returns (bool) {
+        return _roles[role].members[account];
+    }

@@ -1,0 +1,18 @@
+address internal _owner;
+
+address internal _pendingOwner;
+
+function acceptOwnership() public onlyPendingOwner {
+        emit OwnerUpdated(_owner, msg.sender);
+
+        _owner = _pendingOwner;
+
+        delete _pendingOwner;
+    }
+
+modifier onlyPendingOwner() {
+        if (msg.sender != _pendingOwner) {
+            revert ONLY_PENDING_OWNER();
+        }
+        _;
+    }

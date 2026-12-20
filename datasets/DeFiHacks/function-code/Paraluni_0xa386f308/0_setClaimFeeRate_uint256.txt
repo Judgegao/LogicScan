@@ -1,0 +1,14 @@
+address public admin;
+
+uint256 public claimFeeRate;
+
+function setClaimFeeRate(uint256 newRate) public onlyOwner {
+        require(newRate <= 2000, "Claim fee rate should not be greater than 20%");
+        require(newRate != claimFeeRate, "Need a different value");
+        claimFeeRate = newRate;
+    }
+
+modifier onlyOwner() {
+        require(admin == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

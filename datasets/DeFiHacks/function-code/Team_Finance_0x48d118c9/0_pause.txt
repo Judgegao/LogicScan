@@ -1,0 +1,29 @@
+address private _owner;
+
+bool private _paused;
+
+function pause()
+    external
+    onlyOwner 
+    {
+        _pause();
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function _pause() internal virtual whenNotPaused {
+        _paused = true;
+        emit Paused(_msgSender());
+    }
+
+modifier whenNotPaused() {
+        require(!_paused, "Pausable: paused");
+        _;
+    }

@@ -1,0 +1,18 @@
+address private _owner;
+
+address public override insurance;
+
+function setInsurance(address _insurance) external onlyOwner {
+        require(_insurance != address(0), "setInsurance: 0x");
+        insurance = _insurance;
+        emit LogNewInsurance(_insurance);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

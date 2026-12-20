@@ -1,0 +1,20 @@
+address private _owner;
+
+mapping(address => bool) public isFeeExempt;
+
+function setIsFeeExempt(address account, bool newValue) public onlyOwner {
+        isFeeExempt[account] = newValue;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

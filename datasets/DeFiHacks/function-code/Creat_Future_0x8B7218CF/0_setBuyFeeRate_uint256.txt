@@ -1,0 +1,12 @@
+address public _owner;
+
+uint public buyFeeRate = 7;
+
+function setBuyFeeRate(uint _buyFeeRate) external onlyOwner {
+        buyFeeRate = _buyFeeRate;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == _owner, "admin: wut?");
+        _;
+    }

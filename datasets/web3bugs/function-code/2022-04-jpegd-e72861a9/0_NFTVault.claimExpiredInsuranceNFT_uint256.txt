@@ -1,0 +1,129 @@
+struct Set {
+        // Storage of set values
+        bytes32[] _values;
+        // Position of the value in the `values` array, plus 1 because index 0
+        // means a value is not in the set.
+        mapping(bytes32 => uint256) _indexes;
+    }
+
+struct UintSet {
+        Set _inner;
+    }
+
+enum BorrowType {
+        NOT_CONFIRMED,
+        NON_INSURANCE,
+        USE_INSURANCE
+    }
+
+struct Position {
+        BorrowType borrowType;
+        uint256 debtPrincipal;
+        uint256 debtPortion;
+        uint256 debtAmountForRepurchase;
+        uint256 liquidatedAt;
+        address liquidator;
+    }
+
+struct Rate {
+        uint128 numerator;
+        uint128 denominator;
+    }
+
+struct VaultSettings {
+        Rate debtInterestApr;
+        Rate creditLimitRate;
+        Rate liquidationLimitRate;
+        Rate valueIncreaseLockRate;
+        Rate organizationFeeRate;
+        Rate insurancePurchaseRate;
+        Rate insuranceLiquidationPenaltyRate;
+        uint256 insuraceRepurchaseTimeLimit;
+        uint256 borrowAmountCap;
+    }
+
+IERC721Upgradeable public nftContract;
+
+VaultSettings public settings;
+
+EnumerableSetUpgradeable.UintSet private positionIndexes;
+
+mapping(uint256 => Position) private positions;
+
+mapping(uint256 => address) public positionOwner;
+
+function claimExpiredInsuranceNFT(uint256 _nftIndex)
+        external
+        validNFTIndex(_nftIndex)
+    {
+        Position memory position = positions[_nftIndex];
+        address owner = positionOwner[_nftIndex];
+        require(address(0) != owner, "no_position");
+        require(position.liquidatedAt > 0, "not_liquidated");
+        require(
+            position.liquidatedAt + settings.insuraceRepurchaseTimeLimit <
+                block.timestamp,
+            "insurance_not_expired"
+        );
+        require(position.liquidator == msg.sender, "unauthorized");
+
+        positionOwner[_nftIndex] = address(0);
+        delete positions[_nftIndex];
+        positionIndexes.remove(_nftIndex);
+
+        nftContract.safeTransferFrom(address(this), msg.sender, _nftIndex);
+
+        emit InsuranceExpired(owner, _nftIndex);
+    }
+
+modifier validNFTIndex(uint256 nftIndex) {
+        //The standard OZ ERC721 implementation of ownerOf reverts on a non existing nft isntead of returning address(0)
+        require(nftContract.ownerOf(nftIndex) != address(0), "invalid_nft");
+        _;
+    }
+
+function ownerOf(uint256 tokenId) external view returns (address owner);
+
+function remove(UintSet storage set, uint256 value) internal returns (bool) {
+        return _remove(set._inner, bytes32(value));
+    }
+
+function _remove(Set storage set, bytes32 value) private returns (bool) {
+        // We read and store the value's index to prevent multiple reads from the same storage slot
+        uint256 valueIndex = set._indexes[value];
+
+        if (valueIndex != 0) {
+            // Equivalent to contains(set, value)
+            // To delete an element from the _values array in O(1), we swap the element to delete with the last one in
+            // the array, and then remove the last element (sometimes called as 'swap and pop').
+            // This modifies the order of the array, as noted in {at}.
+
+            uint256 toDeleteIndex = valueIndex - 1;
+            uint256 lastIndex = set._values.length - 1;
+
+            if (lastIndex != toDeleteIndex) {
+                bytes32 lastvalue = set._values[lastIndex];
+
+                // Move the last value to the index where the value to delete is
+                set._values[toDeleteIndex] = lastvalue;
+                // Update the index for the moved value
+                set._indexes[lastvalue] = valueIndex; // Replace lastvalue's index to valueIndex
+            }
+
+            // Delete the slot where the moved value was stored
+            set._values.pop();
+
+            // Delete the index for the deleted slot
+            delete set._indexes[value];
+
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+function safeTransferFrom(
+        address from,
+        address to,
+        uint256 tokenId
+    ) external;

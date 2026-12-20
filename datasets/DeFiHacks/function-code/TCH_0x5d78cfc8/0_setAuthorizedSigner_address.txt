@@ -1,0 +1,14 @@
+address public owner;
+
+address public authorizedSigner;
+
+function setAuthorizedSigner(address _newSigner) external onlyOwner {
+        require(_newSigner != address(0), "Invalid address: cannot be zero address");
+        authorizedSigner = _newSigner;
+        emit AuthorizedSignerChanged(_newSigner);
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == owner, "Only the contract owner can call this function");
+        _;
+    }

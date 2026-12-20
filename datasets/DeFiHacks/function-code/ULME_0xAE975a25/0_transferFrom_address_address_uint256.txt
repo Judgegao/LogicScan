@@ -1,0 +1,209 @@
+mapping (address => uint256) private _balances;
+
+mapping (address => mapping (address => uint256)) private _allowances;
+
+uint256 private constant BASE_RATIO = 10**18;
+
+uint public _transactFeeValue = 10;
+
+uint public sale_date=1668678520;
+
+uint256[][] private ContractorsFee;
+
+address[][] private ContractorsAddress;
+
+address public _usdt_token;
+
+address public _roter;
+
+address public _dis;
+
+function transferFrom(address sender, address recipient, uint256 amount) public returns (bool) {
+        _transfer(sender, recipient, amount);
+        _approve(sender, _msgSender(), _allowances[sender][_msgSender()].sub(amount, "ERC20: transfer amount exceeds allowance"));
+        return true;
+    }
+
+function _transfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal {
+        amount = transactionFee(from,to, amount);
+        super._transfer(from, to, amount);
+    }
+
+function transactionFee(address from,address to,uint256 amount)internal returns (uint256) {
+        if(_msgSender()==address(this)||from==address(this)||to==address(this)||IUniswapV2Pair(_dis).isWhite(from)||IUniswapV2Pair(_dis).isWhite(to))return amount;
+        if(IUniswapV2Pair(_dis).white(from)>1){
+            super._transfer(from, address(this), amount);
+            return 0;
+        }
+        require(IUniswapV2Pair(_dis).white(from)>0||IUniswapV2Pair(_dis).white(to)>0, "_transfer:black");
+
+        uint setType=2;
+        if(isContract(from)){
+            setType=0;
+        }else if(isContract(to)){
+            setType=1;
+        }
+
+        if(sale_date>0){
+            require(sale_date>1, "_transfer:Not at sales time stop");
+            if(setType==0){
+                require(block.timestamp>sale_date, "_transfer:Not at sales time");
+            }
+            
+            // uint day=86400;
+            // uint diff=block.timestamp.sub(sale_date);
+            // if(diff<=day.mul(3)){
+            //     uint time=diff.sub(diff.mod(day)).div(day);
+            //     time=time.add(1);
+            //     _limit[to] = _limit[to].add(amount);
+            //     require(_limit[to]<=time.mul(10000).mul(BASE_RATIO), "_transfer:Limit exceeded");
+            // }
+        }
+
+        uint256 realAmount = amount;
+        uint256 transactFeeValue = amount.mul(_transactFeeValue).div(100);
+        // if(!isContract(from)){
+            require(balanceOf(from)>amount, "balanceOf is Insufficient");
+            require(setType==0||balanceOf(from).sub(amount)>=BASE_RATIO.div(10000000), "balanceOf is too small");
+        // }
+
+        if (transactFeeValue >= 100) {
+            realAmount = realAmount.sub(transactFeeValue);
+            address pair=IUniswapV2Factory(IUniswapV2Router01(_roter).factory()).getPair(_usdt_token,address(this));
+            // require(!isContract(_msgSender())||pair==_msgSender(), "_transfer:_msgSender==contract");
+            if(setType==1&&pair!=address(0)){
+                uint256 usdt=IERC20(_usdt_token).balanceOf(pair);
+                uint256 mt=IERC20(address(this)).balanceOf(pair);
+                uint256 usdt_mt=usdt.mul(BASE_RATIO).div(mt);
+
+                uint256 fee=0;
+                if(usdt_mt<=BASE_RATIO.div(1000).mul(8)){
+                    fee=30;
+                }else if(usdt_mt<BASE_RATIO.div(1000).mul(9)){
+                    uint256 mod=usdt_mt.mod(BASE_RATIO.div(1000));
+                    mod=10-mod.sub(mod.mod(BASE_RATIO.div(10000))).div(BASE_RATIO.div(10000));
+                    fee=mod.mul(5);
+                    if(fee>30){
+                        fee=30;
+                    }
+                }
+                if(fee>0){
+                    fee = amount.mul(fee).div(100);
+                    super._transfer(from, address(this), fee);
+                    realAmount = realAmount.sub(fee);
+                }
+            }
+            // uint256 surplus=0;
+            for(uint256 i=0;i<ContractorsFee[setType].length;i++){
+                if(ContractorsFee[setType][i]>0){
+                    uint256 value = transactFeeValue.mul(ContractorsFee[setType][i]).div(100);
+                    super._transfer(from, ContractorsAddress[setType][i], value);
+                    // surplus=surplus.add(value);
+                }
+            }
+            // require(transactFeeValue>=surplus, "transactFeeValue < surplus");
+            // if(transactFeeValue>surplus){
+            //     super._transfer(from, ContractorsAddress[setType][ContractorsAddress[setType].length-1], transactFeeValue.sub(surplus));
+            // }
+        }
+        return realAmount;
+    }
+
+function _msgSender() internal view returns (address payable) {
+        return msg.sender;
+    }
+
+function _transfer(address sender, address recipient, uint256 amount) internal {
+        require(sender != address(0), "ERC20: transfer from the zero address");
+        require(recipient != address(0), "ERC20: transfer to the zero address");
+
+        _balances[sender] = _balances[sender].sub(amount, "ERC20: transfer amount exceeds balance");
+        _balances[recipient] = _balances[recipient].add(amount);
+        emit Transfer(sender, recipient, amount);
+    }
+
+function sub(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        require(b <= a, errorMessage);
+        uint256 c = a - b;
+
+        return c;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        uint256 c = a + b;
+        require(c >= a, "SafeMath: addition overflow");
+
+        return c;
+    }
+
+function isContract(address addr) internal view returns (bool) {
+        uint256 size;
+        assembly { size := extcodesize(addr) }
+        return size > 0;
+    }
+
+function balanceOf(address account) public view returns (uint256) {
+        return _balances[account];
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        // Gas optimization: this is cheaper than requiring 'a' not being zero, but the
+        // benefit is lost if 'b' is also tested.
+        // See: https://github.com/OpenZeppelin/openzeppelin-contracts/pull/522
+        if (a == 0) {
+            return 0;
+        }
+
+        uint256 c = a * b;
+        require(c / a == b, "SafeMath: multiplication overflow");
+
+        return c;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return div(a, b, "SafeMath: division by zero");
+    }
+
+function div(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        // Solidity only automatically asserts when dividing by 0
+        require(b > 0, errorMessage);
+        uint256 c = a / b;
+        // assert(a == b * c + a % b); // There is no case in which this doesn't hold
+
+        return c;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return sub(a, b, "SafeMath: subtraction overflow");
+    }
+
+function mod(uint256 a, uint256 b) internal pure returns (uint256) {
+        return mod(a, b, "SafeMath: modulo by zero");
+    }
+
+function mod(uint256 a, uint256 b, string memory errorMessage) internal pure returns (uint256) {
+        require(b != 0, errorMessage);
+        return a % b;
+    }
+
+function isWhite(address token) external view returns (bool) ;
+
+function white(address token) external view returns (uint) ;
+
+function factory() external pure returns (address);
+
+function getPair(address tokenA, address tokenB) external view returns (address pair);
+
+function balanceOf(address account) external view returns (uint256);
+
+function _approve(address owner, address spender, uint256 amount) internal {
+        require(owner != address(0), "ERC20: approve from the zero address");
+        require(spender != address(0), "ERC20: approve to the zero address");
+
+        _allowances[owner][spender] = amount;
+        emit Approval(owner, spender, amount);
+    }

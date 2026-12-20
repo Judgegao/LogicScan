@@ -1,0 +1,115 @@
+uint256 private constant _NOT_ENTERED = 1;
+
+uint256 private constant _ENTERED = 2;
+
+uint256 private _status;
+
+struct Plan {
+        uint256 overallStaked;
+        uint256 stakesCount;
+        uint256 apr;
+        uint256 stakeDuration;
+        bool conclude;
+    }
+
+struct Staking {
+        uint256 amount;
+        uint256 stakeAt;
+        uint256 endstakeAt;
+    }
+
+mapping(uint256 => mapping(address => Staking[])) public stakes;
+
+address public stakingToken;
+
+mapping(uint256 => Plan) public plans;
+
+uint256 public penalty = 20;
+
+function emergencyWithdraw(uint256 _stakingId, uint256 _amount) public nonReentrant override {
+        uint256 _stakedAmount;
+        uint256 _canWithdraw;
+
+        Plan storage plan = plans[_stakingId];
+
+        (_stakedAmount, _canWithdraw) = canWithdrawAmount(_stakingId, msg.sender);
+        require(_stakedAmount >= _amount, "Withdraw amount exceeds staked amount");
+
+        uint256 remainingAmountToUnstake = _amount;
+
+        for (uint256 i = stakes[_stakingId][msg.sender].length; i > 0; i--) {
+            Staking storage _staking = stakes[_stakingId][msg.sender][i-1];
+
+            if (remainingAmountToUnstake > 0) {
+                uint256 amountToUnstake = _staking.amount < remainingAmountToUnstake ? _staking.amount : remainingAmountToUnstake;
+
+                _staking.amount -= amountToUnstake;
+                remainingAmountToUnstake -= amountToUnstake;
+            }
+        }
+
+        require(remainingAmountToUnstake == 0, "Unable to unstake the full amount");
+
+        if (_amount > 0) {
+            // Calculate the burn amount based on the burn rate
+            uint256 burnAmount = _amount.mul(penalty).div(100);
+            uint256 withdrawAmount = _amount.sub(burnAmount);
+
+            // Transfer the withdraw amount to the user
+            IERC20(stakingToken).transfer(msg.sender, withdrawAmount);
+
+            // Transfer the burn amount to the burn address
+            // IERC20(stakingToken).transfer(BURN_ADDRESS, burnAmount);
+        }
+
+        plan.overallStaked = plan.overallStaked.sub(_amount);
+    }
+
+modifier nonReentrant() {
+        // On the first call to nonReentrant, _notEntered will be true
+        require(_status != _ENTERED, "ReentrancyGuard: reentrant call");
+
+        // Any calls to nonReentrant after this point will fail
+        _status = _ENTERED;
+
+        _;
+
+        // By storing the original value once again, a refund is triggered (see
+        // https://eips.ethereum.org/EIPS/eip-2200)
+        _status = _NOT_ENTERED;
+    }
+
+function canWithdrawAmount(uint256 _stakingId, address account) public override view returns (uint256, uint256) {
+        uint256 _stakedAmount = 0;
+        uint256 _canWithdraw = 0;
+        
+        for (uint256 i = 0; i < stakes[_stakingId][account].length; i++) {
+            Staking storage _staking = stakes[_stakingId][account][i];
+            _stakedAmount = _stakedAmount.add(_staking.amount);
+
+            // Check if the lock duration has ended for each staking
+            if (block.timestamp >= _staking.endstakeAt) {
+                _canWithdraw = _canWithdraw.add(_staking.amount);
+            }
+        }
+
+        return (_stakedAmount, _canWithdraw);
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a + b;
+    }
+
+function mul(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a * b;
+    }
+
+function div(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a / b;
+    }
+
+function sub(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a - b;
+    }
+
+function transfer(address to, uint256 amount) external returns (bool);

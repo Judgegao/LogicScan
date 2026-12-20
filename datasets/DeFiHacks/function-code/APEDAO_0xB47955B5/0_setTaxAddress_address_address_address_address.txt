@@ -1,0 +1,21 @@
+mapping(address => bool) public operators;
+
+address public ReceiveAddress;
+
+address public addrNFT;
+
+address public addrChild;
+
+address public addrChildPool;
+
+function setTaxAddress(address _ReceiveAddress,address _addrNFT,address _addrChild,address _addrChildPool) public onlyOperator {
+        ReceiveAddress = _ReceiveAddress;
+        addrNFT = _addrNFT;
+        addrChild = _addrChild;
+        addrChildPool =  _addrChildPool;
+    }
+
+modifier onlyOperator() {
+        require(operators[msg.sender], "Operator: caller is not the operator");
+        _;
+    }

@@ -1,0 +1,22 @@
+address public owner;
+
+uint256 private constant AFFILIATE_FEE_RESOLUTION = 1000000;
+
+uint256 public maxAffiliateFee = 30000;
+
+function setMaxAffiliateFee(uint256 _maxAffiliateFee)
+        public
+        ownerOnly
+    {
+        require(_maxAffiliateFee <= AFFILIATE_FEE_RESOLUTION, "ERR_INVALID_AFFILIATE_FEE");
+        maxAffiliateFee = _maxAffiliateFee;
+    }
+
+modifier ownerOnly {
+        _ownerOnly();
+        _;
+    }
+
+function _ownerOnly() internal view {
+        require(msg.sender == owner, "ERR_ACCESS_DENIED");
+    }

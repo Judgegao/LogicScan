@@ -1,0 +1,25 @@
+address private _owner;
+
+mapping (address => bool) public blackListed;
+
+function addBlackList (address _evilUser) public onlyOwner {
+        blackListed[_evilUser] = true;
+        emit AddedBlackList(_evilUser);
+    }
+
+modifier onlyOwner() {
+        _checkOwner();
+        _;
+    }
+
+function _checkOwner() internal view virtual {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

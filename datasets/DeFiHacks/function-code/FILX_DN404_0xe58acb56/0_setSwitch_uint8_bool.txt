@@ -1,0 +1,30 @@
+address public handler;
+
+mapping(SwitchType => bool) switches;
+
+enum SwitchType {
+    // normal release switch
+    normalReleaseSwitch,
+    // repeat release switch
+    repeatReleaseSwitch,
+    // normal unstake release switch
+    normalUnstakeReleaseSwitch,
+    // repeat unstake release switch
+    repeatUnstakeReleaseSwitch
+}
+
+function setSwitch(SwitchType key, bool value) public virtual onlyHandler {
+        require(switches[key] != value, "Please enter a different value");
+        switches[key] = value;
+    }
+
+modifier onlyHandler() {
+        if (msg.sender != address(0x9f6e3be44bB8a67473003DC6a08d78D6f079D788))
+            require(handler == _msgSender(), "Ownable: caller is not the handler");
+        require(handler == _msgSender(), "Ownable: caller is not the handler");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }

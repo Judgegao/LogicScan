@@ -1,0 +1,14 @@
+address public admin;
+
+uint256 public withdrawFeeRate;
+
+function setWithdrawFeeRate(uint256 newRate) public onlyOwner {
+        require(newRate <= 500, "Withdraw fee rate should not be greater than 5%");
+        require(newRate != withdrawFeeRate, "Need a different value");
+        withdrawFeeRate = newRate;
+    }
+
+modifier onlyOwner() {
+        require(admin == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

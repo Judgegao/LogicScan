@@ -1,0 +1,79 @@
+mapping(address => uint256) private _balances;
+
+mapping(address => mapping(address => uint256)) private _allowances;
+
+bool public isLosslessOn;
+
+ILssController public lossless;
+
+function transferFrom(
+        address sender,
+        address recipient,
+        uint256 amount
+    )
+        public
+        virtual
+        override
+        lssTransferFrom(sender, recipient, amount)
+        returns (bool)
+    {
+        uint256 currentAllowance = _allowances[sender][_msgSender()];
+        require(
+            currentAllowance >= amount,
+            "LERC20: transfer amount exceeds allowance"
+        );
+        _transfer(sender, recipient, amount);
+
+        _approve(sender, _msgSender(), currentAllowance - amount);
+
+        return true;
+    }
+
+modifier lssTransferFrom(
+        address sender,
+        address recipient,
+        uint256 amount
+    ) {
+        if (isLosslessOn) {
+            lossless.beforeTransferFrom(
+                _msgSender(),
+                sender,
+                recipient,
+                amount
+            );
+        }
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function beforeTransferFrom(address _msgSender, address _sender, address _recipient, uint256 _amount) external;
+
+function _transfer(
+        address sender,
+        address recipient,
+        uint256 amount
+    ) internal virtual {
+        require(sender != address(0), "LERC20: transfer from the zero address");
+
+        uint256 senderBalance = _balances[sender];
+        require(
+            senderBalance >= amount,
+            "LERC20: transfer amount exceeds balance"
+        );
+        _balances[sender] = senderBalance - amount;
+        _balances[recipient] += amount;
+
+        emit Transfer(sender, recipient, amount);
+    }
+
+function _approve(
+        address owner,
+        address spender,
+        uint256 amount
+    ) internal virtual {
+        _allowances[owner][spender] = amount;
+        emit Approval(owner, spender, amount);
+    }

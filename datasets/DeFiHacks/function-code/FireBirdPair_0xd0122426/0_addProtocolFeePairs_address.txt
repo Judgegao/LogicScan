@@ -1,0 +1,27 @@
+address private _owner;
+
+address[] public protocolFeePairsToRemove;
+
+function addProtocolFeePairs(address[] memory _protocolFeePairsToRemove) external onlyOwner {
+        uint256 _length = _protocolFeePairsToRemove.length;
+        for (uint256 i = 0; i < _length; i++) {
+            addProtocolFeePair(_protocolFeePairsToRemove[i]);
+        }
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }
+
+function addProtocolFeePair(address _pair) public onlyOwner {
+        uint256 _length = protocolFeePairsToRemove.length;
+        for (uint256 i = 0; i < _length; i++) {
+            require(protocolFeePairsToRemove[i] != address(_pair), "duplicated pair");
+        }
+        protocolFeePairsToRemove.push(_pair);
+    }

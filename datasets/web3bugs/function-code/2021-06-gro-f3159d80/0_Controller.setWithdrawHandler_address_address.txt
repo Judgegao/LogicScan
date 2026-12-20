@@ -1,0 +1,21 @@
+address private _owner;
+
+address public override withdrawHandler;
+
+address public override emergencyHandler;
+
+function setWithdrawHandler(address _withdrawHandler, address _emergencyHandler) external onlyOwner {
+        require(_withdrawHandler != address(0), "setWithdrawHandler: 0x");
+        withdrawHandler = _withdrawHandler;
+        emergencyHandler = _emergencyHandler;
+        emit LogNewWithdrawHandler(_withdrawHandler);
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

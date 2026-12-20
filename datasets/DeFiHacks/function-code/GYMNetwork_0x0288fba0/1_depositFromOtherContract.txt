@@ -1,0 +1,249 @@
+uint256 constant SECONDS_PER_DAY = 24 * 60 * 60;
+
+int256 constant OFFSET19700101 = 2440588;
+
+struct UserInfo {
+        uint256 totalDepositTokens;
+        uint256 totalDepositDollarValue;
+        uint256 level;
+        uint256 depositId;
+        uint256 totalClaimt;
+    }
+
+struct UserDeposits {
+        uint256 depositTokens;
+        uint256 depositDollarValue;
+        uint256 stakePeriod;
+        uint256 depositTimestamp;
+        uint256 withdrawalTimestamp;
+        uint256 rewardsGained;
+        uint256 rewardsClaimt;
+        uint256 rewardDebt;
+        bool is_finished;
+    }
+
+struct PoolInfo {
+        uint256 lastRewardBlock;
+        uint256 accRewardPerShare;
+        uint256 rewardPerBlock;
+    }
+
+PoolInfo public poolInfo;
+
+mapping(address => UserInfo) public userInfo;
+
+mapping (address=>UserDeposits[]) public user_deposits;
+
+address public tokenAddress;
+
+address public pancakeRouterAddress;
+
+address[] public wbnbAndUSDTTokenArray;
+
+address[] public GymWBNBPair;
+
+uint256[6] public months;
+
+uint256 public totalGymnetLocked;
+
+bool public isPoolActive;
+
+uint256 public totalGymnetUnlocked;
+
+function depositFromOtherContract(
+        uint256 _depositAmount,
+        uint8 _periodId,
+        bool isUnlocked,
+        address _from
+    ) external  {
+        require(isPoolActive,'Contract is not running yet');
+        _autoDeposit(_depositAmount,_periodId,isUnlocked,_from);
+    }
+
+function _autoDeposit(
+        uint256 _depositAmount,
+        uint8 _periodId,
+        bool _isUnlocked,
+        address _from
+    ) private {
+        UserInfo storage user = userInfo[_from];
+        IERC20Upgradeable token = IERC20Upgradeable(tokenAddress);
+        PoolInfo storage pool = poolInfo;
+        token.approve(address(this), _depositAmount);
+        updatePool();
+        uint256 period = months[_periodId];
+        uint256 lockTimesamp = DateTime.addMonths(block.timestamp,months[_periodId]);
+        uint256 burnTokensAmount = 0;
+        // if(!_isUnlocked) {
+        //     uint256 burnTokensAmount = (_depositAmount * 4) / 100;
+        //     totalBurntInSinglePool += burnTokensAmount;
+        //     IERC20Burnable(tokenAddress).burnFrom(msg.sender,burnTokensAmount);
+        // }
+        uint256 amountToDeposit = _depositAmount - burnTokensAmount;
+        uint256 UsdValueOfGym = ((amountToDeposit * getPrice())/1e18) / 1e18;
+
+        user.totalDepositTokens += amountToDeposit;
+        user.totalDepositDollarValue += UsdValueOfGym;
+        totalGymnetLocked += amountToDeposit;
+        if(_isUnlocked) {
+            totalGymnetUnlocked += amountToDeposit;
+            period = 0; 
+            lockTimesamp = DateTime.addSeconds(block.timestamp,months[_periodId]);
+        }
+
+        uint256 rewardDebt = (amountToDeposit * (pool.accRewardPerShare)) / (1e18);
+        UserDeposits memory depositDetails = UserDeposits(
+            {
+                depositTokens: amountToDeposit, 
+                depositDollarValue: UsdValueOfGym,
+                stakePeriod: period,
+                depositTimestamp: block.timestamp,
+                withdrawalTimestamp: lockTimesamp,
+                rewardsGained: 0,
+                is_finished: false,
+                rewardsClaimt: 0,
+                rewardDebt: rewardDebt
+            }
+        );
+        user_deposits[_from].push(depositDetails);
+        user.depositId = user_deposits[_from].length;
+ 
+        emit Deposit(_from, amountToDeposit,_periodId);
+    }
+
+function updatePool() public {
+        PoolInfo storage pool = poolInfo;
+        if (block.number <= pool.lastRewardBlock) {
+            return;
+        }
+        uint256 sharesTotal = totalGymnetLocked-totalGymnetUnlocked;
+        if (sharesTotal == 0) {
+            pool.lastRewardBlock = block.number;
+            return;
+        }
+        uint256 multiplier = block.number - pool.lastRewardBlock;
+        if (multiplier <= 0) {
+            return;
+        }
+        uint256 _rewardPerBlock = pool.rewardPerBlock;
+        uint256 _reward = (multiplier * _rewardPerBlock);
+        pool.accRewardPerShare = pool.accRewardPerShare + ((_reward * 1e18) / sharesTotal);
+        pool.lastRewardBlock = block.number;
+    }
+
+function getPrice () public view returns (uint) {
+        uint256[] memory gymPriceInUSD = IPancakeRouter02(pancakeRouterAddress).getAmountsOut(1000000000000000000,GymWBNBPair);
+        uint256[] memory BNBPriceInUSD = IPancakeRouter02(pancakeRouterAddress).getAmountsOut(1, wbnbAndUSDTTokenArray);
+        return gymPriceInUSD[1] * BNBPriceInUSD[1];
+    }
+
+function getAmountsOut(uint256 amountIn, address[] calldata path) external view returns (uint256[] memory amounts);
+
+function addMonths(uint256 timestamp, uint256 _months)
+        internal
+        pure
+        returns (uint256 newTimestamp)
+    {
+        (uint256 year, uint256 month, uint256 day) =
+            _daysToDate(timestamp / SECONDS_PER_DAY);
+        month += _months;
+        year += (month - 1) / 12;
+        month = ((month - 1) % 12) + 1;
+        uint256 daysInMonth = _getDaysInMonth(year, month);
+        if (day > daysInMonth) {
+            day = daysInMonth;
+        }
+        newTimestamp =
+            _daysFromDate(year, month, day) *
+            SECONDS_PER_DAY +
+            (timestamp % SECONDS_PER_DAY);
+        require(newTimestamp >= timestamp);
+    }
+
+function _daysToDate(uint256 _days)
+        internal
+        pure
+        returns (
+            uint256 year,
+            uint256 month,
+            uint256 day
+        )
+    {
+        int256 __days = int256(_days);
+
+        int256 L = __days + 68569 + OFFSET19700101;
+        int256 N = (4 * L) / 146097;
+        L = L - (146097 * N + 3) / 4;
+        int256 _year = (4000 * (L + 1)) / 1461001;
+        L = L - (1461 * _year) / 4 + 31;
+        int256 _month = (80 * L) / 2447;
+        int256 _day = L - (2447 * _month) / 80;
+        L = _month / 11;
+        _month = _month + 2 - 12 * L;
+        _year = 100 * (N - 49) + _year + L;
+
+        year = uint256(_year);
+        month = uint256(_month);
+        day = uint256(_day);
+    }
+
+function _getDaysInMonth(uint256 year, uint256 month)
+        internal
+        pure
+        returns (uint256 daysInMonth)
+    {
+        if (
+            month == 1 ||
+            month == 3 ||
+            month == 5 ||
+            month == 7 ||
+            month == 8 ||
+            month == 10 ||
+            month == 12
+        ) {
+            daysInMonth = 31;
+        } else if (month != 2) {
+            daysInMonth = 30;
+        } else {
+            daysInMonth = _isLeapYear(year) ? 29 : 28;
+        }
+    }
+
+function _isLeapYear(uint256 year) internal pure returns (bool leapYear) {
+        leapYear = ((year % 4 == 0) && (year % 100 != 0)) || (year % 400 == 0);
+    }
+
+function _daysFromDate(
+        uint256 year,
+        uint256 month,
+        uint256 day
+    ) internal pure returns (uint256 _days) {
+        require(year >= 1970);
+        int256 _year = int256(year);
+        int256 _month = int256(month);
+        int256 _day = int256(day);
+
+        int256 __days =
+            _day -
+                32075 +
+                (1461 * (_year + 4800 + (_month - 14) / 12)) /
+                4 +
+                (367 * (_month - 2 - ((_month - 14) / 12) * 12)) /
+                12 -
+                (3 * ((_year + 4900 + (_month - 14) / 12) / 100)) /
+                4 -
+                OFFSET19700101;
+
+        _days = uint256(__days);
+    }
+
+function addSeconds(uint256 timestamp, uint256 _seconds)
+        internal
+        pure
+        returns (uint256 newTimestamp)
+    {
+        newTimestamp = timestamp + _seconds;
+        require(newTimestamp >= timestamp);
+    }
+
+function approve(address spender, uint256 amount) external returns (bool);

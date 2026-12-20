@@ -1,0 +1,24 @@
+address private _oldMPC;
+
+address private _newMPC;
+
+uint256 private _newMPCEffectiveTime;
+
+function changeVault(address token, address newVault) public onlyMPC returns (bool) {
+        require(newVault != address(0), "AnyswapV3Router: address(0x0)");
+        return AnyswapV1ERC20(token).changeVault(newVault);
+    }
+
+modifier onlyMPC() {
+        require(msg.sender == mpc(), "AnyswapV3Router: FORBIDDEN");
+        _;
+    }
+
+function mpc() public view returns (address) {
+        if (block.timestamp >= _newMPCEffectiveTime) {
+            return _newMPC;
+        }
+        return _oldMPC;
+    }
+
+function changeVault(address newVault) external returns (bool);

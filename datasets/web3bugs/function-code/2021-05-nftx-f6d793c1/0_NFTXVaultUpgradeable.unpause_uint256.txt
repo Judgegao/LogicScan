@@ -1,0 +1,25 @@
+address private _owner;
+
+mapping(uint256 => bool) isPaused;
+
+function unpause(uint256 lockId)
+        public
+        virtual
+        onlyOwner
+    {
+        isPaused[lockId] = false;
+        emit SetPaused(lockId, false);
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

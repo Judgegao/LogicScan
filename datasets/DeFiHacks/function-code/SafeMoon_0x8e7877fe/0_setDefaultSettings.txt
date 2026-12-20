@@ -1,0 +1,23 @@
+address private _owner;
+
+bool public swapAndLiquifyEnabled;
+
+bool public swapAndEvolveEnabled;
+
+function setDefaultSettings() external onlyOwner {
+        swapAndLiquifyEnabled = false;
+        swapAndEvolveEnabled = true;
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

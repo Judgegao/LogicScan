@@ -1,0 +1,143 @@
+enum Operation {
+    LEVERAGE,
+    REBALANCE,
+    EMPTY
+  }
+
+IAddressProvider public a;
+
+IPool public lendingPool;
+
+IDexAddressProvider internal _dexAP;
+
+function executeOperation(
+    address[] calldata assets,
+    uint256[] calldata amounts,
+    uint256[] calldata premiums,
+    address,
+    bytes calldata params
+  ) external returns (bool) {
+    require(msg.sender == address(lendingPool), "SV002");
+    (Operation operation, bytes memory operationParams) = abi.decode(params, (Operation, bytes));
+    IERC20 asset = IERC20(assets[0]);
+    uint256 flashloanRepayAmount = amounts[0] + premiums[0];
+    if (operation == Operation.LEVERAGE) {
+      leverageOperation(asset, flashloanRepayAmount, operationParams);
+    }
+    if (operation == Operation.REBALANCE) {
+      rebalanceOperation(asset, amounts[0], flashloanRepayAmount, operationParams);
+    }
+    if (operation == Operation.EMPTY) {
+      emptyVaultOperation(asset, amounts[0], flashloanRepayAmount, operationParams);
+    }
+
+    asset.approve(address(lendingPool), flashloanRepayAmount);
+    return true;
+  }
+
+function leverageOperation(
+    IERC20 token,
+    uint256 flashloanRepayAmount,
+    bytes memory params
+  ) internal {
+    leverageSwap(params, token);
+
+    require(token.balanceOf(address(this)) >= flashloanRepayAmount, "SV101");
+    a.core().deposit(address(token), token.balanceOf(address(this)) - flashloanRepayAmount);
+  }
+
+function leverageSwap(bytes memory params, IERC20 token) internal {
+    (uint256 parToSell, bytes memory dexTxData, uint dexIndex) = abi.decode(
+      params,
+      (uint256, bytes, uint )
+    );
+    token.approve(address(a.core()), 2**256 - 1);
+    a.core().depositAndBorrow(address(token), token.balanceOf(address(this)), parToSell);
+    IERC20 par = IERC20(a.stablex());
+    aggregatorSwap(dexIndex, par, parToSell, dexTxData);
+  }
+
+function aggregatorSwap(
+    uint256 dexIndex,
+    IERC20 token,
+    uint256 amount,
+    bytes memory dexTxData
+  ) internal {
+    (address proxy, address router) = _dexAP.dexMapping(dexIndex);
+    require(proxy != address(0) && router != address(0), "SV201"); 
+    token.approve(proxy, amount);
+    router.call(dexTxData);
+  }
+
+function dexMapping(uint256 index) external view returns (address, address);
+
+function approve(address spender, uint256 amount) external returns (bool);
+
+function core() external view returns (IVaultsCore);
+
+function balanceOf(address account) external view returns (uint256);
+
+function depositAndBorrow(
+    address _collateralType,
+    uint256 _depositAmount,
+    uint256 _borrowAmount
+  ) external;
+
+function stablex() external view returns (address);
+
+function deposit(address _collateralType, uint256 _amount) external;
+
+function rebalanceOperation(
+    IERC20 fromCollateral,
+    uint256 amount,
+    uint256 flashloanRepayAmount,
+    bytes memory params
+  ) internal {
+    (uint256 vaultId, address toCollateral, uint256 parAmount, bytes memory dexTxData, uint dexIndex) = abi
+      .decode(params, (uint256, address, uint256, bytes, uint ));
+    aggregatorSwap(dexIndex, fromCollateral, amount, dexTxData);
+
+    uint256 depositAmount = IERC20(toCollateral).balanceOf(address(this));
+
+    IERC20(toCollateral).approve(address(a.core()), depositAmount);
+
+    a.core().depositAndBorrow(toCollateral, depositAmount, parAmount);
+    a.core().repay(vaultId, parAmount);
+
+    a.core().withdraw(vaultId, flashloanRepayAmount);
+
+    require(fromCollateral.balanceOf(address(this)) >= flashloanRepayAmount, "SV101");
+  }
+
+function repay(uint256 _vaultId, uint256 _amount) external;
+
+function withdraw(uint256 _vaultId, uint256 _amount) external;
+
+function emptyVaultOperation(
+    IERC20 vaultCollateral,
+    uint256 amount,
+    uint256 flashloanRepayAmount,
+    bytes memory params
+  ) internal {
+    // Use par to repay debt
+    (uint256 vaultId, bytes memory dexTxData, uint dexIndex) = abi.decode(params, (uint256, bytes, uint));
+
+    aggregatorSwap(dexIndex, vaultCollateral, amount, dexTxData); // swap assets for par to repay back loan
+
+    IERC20 par = IERC20(a.stablex());
+    par.approve(address(a.core()), par.balanceOf(address(this)));
+
+    // Repay the par debt
+    a.core().repayAll(vaultId);
+    uint256 vaultBalance = a.vaultsData().vaultCollateralBalance(vaultId);
+    // Withdraw all collateral
+    a.core().withdraw(vaultId, vaultBalance);
+
+    require(vaultCollateral.balanceOf(address(this)) >= flashloanRepayAmount, "SV101");
+  }
+
+function repayAll(uint256 _vaultId) external;
+
+function vaultsData() external view returns (IVaultsDataProvider);
+
+function vaultCollateralBalance(uint256 _id) external view returns (uint256);

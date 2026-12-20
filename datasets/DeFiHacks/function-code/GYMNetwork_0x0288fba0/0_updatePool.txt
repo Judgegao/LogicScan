@@ -1,0 +1,31 @@
+struct PoolInfo {
+        uint256 lastRewardBlock;
+        uint256 accRewardPerShare;
+        uint256 rewardPerBlock;
+    }
+
+PoolInfo public poolInfo;
+
+uint256 public totalGymnetLocked;
+
+uint256 public totalGymnetUnlocked;
+
+function updatePool() public {
+        PoolInfo storage pool = poolInfo;
+        if (block.number <= pool.lastRewardBlock) {
+            return;
+        }
+        uint256 sharesTotal = totalGymnetLocked-totalGymnetUnlocked;
+        if (sharesTotal == 0) {
+            pool.lastRewardBlock = block.number;
+            return;
+        }
+        uint256 multiplier = block.number - pool.lastRewardBlock;
+        if (multiplier <= 0) {
+            return;
+        }
+        uint256 _rewardPerBlock = pool.rewardPerBlock;
+        uint256 _reward = (multiplier * _rewardPerBlock);
+        pool.accRewardPerShare = pool.accRewardPerShare + ((_reward * 1e18) / sharesTotal);
+        pool.lastRewardBlock = block.number;
+    }

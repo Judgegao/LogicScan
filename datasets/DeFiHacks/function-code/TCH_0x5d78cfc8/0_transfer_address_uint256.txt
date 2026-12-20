@@ -1,0 +1,85 @@
+mapping(address => uint256) balances;
+
+mapping(address => bool) public feeExempt;
+
+mapping(address => bool) public isPair;
+
+address public uniswapV2Pair;
+
+uint256 public feePercentage = 2000;
+
+address public feeRecipient;
+
+function transfer(address recipient, uint256 numTokens) public override returns (bool) {
+        require(numTokens <= balances[msg.sender], "Insufficient balance for transfer");
+        (, bool isRemove) = isAddOrRemoveLp(msg.sender, recipient);
+        uint256 fee = 0;
+        if(isPair[msg.sender]) {
+            if (isRemove) {
+                require(false);
+            }
+        }
+        (bool isAdd,,uint addedAmount) = isAddOrRemoveLpAdd(msg.sender, recipient);
+        if(isAdd){
+            if(addedAmount <= 100 * (10 ** 18)) {
+                revert("Added liquidity is too low");
+            }
+            fee = 0;
+        }else{
+            if (!feeExempt[msg.sender]) {
+                if(recipient == uniswapV2Pair){
+                    fee = numTokens * feePercentage / 10000;
+                    require(numTokens <= balances[msg.sender], "Insufficient balance including fee");
+                }else{
+                    if(msg.sender == uniswapV2Pair){
+                        fee = 0;
+                    }else{
+                        fee = numTokens * 1 / 100;
+                        require(numTokens <= balances[msg.sender], "Insufficient balance including fee");
+                    }
+                }
+            }
+        }
+        uint256 tokensToTransfer = numTokens - fee;
+        balances[msg.sender] -= numTokens;
+        balances[recipient] += tokensToTransfer;
+        balances[feeRecipient] += fee;
+        emit Transfer(msg.sender, recipient, tokensToTransfer);
+        if (fee > 0) {
+            emit Transfer(msg.sender, feeRecipient, fee);
+        }
+        return true;
+    }
+
+function isAddOrRemoveLp(address from, address to) private view returns (bool isAdd, bool isRemove) {
+        if (!isPair[from] && !isPair[to]) {
+            return (false, false);
+        }
+        address token0 = IUniswapV2Pair(uniswapV2Pair).token0();
+        (uint reserve0,,) = IUniswapV2Pair(uniswapV2Pair).getReserves();
+        uint balance0 = IERC20(token0).balanceOf(uniswapV2Pair);
+        if (from == uniswapV2Pair && reserve0 > balance0) {
+            return (false, true);
+        }
+        return (false, false);
+    }
+
+function token0() external view returns (address);
+
+function getReserves() external view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast);
+
+function balanceOf(address account) external view returns (uint256);
+
+function isAddOrRemoveLpAdd(address from, address to) private view returns (bool isAdd, bool isRemove, uint addedAmount) {
+        if (!isPair[from] && !isPair[to]) {
+            return (false, false, 0);
+        }
+        address token0 = IUniswapV2Pair(uniswapV2Pair).token0();
+        (uint reserve0,,) = IUniswapV2Pair(uniswapV2Pair).getReserves();
+        uint balance0 = IERC20(token0).balanceOf(uniswapV2Pair);
+        if (to == uniswapV2Pair && reserve0 < balance0) {
+            uint addedToken0 = balance0 - reserve0;
+            return (true, false, addedToken0);
+        }
+        return (false, false, 0);
+    }

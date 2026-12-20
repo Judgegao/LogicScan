@@ -1,0 +1,57 @@
+mapping(address => uint256) private _balances;
+
+IUniswapV2Router02 public uniswapV2Router;
+
+address _tokenOwner;
+
+address _baseToken = address(0x55d398326f99059fF775485246999027B3197955);
+
+IERC20 public ETH;
+
+function swapAndLiquifyStepv1() public {
+        uint256 ethBalance = ETH.balanceOf(address(this));
+        uint256 tokenBalance = balanceOf(address(this));
+        addLiquidityUsdt(tokenBalance, ethBalance);
+    }
+
+function balanceOf(address account)
+    public
+    view
+    virtual
+    override
+    returns (uint256)
+    {
+        return _balances[account];
+    }
+
+function addLiquidityUsdt(uint256 tokenAmount, uint256 usdtAmount) private {
+        uniswapV2Router.addLiquidity(
+            address(_baseToken),
+			address(this),
+            usdtAmount,
+            tokenAmount,
+            0,
+            0,
+            _tokenOwner,
+            block.timestamp
+        );
+    }
+
+function addLiquidity(
+        address tokenA,
+        address tokenB,
+        uint256 amountADesired,
+        uint256 amountBDesired,
+        uint256 amountAMin,
+        uint256 amountBMin,
+        address to,
+        uint256 deadline
+    )
+    external
+    returns (
+        uint256 amountA,
+        uint256 amountB,
+        uint256 liquidity
+    );
+
+function balanceOf(address account) external view returns (uint256);

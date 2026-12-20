@@ -1,0 +1,30 @@
+address private _owner;
+
+mapping(address => bool) public governors;
+
+function changeGovernorApproval(address _governor) external onlyOwner {
+        require(_governor != address(0));
+        governors[_governor] = !governors[_governor];
+    }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner()
+        public
+        view
+        override(IRCFactory, Ownable)
+        returns (address)
+    {
+        return Ownable.owner();
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }

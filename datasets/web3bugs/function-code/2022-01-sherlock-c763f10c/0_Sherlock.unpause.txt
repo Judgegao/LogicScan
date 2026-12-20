@@ -1,0 +1,56 @@
+address private _owner;
+
+bool private _paused;
+
+IStrategyManager public override yieldStrategy;
+
+ISherDistributionManager public override sherDistributionManager;
+
+ISherlockProtocolManager public override sherlockProtocolManager;
+
+ISherlockClaimManager public override sherlockClaimManager;
+
+function unpause() external onlyOwner {
+    _unpause();
+    if (Pausable(address(yieldStrategy)).paused()) yieldStrategy.unpause();
+    // sherDistributionManager can be 0, unpause isn't needed in that case
+    if (
+      address(sherDistributionManager) != address(0) &&
+      Pausable(address(sherDistributionManager)).paused()
+    ) {
+      sherDistributionManager.unpause();
+    }
+    if (Pausable(address(sherlockProtocolManager)).paused()) sherlockProtocolManager.unpause();
+    if (Pausable(address(sherlockClaimManager)).paused()) sherlockClaimManager.unpause();
+  }
+
+modifier onlyOwner() {
+        require(owner() == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function owner() public view virtual returns (address) {
+        return _owner;
+    }
+
+function _msgSender() internal view virtual returns (address) {
+        return msg.sender;
+    }
+
+function _unpause() internal virtual whenPaused {
+        _paused = false;
+        emit Unpaused(_msgSender());
+    }
+
+modifier whenPaused() {
+        require(paused(), "Pausable: not paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+function paused() public view virtual returns (bool);
+
+function unpause() external;

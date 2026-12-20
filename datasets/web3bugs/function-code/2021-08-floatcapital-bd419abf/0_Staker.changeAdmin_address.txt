@@ -1,0 +1,15 @@
+address public admin;
+
+function changeAdmin(address _admin) external onlyAdmin {
+    admin = _admin;
+    emit ChangeAdmin(_admin);
+  }
+
+modifier onlyAdmin() {
+    onlyAdminModifierLogic();
+    _;
+  }
+
+function onlyAdminModifierLogic() internal virtual {
+    require(msg.sender == admin, "not admin");
+  }

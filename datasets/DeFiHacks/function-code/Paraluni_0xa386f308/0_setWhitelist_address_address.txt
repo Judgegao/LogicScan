@@ -1,0 +1,12 @@
+address public admin;
+
+mapping(address => address) public _whitelist;
+
+function setWhitelist(address _whtie, address accpeter) public onlyOwner {
+        _whitelist[_whtie] = accpeter;
+    }
+
+modifier onlyOwner() {
+        require(admin == msg.sender, "Ownable: caller is not the owner");
+        _;
+    }

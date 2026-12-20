@@ -1,0 +1,12 @@
+address public owner;
+
+address public feeRecipient;
+
+function setfeeRecipient(address _address) public onlyOwner {
+        feeRecipient = _address;
+    }
+
+modifier onlyOwner() {
+        require(msg.sender == owner, "Only the contract owner can call this function");
+        _;
+    }

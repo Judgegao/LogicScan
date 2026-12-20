@@ -1,0 +1,64 @@
+bool private _paused;
+
+IERC20 public vestingToken;
+
+uint256 public totalVestedAmount;
+
+uint256 private unixYear = 52 * 7 * 24 * 60 * 60;
+
+struct Timelock {
+        uint256 amount;
+        uint256 releaseTimestamp;
+    }
+
+mapping(address => Timelock[]) public timelocks;
+
+mapping(address => uint256) public benTotal;
+
+mapping(address => bool[2]) public benRevocable;
+
+function vest(address _beneficiary, uint256 _amount, uint256 _isRevocable) external payable whenNotPaused {
+        require(_beneficiary != address(0), "Invalid address");
+        require( _amount > 0, "amount must be positive");
+        // require(totalVestedAmount.add(_amount) <= maxVestingAmount, 'maxVestingAmount is already vested');
+        require(_isRevocable == 0 || _isRevocable == 1, "revocable must be 0 or 1");
+        uint256 _unlockTimestamp = block.timestamp.add(unixYear);
+
+        Timelock memory newVesting = Timelock(_amount, _unlockTimestamp);
+        timelocks[_beneficiary].push(newVesting);
+
+        if(_isRevocable == 0){
+            benRevocable[_beneficiary] = [false,false];
+        }
+        else if(_isRevocable == 1){
+            benRevocable[_beneficiary] = [true,false];
+        }
+
+        totalVestedAmount = totalVestedAmount.add(_amount);
+        benTotal[_beneficiary] = benTotal[_beneficiary].add(_amount);
+
+        // transfer to SC using delegate transfer
+        // NOTE: the tokens has to be approved first by the caller to the SC using `approve()` method.
+        vestingToken.transferFrom(msg.sender, address(this), _amount);
+
+        emit TokenVested(_beneficiary, _amount, _unlockTimestamp, block.timestamp);
+    }
+
+modifier whenNotPaused() {
+        require(!paused(), "Pausable: paused");
+        _;
+    }
+
+function paused() public view virtual returns (bool) {
+        return _paused;
+    }
+
+function add(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a + b;
+    }
+
+function transferFrom(
+        address sender,
+        address recipient,
+        uint256 amount
+    ) external returns (bool);

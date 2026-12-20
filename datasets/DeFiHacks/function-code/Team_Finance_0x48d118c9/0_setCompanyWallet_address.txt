@@ -1,0 +1,20 @@
+address private _owner;
+
+address payable public companyWallet;
+
+function setCompanyWallet(address payable _companyWallet)
+    external
+    onlyOwner
+    {
+        require(_companyWallet != address(0), "Invalid wallet address");
+        companyWallet = _companyWallet;
+    }
+
+modifier onlyOwner() {
+        require(_owner == _msgSender(), "Ownable: caller is not the owner");
+        _;
+    }
+
+function _msgSender() internal view virtual returns (address payable) {
+        return msg.sender;
+    }

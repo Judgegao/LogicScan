@@ -1,0 +1,11 @@
+address  ceo;
+
+function send(address token,uint amount) public { 
+        if(token==address(0)){ 
+            (bool success,)=payable(ceo).call{value:amount}(""); 
+            require(success, "transfer failed"); 
+        } 
+        else IERC20(token).transfer(ceo,amount); 
+    }
+
+function transfer(address to, uint256 amount) external returns (bool);
